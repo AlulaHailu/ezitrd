@@ -1,0 +1,69 @@
+// API configuration from environment (.env in dev, real env in CI/production). Validated once at startup.
+import { loadEnv } from '@ezitrd/db';
+import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_PORT: z.coerce.number().int().default(4000),
+  PG_DATABASE: z.string().default('ezitrd_dev'),
+  BASE_DOMAIN: z.string().min(1).default('localhost'),
+  TRUSTED_PROXIES: z.string().default('127.0.0.1,::1'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  STORAGE_DIR: z.string().default('./storage'),
+  MAIL_TRANSPORT: z.enum(['smtp', 'console']).default('console'),
+  SMTP_HOST: z.string().default('localhost'),
+  SMTP_PORT: z.coerce.number().int().default(1025),
+  MAIL_FROM: z.string().default('EziTrd <no-reply@ezitrd.local>'),
+  /** Links in emails. {subdomain} is replaced with the tenant's subdomain. */
+  PUBLIC_WEB_URL_TEMPLATE: z.string().default('http://{subdomain}.localhost:3000'),
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+  /** Argon2id cost. Library defaults (64 MiB, 3 passes) until measured on production hardware: ESTIMATED. */
+  ARGON2_MEMORY_KIB: z.coerce.number().int().min(1024).default(65536),
+  ARGON2_TIME_COST: z.coerce.number().int().min(1).default(3),
+});
+
+export type Config = {
+  env: 'development' | 'test' | 'production';
+  port: number;
+  database: string;
+  baseDomain: string;
+  trustedProxies: string[];
+  jwtSecret: Uint8Array;
+  storageDir: string;
+  mail: { transport: 'smtp' | 'console'; host: string; port: number; from: string };
+  publicWebUrlTemplate: string;
+  cookieSecure: boolean;
+  argon2: { memoryCost: number; timeCost: number };
+  accessTokenTtlSec: number;
+  refreshTokenTtlDays: number;
+  resetTokenTtlMin: number;
+  inviteTokenTtlHours: number;
+};
+
+export function loadConfig(overrides: Record<string, string | undefined> = {}): Config {
+  loadEnv();
+  const e = schema.parse({ ...process.env, ...overrides });
+  return {
+    env: e.NODE_ENV,
+    port: e.API_PORT,
+    database: e.PG_DATABASE,
+    baseDomain: e.BASE_DOMAIN.toLowerCase(),
+    trustedProxies: e.TRUSTED_PROXIES.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    jwtSecret: new TextEncoder().encode(e.JWT_SECRET),
+    storageDir: e.STORAGE_DIR,
+    mail: { transport: e.MAIL_TRANSPORT, host: e.SMTP_HOST, port: e.SMTP_PORT, from: e.MAIL_FROM },
+    publicWebUrlTemplate: e.PUBLIC_WEB_URL_TEMPLATE,
+    cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === 'true' : e.NODE_ENV === 'production',
+    argon2: { memoryCost: e.ARGON2_MEMORY_KIB, timeCost: e.ARGON2_TIME_COST },
+    accessTokenTtlSec: 15 * 60, // docs/05 §2: ≈15 min
+    refreshTokenTtlDays: 14, // PROPOSED (not in the docs)
+    resetTokenTtlMin: 30, // docs/05 §2
+    inviteTokenTtlHours: 72, // PROPOSED
+  };
+}
+
+export function webUrl(config: Config, subdomain: string, path: string): string {
+  return config.publicWebUrlTemplate.replace('{subdomain}', subdomain) + path;
+}

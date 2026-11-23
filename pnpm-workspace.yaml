@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
 allowBuilds:
+  argon2: true
   esbuild: true
 saveExact: true
 engineStrict: true

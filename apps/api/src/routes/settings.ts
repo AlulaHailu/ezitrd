@@ -1,0 +1,168 @@
+// Tenant branding (permission settings.manage) and the public branding used by the login page.
+// Q18 (DECIDED): there is deliberately NO negative-stock setting here.
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
+import { updateBrandingBody } from '@ezitrd/shared';
+import { badRequest, notFound } from '../http/errors';
+import { route, type RouteDef } from '../http/route';
+import { isTenantLogoKey, logoKey } from '../services/storage';
+
+const MAX_LOGO_BYTES = 1024 * 1024; // docs/05 §6
+const MAX_LOGO_PIXELS = 4000 * 4000; // refuses "decompression bomb" images
+
+function brandingOf(t: { companyName: string; brandColor: string; logoPath: string | null; status: string }) {
+  return {
+    companyName: t.companyName,
+    brandColor: t.brandColor,
+    // Short hash in the URL busts browser caches when the logo changes. The route ignores it.
+    logoUrl: t.logoPath ? `/api/public/logo?v=${t.logoPath.slice(-20, -4)}` : null,
+    status: t.status,
+  };
+}
+
+export const settingsRoutes: RouteDef[] = [
+  route({
+    method: 'GET',
+    url: '/api/public/branding',
+    auth: 'public',
+    async handler({ tenant }) {
+      return brandingOf(tenant);
+    },
+  }),
+
+  route({
+    method: 'GET',
+    url: '/api/public/logo',
+    auth: 'public',
+    async handler({ tenant, deps, reply }) {
+      // The path comes ONLY from the Host's tenant row, and must sit under tenants/<that tenant id>/.
+      if (!isTenantLogoKey(tenant.logoPath, tenant.id)) throw notFound();
+      const data = await deps.storage.get(tenant.logoPath);
+      if (!data) throw notFound();
+      reply
+        .header('content-type', 'image/png')
+        .header('cache-control', 'public, max-age=86400')
+        .header('x-content-type-options', 'nosniff');
+      return data;
+    },
+  }),
+
+  route({
+    method: 'GET',
+    url: '/api/settings/branding',
+    auth: 'user',
+    permission: 'settings.manage',
+    async handler({ tenant }) {
+      return brandingOf(tenant);
+    },
+  }),
+
+  route({
+    method: 'PATCH',
+    url: '/api/settings/branding',
+    auth: 'user',
+    permission: 'settings.manage',
+    body: updateBrandingBody,
+    async handler(ctx) {
+      const { trx, tenant, body } = ctx;
+      const before = { company_name: tenant.companyName, brand_color: tenant.brandColor };
+      const updated = await trx
+        .updateTable('tenant')
+        .set({
+          ...(body.companyName !== undefined ? { company_name: body.companyName } : {}),
+          ...(body.brandColor !== undefined ? { brand_color: body.brandColor.toUpperCase() } : {}),
+        })
+        .where('id', '=', tenant.id)
+        .returning(['company_name', 'brand_color', 'logo_path', 'status'])
+        .executeTakeFirstOrThrow();
+      await ctx.audit({
+        action: 'settings.branding_update',
+        entityType: 'tenant',
+        entityId: tenant.id,
+        before,
+        after: { company_name: updated.company_name, brand_color: updated.brand_color },
+      });
+      return brandingOf({
+        companyName: updated.company_name,
+        brandColor: updated.brand_color,
+        logoPath: updated.logo_path,
+        status: updated.status,
+      });
+    },
+  }),
+
+  route({
+    method: 'POST',
+    url: '/api/settings/logo',
+    auth: 'user',
+    permission: 'settings.manage',
+    upload: { maxBytes: MAX_LOGO_BYTES },
+    async handler(ctx) {
+      const { trx, tenant, deps, file } = ctx;
+      // Decide the type from the bytes, never from the client's filename or MIME type. SVG is rejected.
+      let meta;
+      try {
+        meta = await sharp(file!.buffer, { limitInputPixels: MAX_LOGO_PIXELS }).metadata();
+      } catch {
+        throw badRequest('Upload a PNG or JPEG image.');
+      }
+      if (meta.format !== 'png' && meta.format !== 'jpeg') throw badRequest('Upload a PNG or JPEG image.');
+
+      // Re-encode: strips metadata (EXIF, GPS) and anything hidden in the original file.
+      const png = await sharp(file!.buffer, { limitInputPixels: MAX_LOGO_PIXELS })
+        .rotate()
+        .resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true })
+        .png()
+        .toBuffer();
+      const key = logoKey(tenant.id, createHash('sha256').update(png).digest('hex'));
+      await deps.storage.put(key, png);
+      await trx.updateTable('tenant').set({ logo_path: key }).where('id', '=', tenant.id).execute();
+      await ctx.audit({
+        action: 'settings.logo_update',
+        entityType: 'tenant',
+        entityId: tenant.id,
+        before: { logo_path: tenant.logoPath },
+        after: { logo_path: key },
+      });
+      return brandingOf({ ...tenant, logoPath: key });
+    },
+  }),
+
+  route({
+    method: 'DELETE',
+    url: '/api/settings/logo',
+    auth: 'user',
+    permission: 'settings.manage',
+    async handler(ctx) {
+      const { trx, tenant } = ctx;
+      await trx.updateTable('tenant').set({ logo_path: null }).where('id', '=', tenant.id).execute();
+      await ctx.audit({
+        action: 'settings.logo_remove',
+        entityType: 'tenant',
+        entityId: tenant.id,
+        before: { logo_path: tenant.logoPath },
+      });
+      return brandingOf({ ...tenant, logoPath: null });
+    },
+  }),
+
+  route({
+    method: 'GET',
+    url: '/api/me',
+    auth: 'user',
+    permission: 'signed-in',
+    async handler({ user, tenant }) {
+      const u = user!;
+      return {
+        user: {
+          id: u.id,
+          email: u.email,
+          fullName: u.fullName,
+          role: { id: u.roleId, code: u.roleCode, name: u.roleName },
+        },
+        permissions: [...u.permissions].sort(),
+        tenant: { subdomain: tenant.subdomain, ...brandingOf(tenant) },
+      };
+    },
+  }),
+];
