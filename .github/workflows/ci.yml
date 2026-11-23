@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # Production target. The owner's PC tests on PostgreSQL 18; this job is the guard for 16.
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # CI-only throwaway credentials. Real secrets never live in this file.
+      PGHOST: localhost
+      PGPORT: '5432'
+      PG_SUPERUSER: postgres
+      PG_SUPERUSER_PASSWORD: postgres
+      PG_DATABASE: ezitrd_ci
+      EZITRD_MIGRATOR_PASSWORD: ci-migrator
+      EZITRD_APP_PASSWORD: ci-app
+      EZITRD_PLATFORM_PASSWORD: ci-platform
+      JWT_SECRET: ci-only-jwt-secret-at-least-32-characters-long
+      BASE_DOMAIN: localhost
+      TRUSTED_PROXIES: 127.0.0.1,::1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate (bootstrap + all migrations + seeds)
+        run: pnpm db:bootstrap && pnpm db:migrate
+      - name: RLS coverage lint
+        run: pnpm db:lint
+      - name: Generated DB types are up to date
+        run: pnpm db:types && git diff --exit-code packages/db/src/schema.ts
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Tenancy suite (docs/05 section 8)
+        run: pnpm test:tenancy
+      - name: Unit and integration tests
+        run: pnpm vitest run --project unit --project int
+      - name: Dependency audit
+        run: pnpm audit --audit-level high
