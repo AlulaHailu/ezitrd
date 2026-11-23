@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#1B2430;background:#F5F6F8}
+a{color:#0C447C}a:hover{color:#042C53}
+.app{display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:0 0 232px;background:#fff;border-right:1px solid #E3E6EA;padding:20px 12px;box-sizing:border-box}
+.main{flex:999 1 560px;min-width:0}
+.nav a{display:block;padding:9px 12px;margin-bottom:2px;border-radius:8px;color:#3A4350;text-decoration:none;font-size:14px}
+.nav a:hover{background:#F0F2F4}
+.card{background:#fff;border:1px solid #E3E6EA;border-radius:12px;padding:20px;box-sizing:border-box}
+.h{margin:0 0 14px;font-size:15px;font-weight:600}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-weight:500;color:#5B6470;font-size:12px;padding:8px 12px;border-bottom:1px solid #E3E6EA}
+.tbl td{padding:11px 12px;border-bottom:1px solid #EEF0F2}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.ok{background:#EAF3DE;color:#27500A}.warn{background:#FAEEDA;color:#633806}.bad{background:#FCEBEB;color:#791F1F}.info{background:#E6F1FB;color:#0C447C}.mute{background:#EEF0F2;color:#3A4350}
+.lbl{display:block;font-size:12px;color:#5B6470;margin-bottom:6px}
+.in{height:40px;border:1px solid #8A94A0;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;width:100%;box-sizing:border-box;background:#fff;color:#1B2430}
+.btn{height:40px;padding:0 18px;border-radius:8px;border:1px solid #8A94A0;background:#fff;font:inherit;font-size:14px;font-weight:500;color:#1B2430}
+.grid{display:grid;gap:16px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 760px">
+<section style="flex: 1 1 420px; background: {{brand}}; color: #fff; padding: 56px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px">
+<div style="width: 64px; height: 64px; border-radius: 14px; background: #fff; color: {{brand}}; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 600">S</div>
+<div>
+<div style="font-size: 36px; font-weight: 600; line-height: 1.15; margin-bottom: 12px">Selam Import &amp; Wholesale PLC</div>
+<div style="font-size: 16px; opacity: 0.9">Sign in to your workspace.</div>
+</div>
+<div style="font-size: 14px; opacity: 0.9">selam.ezitrd.com</div>
+</section>
+<section style="flex: 1 1 420px; display: flex; align-items: center; justify-content: center; padding: 56px 32px; box-sizing: border-box; background: #fff">
+<form style="width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 600">Sign in</h1>
+<div><label class="lbl" for="em">Email</label><input class="in" id="em" type="email" value="alem@selam-trading.example"></div>
+<div><label class="lbl" for="pw">Password</label><input class="in" id="pw" type="password" value="password-sample"></div>
+<button class="btn" type="button" style="background: {{brand}}; border-color: {{brand}}; color: #fff; height: 44px">Sign in</button>
+<a href="#" style="font-size: 13px">Forgot password?</a>
+<div style="font-size: 12px; color: #5B6470; border-top: 1px solid #E3E6EA; padding-top: 16px">Your workspace is separate from every other company on EziTrd. Powered by EziTrd.</div>
+</form>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#0F6E56","options":["#0F6E56","#1F4E8C","#9A3412","#6D28D9"]},"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+const brand = this.props.brand ?? '#0F6E56';
+return { brand, brandSoft: brand + '1F' };
+}
+}
+</script>
+</body>
+</html>

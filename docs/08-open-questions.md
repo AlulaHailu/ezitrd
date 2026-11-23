@@ -1,0 +1,42 @@
+# 08 — Open questions and risks
+
+Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess legal, tax or pricing facts.
+
+## Open decisions
+| # | Question | Needed by | Notes |
+|---|---|---|---|
+| Q1 | Hosting provider in Ethiopia (which data centre, specs, uptime, backup tooling, wildcard TLS support, outbound email/SMS reachability) | Phase 6 (dev earlier on Docker) | **Not researched.** Verify before committing |
+| Q2 | Online payment gateway for subscriptions (which provider, settlement, fees, webhooks, refund, sandbox) | Phase 6 | **Not verified.** Manual activation fallback exists |
+| Q3 | SMS provider and cost model (metered per tenant?) | R1.1 | Not researched |
+| Q4 | Pricing plans and limits (users/stores/items per plan, trial length) | Phase 6 | Nothing decided; `plan` table empty |
+| Q5 | Grace period length and data-retention/deletion policy for closed tenants | Phase 6 | 7 days grace is ESTIMATED |
+| Q6 | Who may post outside the backdating window (Admin only with confirmation? new permission `stock.backdate`?) | Phase 3 | Window default 7 days is ESTIMATED |
+| Q7 | Return matching rule for sales returns without a source sale line; last-consumed-first is PROPOSED | Phase 4 | |
+| Q8 | Transfer cost allocation basis (by quantity PROPOSED; by value alternative) | Phase 3 | |
+| Q9 | Attribute values when an item changes category: keep hidden vs delete | Phase 2 | |
+| Q10 | Is "one admin" a hard limit or "at least one Admin"? Design assumes ≥ 1 Admin | Phase 1 | Confirm with owner |
+| Q11 | E-invoice: integration path, test environment, which tenants are in scope (turnover thresholds), IRN/QR format | R1.1 | Directive 1142/2026 referenced; details **not verified here** — fetch the primary source |
+| Q12 | Withholding tax mechanics (who withholds, thresholds, certificates) | Phase 4 | Rates entered by tenant; mechanics not researched |
+| Q13 | Ethiopian calendar library choice and conversion edge cases (Pagume) | Phase 2 | |
+| Q14 | Data-protection / personal-data law and hosting rules | before launch | **Not researched.** Get local legal advice |
+| Q15 | Print formats/legal invoice layout requirements | Phase 4 | |
+| Q16 | Walk-in customer and default "Main" store as seeded defaults | Phase 1 | PROPOSED |
+| Q17 | Default role presets (permission matrix) | Phase 1 | PROPOSED, adjustable by Admin |
+| Q18 | **Negative stock toggle**: mockup Settings shows "Block sales that would make stock negative" as optional, the DB design forbids negative stock. Remove/disable the toggle in R1, or design deficit batches? | Phase 1 (Settings) / Phase 3 | Recommendation: disable in R1 |
+| Q19 | Trial length and trial limits (placeholders in Signup mockup) | Phase 6 | Not decided |
+| Q20 | Email reminders: daily digest only (as drawn) or also immediate emails? | Phase 5 | |
+
+## Known risks (blunt)
+1. **Launch-risk stack for one builder.** Self-signup + online payment on day 1 + local data-centre hosting + FIFO costing + RLS multi-tenancy, each hard alone. Recommended mitigation: closed beta after Phase 4 with manual billing; keep manual activation permanently as fallback.
+2. **Stock engine correctness.** FIFO with landed cost, transfers, returns and concurrency is where bugs become money. Mitigation: test-first, property tests, reconciliation view, nightly checks.
+3. **Cross-tenant leak.** One incident ends trust. Mitigation: four-wall design, mandatory automated tests, external penetration test, no shortcuts to the app role.
+4. **Hosting reliability and backups in-country** are unverified. Mitigation: monthly restore drills, off-site copies, documented recovery time; do not promise uptime numbers you have not measured.
+5. **Regulatory drift** (tax, e-invoice, data protection). Mitigation: tax settings are data not code; e-invoice hooks exist; verify primary sources before each build step.
+6. **Scope creep.** The accepted gap list (returns, payments, ledger, adjustments, UoM, tax lines, FX, audit) already widened R1. Resist adding POS, accounting, or integrations before the beta.
+7. **Single-builder bus factor.** Keep docs current, keep decisions in `02-decisions.md`, keep tests as the spec.
+8. **Seasonality analytics** need ≈12 months of data; do not sell it at launch.
+
+## Estimated vs sourced
+- **SOURCED:** VAT registration threshold ETB 2,000,000; e-invoice directive reference (title/number only; content not independently verified in this package).
+- **ESTIMATED:** backdating window 7 days; grace period 7 days; Argon2 tuning target; seasonality needs ≈12 months.
+- **NOT RESEARCHED:** hosting providers, payment gateway, SMS provider, data-protection law, withholding mechanics, local invoice print rules.

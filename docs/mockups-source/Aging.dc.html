@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Receivables aging</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#1B2430;background:#F5F6F8}
+a{color:#0C447C}a:hover{color:#042C53}
+.app{display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:0 0 232px;background:#fff;border-right:1px solid #E3E6EA;padding:20px 12px;box-sizing:border-box}
+.main{flex:999 1 560px;min-width:0}
+.nav a{display:block;padding:9px 12px;margin-bottom:2px;border-radius:8px;color:#3A4350;text-decoration:none;font-size:14px}
+.nav a:hover{background:#F0F2F4}
+.card{background:#fff;border:1px solid #E3E6EA;border-radius:12px;padding:20px;box-sizing:border-box}
+.h{margin:0 0 14px;font-size:15px;font-weight:600}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-weight:500;color:#5B6470;font-size:12px;padding:8px 12px;border-bottom:1px solid #E3E6EA}
+.tbl td{padding:11px 12px;border-bottom:1px solid #EEF0F2}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.ok{background:#EAF3DE;color:#27500A}.warn{background:#FAEEDA;color:#633806}.bad{background:#FCEBEB;color:#791F1F}.info{background:#E6F1FB;color:#0C447C}.mute{background:#EEF0F2;color:#3A4350}
+.lbl{display:block;font-size:12px;color:#5B6470;margin-bottom:6px}
+.in{height:40px;border:1px solid #8A94A0;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;width:100%;box-sizing:border-box;background:#fff;color:#1B2430}
+.btn{height:40px;padding:0 18px;border-radius:8px;border:1px solid #8A94A0;background:#fff;font:inherit;font-size:14px;font-weight:500;color:#1B2430}
+.grid{display:grid;gap:16px}
+</style>
+</helmet>
+<div class="app">
+<aside class="side">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<div style="width: 36px; height: 36px; border-radius: 8px; background: {{brand}}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600">S</div>
+<div style="font-size: 14px; font-weight: 600; line-height: 1.25">Selam Import &amp; Wholesale PLC</div>
+</div>
+<nav class="nav"><a href="#">Dashboard</a><a href="#">Items</a><a href="#">Orders</a><a href="#">Purchases</a><a href="#">Stock</a><a href="#">Transfers</a><a href="#">Sales</a><a href="#" style="background: {{brandSoft}}; color: {{brand}}; font-weight: 500">Customers</a><a href="#">Vendors</a><a href="#">Payments</a><a href="#">Reports</a><a href="#">Settings</a></nav>
+<div style="margin: 24px 8px 0; font-size: 11px; color: #5B6470">Powered by EziTrd</div>
+</aside>
+<main class="main">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 28px; background: #fff; border-bottom: 1px solid #E3E6EA">
+<div>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">Receivables aging</h1>
+<div style="font-size: 13px; color: #5B6470; margin-top: 2px">Money customers owe you, by how late it is</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="pill mute">Sample data</span>
+<span style="font-size: 13px; color: #3A4350">Alem T. · Admin</span>
+</div>
+</header>
+<div style="padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 16px">
+
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))">
+<div class="card"><div class="lbl">Total owed</div><div style="font-size: 26px; font-weight: 600">ETB 1,284,500</div></div>
+<div class="card"><div class="lbl">Overdue</div><div style="font-size: 26px; font-weight: 600">ETB 412,000</div><div style="margin-top: 8px"><span class="pill bad">2 customers</span></div></div>
+<div class="card"><div class="lbl">Not yet due</div><div style="font-size: 26px; font-weight: 600">ETB 872,500</div><div style="margin-top: 8px"><span class="pill info">2 customers</span></div></div>
+</div>
+<div class="card" style="overflow-x: auto">
+<h2 class="h">By customer (ETB)</h2>
+<table class="tbl" style="min-width: 820px"><thead><tr><th>Customer</th><th class="num">Current</th><th class="num">1 to 30</th><th class="num">31 to 60</th><th class="num">61 to 90</th><th class="num">Over 90</th><th class="num">Total</th><th>Credit used</th></tr></thead><tbody>
+<tr><td>Kebede Hardware</td><td class="num">–</td><td class="num">312,000</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num" style="font-weight: 600">312,000</td><td><span class="pill warn">62% of limit</span></td></tr>
+<tr><td>Mulu Electronics</td><td class="num">–</td><td class="num">100,000</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num" style="font-weight: 600">100,000</td><td><span class="pill warn">67% of limit</span></td></tr>
+<tr><td>Hana Trading</td><td class="num">245,500</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num" style="font-weight: 600">245,500</td><td><span class="pill ok">61% of limit</span></td></tr>
+<tr><td>Tadesse &amp; Sons</td><td class="num">627,000</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num" style="font-weight: 600">627,000</td><td><span class="pill ok">63% of limit</span></td></tr>
+</tbody></table>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div class="card" style="flex: 1 1 360px; min-width: 0">
+<h2 class="h">Kebede Hardware</h2>
+<div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px"><span>Credit limit</span><span style="font-variant-numeric: tabular-nums">ETB 500,000</span></div><div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px"><span>Owed</span><span style="font-variant-numeric: tabular-nums">ETB 312,000</span></div><div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px"><span>Oldest unpaid sale</span><span style="font-variant-numeric: tabular-nums">SAL-0188 · 21 days late</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px"><button class="btn" type="button" style="background: {{brand}}; border-color: {{brand}}; color: #fff">Record payment</button><button class="btn" type="button">Send reminder</button><button class="btn" type="button">Print statement</button></div>
+</div>
+<div class="card" style="flex: 1 1 360px; min-width: 0">
+<h2 class="h">Statement</h2>
+<table class="tbl"><thead><tr><th>Date</th><th>Document</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead><tbody>
+<tr><td>30 Oct</td><td>SAL-0188</td><td class="num">412,000</td><td class="num">412,000</td></tr>
+<tr><td>12 Nov</td><td>Payment</td><td class="num">−100,000</td><td class="num">312,000</td></tr>
+</tbody></table>
+</div>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#0F6E56","options":["#0F6E56","#1F4E8C","#9A3412","#6D28D9"]},"$preview":{"width":1280,"height":1020}}'>
+class Component extends DCLogic {
+renderVals() {
+const brand = this.props.brand ?? '#0F6E56';
+return { brand, brandSoft: brand + '1F' };
+}
+}
+</script>
+</body>
+</html>

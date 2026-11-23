@@ -1,0 +1,116 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-23T01:30:00Z"
+ },
+ "title": "EziTrd screen mockups",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 760,
+   "title": "Login",
+   "expand": "fill"
+  },
+  "Dashboard.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 1200,
+   "title": "Dashboard",
+   "expand": "fill"
+  },
+  "Items.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1280,
+   "h": 1100,
+   "title": "Items and categories",
+   "expand": "fill"
+  },
+  "Purchase.dc.html": {
+   "x": 1360,
+   "y": 1320,
+   "w": 1280,
+   "h": 1240,
+   "title": "Purchase",
+   "expand": "fill"
+  },
+  "Sale.dc.html": {
+   "x": 0,
+   "y": 2680,
+   "w": 1280,
+   "h": 1240,
+   "title": "Sale",
+   "expand": "fill"
+  },
+  "Settings.dc.html": {
+   "x": 1360,
+   "y": 2680,
+   "w": 1280,
+   "h": 1180,
+   "title": "Settings",
+   "expand": "fill"
+  },
+  "Aging.dc.html": {
+   "x": 0,
+   "y": 4040,
+   "w": 1280,
+   "h": 1020,
+   "title": "Receivables aging",
+   "expand": "fill"
+  },
+  "Order.dc.html": {
+   "x": 1360,
+   "y": 4040,
+   "w": 1280,
+   "h": 1060,
+   "title": "Order",
+   "expand": "fill"
+  },
+  "Transfer.dc.html": {
+   "x": 0,
+   "y": 5300,
+   "w": 1280,
+   "h": 1000,
+   "title": "Transfer",
+   "expand": "fill"
+  },
+  "Signup.dc.html": {
+   "x": 1360,
+   "y": 5300,
+   "w": 1280,
+   "h": 820,
+   "title": "Trial signup",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Dashboard.dc.html",
+  "Items.dc.html",
+  "Purchase.dc.html",
+  "Sale.dc.html",
+  "Settings.dc.html",
+  "Aging.dc.html",
+  "Order.dc.html",
+  "Transfer.dc.html",
+  "Signup.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "EziTrd screens (sample data)",
+   "kind": "title1",
+   "maxW": 2640
+  }
+ },
+ "designSystems": []
+}

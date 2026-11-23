@@ -1,0 +1,120 @@
+# 05 — Security and multi-tenancy
+
+This is the part that can sink the business: a single cross-tenant leak ends trust. Treat everything here as mandatory unless marked PROPOSED/OPEN.
+
+## 1. Isolation model (D-10, D-11)
+One shared database, one schema. Every tenant row carries `tenant_id`. Four independent walls:
+
+| Wall | Mechanism | Failure it stops |
+|---|---|---|
+| 1. Database RLS | `ENABLE` + `FORCE ROW LEVEL SECURITY`, policy `tenant_id = current_tenant_id()` with `WITH CHECK` | Forgotten `WHERE tenant_id` in app code, SQL injection that cannot change role |
+| 2. Database role | API connects as `ezitrd_app` (NOBYPASSRLS, not owner, column-limited grants) | App accidentally using a privileged connection |
+| 3. Composite FKs | `(tenant_id, x_id) → parent(tenant_id, id)` | Cross-tenant references (FK checks bypass RLS, so this is needed) |
+| 4. Application | Tenant id from verified session only; explicit tenant filter in queries; permission checks; 404 for foreign ids | Logic bugs, IDOR |
+
+**Fail-closed:** if `app.tenant_id` is unset, `current_tenant_id()` is NULL and every policy evaluates to NULL → zero rows, writes rejected. Proven in `db/tests/rls_smoke.sql`.
+
+### Three database roles
+| Role | Used by | Attributes | Notes |
+|---|---|---|---|
+| `ezitrd_migrator` | deployment tooling only | owns schema | can `SET ROLE ezitrd_platform` (needed to own `resolve_tenant`); protect the credential |
+| `ezitrd_app` | API request path | NOBYPASSRLS, no CREATE | no access to platform tables; read-only on `plan`, `subscription*`; column-limited UPDATE on `tenant`; cannot UPDATE/DELETE history |
+| `ezitrd_platform` | signup, platform console, trial/expiry/billing jobs, reminder generation | BYPASSRLS | tiny pool, separate code module, every call audited; cannot UPDATE/DELETE `batch`, `stock_movement`, `audit_log` |
+
+Reminder/analytics background jobs that iterate tenants should **not** use `ezitrd_platform` for tenant data: list tenant ids with the platform pool, then process each tenant with `withTenant(app pool, tenantId, …)`.
+
+### The `withTenant` helper (single entry point for tenant data)
+```ts
+import type { Pool, PoolClient } from 'pg';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function withTenant<T>(pool: Pool, tenantId: string, fn: (tx: PoolClient) => Promise<T>): Promise<T> {
+  if (!UUID.test(tenantId)) throw new Error('invalid tenant id');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // third arg true = transaction-local: the setting disappears at COMMIT/ROLLBACK, so a pooled
+    // connection can never carry one tenant's context into another request.
+    await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+```
+Rules: no tenant query outside `withTenant`; lint/grep in CI for `pool.query(` on the app pool outside `packages/db`; works with PgBouncer in *transaction* mode (because of `set_config(..., true)`), **not** with session-level `SET`. Test it behind PgBouncer before launch.
+
+## 2. Tenant resolution and login
+1. Browser opens `abc.ezitrd.com`. Edge/API extracts the subdomain (lowercase; reject anything not matching `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` or in `reserved_subdomain`).
+2. API calls `resolve_tenant(subdomain)` (SECURITY DEFINER; returns id, company name, logo, brand colour, status only). Unknown or `closed` → generic 404 page (same response/timing as unknown).
+3. Login page renders the tenant's name/logo/colour. User posts email + password to `/auth/login`; the API looks the user up **inside** `withTenant(tenantId)`. Same email can exist in different tenants.
+4. Success → access token (≈15 min, JWT with `sub`, `tid`, `rid`, `ver`) + rotating refresh token (stored hashed in `user_session`, httpOnly, Secure, SameSite=Lax cookie, scoped to the tenant host). Reuse of an old refresh token revokes the whole `family_id`.
+5. Every request: verify token → check `tid` equals the tenant resolved from the **host header** (mismatch = 404) → load role permissions (cache per request) → open `withTenant(tid)`.
+6. Never accept a tenant id from body, query, path, or custom header. Never use a shared auth cookie across subdomains (cookie is host-only, no `Domain=` attribute).
+
+Lockout and abuse: Argon2id (tune to ≈100–250 ms on prod hardware; parameters ESTIMATED until measured); `failed_attempts` + `locked_until` with exponential delay; per-IP and per-account rate limits; generic error messages; password reset by emailed one-time token (hashed, 30-min expiry, single use); optional TOTP for Admin (recommended before public launch).
+
+## 3. Roles and permissions (D-13)
+Permission keys (shared constant in `packages/shared`; the SQL in `0008` must match):
+
+`items.view` `items.manage` `categories.manage` `vendors.view` `vendors.manage` `customers.view` `customers.manage` `orders.view` `orders.manage` `purchases.view` `purchases.create` `purchases.cancel` `stores.view` `stores.manage` `transfers.view` `transfers.create` `transfers.receive` `stock.view` `stock.adjust` `sales.view` `sales.create` `sales.cancel` `sales.override_price` `sales.override_credit_limit` `returns.create` `payments.view` `payments.record` `reports.view` `reports.cost_margin` `dashboard.view` `reminders.manage` `users.manage` `roles.manage` `settings.manage` `audit.view` `billing.manage`
+
+| Preset role | Permissions |
+|---|---|
+| **Admin** | all keys (so a solo business needs one user). Cannot be stripped of `users.manage`/`roles.manage`; tenant must keep ≥ 1 active Admin |
+| **Manager** | all except `users.manage`, `roles.manage`, `settings.manage`, `billing.manage` |
+| **Storekeeper** | item/vendor/order/purchase view+create, stores, transfers (create+receive), stock view+adjust, returns, dashboard |
+| **Sales** | items view, customers view+manage, sales view+create, returns, payments view+record, stock view, dashboard |
+| **Viewer** | every `*.view` + `reports.view` + `dashboard.view`; **not** `reports.cost_margin` |
+
+- `reports.cost_margin` controls visibility of cost, COGS and margin everywhere (API must omit those fields, not just hide them in the UI).
+- Store restriction: if `app_user.all_stores = false`, queries and postings are limited to `user_store_access` stores (enforce in the API query layer; RLS handles tenant, not store).
+- Dashboard widgets are role-based by permission, not by role name.
+
+## 4. Tenant lifecycle enforcement (D-18)
+| Status | Behaviour |
+|---|---|
+| `trial` | full access up to plan limits; `trial_ends_at` enforced by a daily platform job |
+| `active` | full access |
+| `grace` | full access + persistent banner (length of grace is OPEN, ESTIMATED 7 days) |
+| `read_only` | middleware rejects every non-GET request except login, export and billing payment |
+| `closed` | subdomain resolves to a generic page; data retained per retention policy (OPEN) then deleted by a reviewed procedure |
+
+Trial limits (users, stores, items, documents per day) are enforced in the API, never only in the UI.
+
+## 5. Signup hardening (D-17)
+Per the Signup mockup the workspace is created only **after** the email link is confirmed. Flow: form → validate subdomain (regex, `reserved_subdomain`, not taken, not in an open `pending_signup`) → CAPTCHA/bot challenge (provider not chosen) → store `pending_signup` (password already hashed, token stored hashed, short expiry) → email link → on click, one platform transaction: insert tenant (status `trial`, `trial_ends_at`) → `provision_tenant_defaults` → insert first Admin user (email verified) → mark pending row consumed → redirect to `<subdomain>.ezitrd.com`. Per-IP/per-email limits recorded in `signup_attempt`; disposable-email blocklist (PROPOSED). Trial length and limits are placeholders in the mockup (`[TRIAL LENGTH]`, `[LIMITS]`): not decided.
+
+## 6. Files and branding
+Logo upload: allow PNG/JPEG/SVG-sanitised (or reject SVG initially), ≤ 1 MB, re-encode raster images, strip metadata, store at `tenants/<tenant_id>/logo-<hash>.<ext>`. Serve through a route that checks tenant context (or signed URLs with short expiry). Never trust file names or MIME from the client.
+
+## 7. Data protection and operations
+- TLS everywhere; HSTS; wildcard certificate automation (provider-dependent, OPEN).
+- Encrypt secrets (TOTP secrets, gateway keys) at application level; env/secret store, never in git.
+- Backups: 3-2-1, off-site copy, point-in-time recovery, **monthly restore drill** with a written result. A backup never restored is not a backup.
+- Per-tenant export (CSV/XLSX) as a feature and as the offboarding path.
+- Logs must never contain passwords, tokens, or full request bodies; include `tenant_id` and `request_id` in every log line.
+- Dependency scanning and lockfile audit in CI. External penetration test before public launch (budget it).
+- Ethiopian data-protection legal requirements for hosting and personal data were **not researched** — OPEN, get local legal advice before launch.
+
+## 8. Mandatory automated tests (Phase 1, then forever)
+`pnpm test:tenancy` against a real Postgres (Testcontainers), two tenants seeded with overlapping data (same SKUs, same emails):
+1. No tenant context ⇒ every table returns zero rows (loop over all tables via `information_schema`).
+2. Tenant A cannot SELECT/UPDATE/DELETE/INSERT tenant B rows on every table with `tenant_id` (generated test per table).
+3. Every list/detail/update/delete API endpoint with tenant B's ids while authenticated as tenant A → 404 and no side effects (generated from the route table).
+4. Search, export, report, autocomplete and dashboard endpoints never include B's data.
+5. Token for tenant A presented on tenant B's host → 404.
+6. Pooled-connection test: run requests for A and B interleaved on a pool of size 1; assert no context bleed.
+7. `assert_rls_coverage()` passes after all migrations; CI fails if a new table lacks policy or grants.
+8. Files: A cannot fetch B's logo/attachments by path guessing.
+9. Background jobs: reminder generation for A creates notifications only under A.
+10. `ezitrd_app` cannot read `platform_admin`, cannot insert into `tenant`, cannot UPDATE/DELETE history tables (privilege tests).
+11. Role/permission tests: each endpoint × each preset role matrix (allowed/forbidden), generated from the route metadata.
+
+## 9. Threats to keep in mind (not exhaustive)
+IDOR; mass assignment (client sets `tenant_id` or `status`); SQL injection (parameterise everything); JWT misconfiguration (pin algorithm, short expiry, key rotation); subdomain takeover / wildcard DNS misconfig; host-header injection; CSV/formula injection in exports; open redirects after login; SSRF in any future URL fetcher; timing leaks in login and tenant resolution; privilege escalation by editing own role; stale permission cache after role change; noisy-neighbour (one tenant's heavy report starving others — add statement timeouts and per-tenant rate limits).

@@ -1,0 +1,40 @@
+# 07 — Roadmap and acceptance criteria
+
+Build in this order. Do not start a phase until the previous phase's acceptance criteria pass. **Durations are not given on purpose: I have no basis to estimate how fast you and Claude Code will move. Re-plan after Phase 1 using real pace.**
+
+## Phase 0 — Design ✅
+Spec, decisions, data model, mockups, hand-off package.
+
+## Phase 1 — Foundation (tenancy, auth, RLS, audit)
+**Build:** repo + tooling (pnpm workspace, TS strict, lint, Vitest, Testcontainers, CI); migration runner for `db/migrations`; `withTenant`; three DB pools (app, platform, migrator use only in deploy); tenant resolution via subdomain; auth (Argon2id, access+refresh, lockout, password reset); roles/permissions middleware; users CRUD (Admin); audit logging; tenant branding (name/logo/colour) on login; tenant status middleware (read-only/closed); minimal Next.js shell with login and empty dashboard.
+**Accept when:** every test in `05-security-multitenancy.md §8` that applies at this stage passes in CI; `db/tests/rls_smoke.sql` logic is reproduced as automated tests; `assert_rls_coverage()` runs in CI; a created tenant can log in on its own subdomain and cannot see another tenant's anything; two users with the same email in different tenants work; Admin can add a Sales user who is blocked from `/settings`.
+**Decide before starting:** monorepo layout confirmation; hosting for dev (local Docker Postgres is fine); email provider for dev (mail catcher).
+
+## Phase 2 — Catalog & parties
+**Build:** units of measure; category tree with unlimited depth; attribute definitions with inheritance; items with attributes, UoM conversions, per-store reorder levels; vendors; customers + groups + group prices; tax rates (UI hidden unless `tax_enabled`); stores CRUD; CSV import for items/vendors/customers.
+**Accept when:** the Electronics → Mobile → Screen example works end to end (attributes inherited, Model/Screen type captured); moving an item between categories behaves per decision; import handles errors per row; all endpoints covered by the cross-tenant and role-matrix tests.
+
+## Phase 3 — Buying & the stock engine
+**Build:** `packages/stock-engine` per `04-stock-engine.md`; purchase orders; purchases with additional costs and foreign currency; partial deliveries; transfers; adjustments incl. opening balances; purchase returns; stock on hand/valuation/movement ledger screens; idempotency-key table + middleware.
+**Accept when:** tests T1–T6, T9–T14 pass; property tests pass; `v_stock_balance_mismatch` is empty after randomized runs; concurrent-sale test passes on real Postgres.
+**Highest technical risk in the project. Do not shortcut tests.**
+
+## Phase 4 — Selling & money
+**Build:** sales (cash/credit, multi-line, price resolution, credit control); sales returns; payments + allocations; receivables/payables aging; customer/vendor statements; optional tax lines and withholding when enabled; printable invoice (sale) and PO; document numbering at posting.
+**Accept when:** T7, T8 pass; aging buckets correct against hand-computed fixtures; credit-limit warn and block modes work; tax-off tenants show no tax UI and no tax rows; margin hidden without `reports.cost_margin` (API omits fields).
+**→ Recommended milestone: closed beta with 2–3 friendly wholesalers, manual billing, before building Phase 6.**
+
+## Phase 5 — Insight
+**Build:** dashboard widgets by permission; reminders engine (cash collection, payable due, min stock, out of stock, PO overdue) generating in-app notifications and emails (dedupe via `dedupe_key`); fast-mover velocity, ABC, slow/dead stock; scheduled jobs processing tenants through `withTenant`.
+**Accept when:** reminders fire once per condition, clear when resolved, never cross tenants; reports match hand-computed fixtures; dashboards load acceptably on a seeded large tenant (define target after measuring; none set yet).
+**R1.1 (after launch):** SMS reminders (metered, provider TBD), seasonality report (needs ≈12 months of data — ESTIMATED), e-invoice integration, Ethiopian-calendar polish if not complete.
+
+## Phase 6 — SaaS layer & launch
+**Build:** self-signup with email verification and bot protection; trial and lifecycle jobs (trial → active → grace → read-only → closed); plans and limits; online payment integration + manual activation fallback; platform admin console; tenant data export; backups + restore drill; monitoring/alerting; rate limiting; security hardening; external penetration test; legal pages (terms, privacy) reviewed locally; production deployment on the chosen Ethiopian data centre.
+**Accept when:** a stranger can sign up, verify, use the trial, pay (or be manually activated), and be correctly restricted after expiry; restore drill documented; pen-test findings resolved or consciously accepted in writing.
+
+## Later
+POS/touch sales, Amharic UI, barcode scanning, customer portal, dated price lists, multi-currency sales, bank/cash accounts and light accounting, expiry/serial tracking, mobile app.
+
+## Definition of done (every task)
+Typed; validated (zod); permission-checked; audited where it changes data; covered by tenancy + role tests; migrations forward-only; docs updated (`02-decisions.md`, `CLAUDE.md` commands); no money/qty floats; no hardcoded tax rate.

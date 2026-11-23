@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New sale</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#1B2430;background:#F5F6F8}
+a{color:#0C447C}a:hover{color:#042C53}
+.app{display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:0 0 232px;background:#fff;border-right:1px solid #E3E6EA;padding:20px 12px;box-sizing:border-box}
+.main{flex:999 1 560px;min-width:0}
+.nav a{display:block;padding:9px 12px;margin-bottom:2px;border-radius:8px;color:#3A4350;text-decoration:none;font-size:14px}
+.nav a:hover{background:#F0F2F4}
+.card{background:#fff;border:1px solid #E3E6EA;border-radius:12px;padding:20px;box-sizing:border-box}
+.h{margin:0 0 14px;font-size:15px;font-weight:600}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-weight:500;color:#5B6470;font-size:12px;padding:8px 12px;border-bottom:1px solid #E3E6EA}
+.tbl td{padding:11px 12px;border-bottom:1px solid #EEF0F2}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.ok{background:#EAF3DE;color:#27500A}.warn{background:#FAEEDA;color:#633806}.bad{background:#FCEBEB;color:#791F1F}.info{background:#E6F1FB;color:#0C447C}.mute{background:#EEF0F2;color:#3A4350}
+.lbl{display:block;font-size:12px;color:#5B6470;margin-bottom:6px}
+.in{height:40px;border:1px solid #8A94A0;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;width:100%;box-sizing:border-box;background:#fff;color:#1B2430}
+.btn{height:40px;padding:0 18px;border-radius:8px;border:1px solid #8A94A0;background:#fff;font:inherit;font-size:14px;font-weight:500;color:#1B2430}
+.grid{display:grid;gap:16px}
+</style>
+</helmet>
+<div class="app">
+<aside class="side">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<div style="width: 36px; height: 36px; border-radius: 8px; background: {{brand}}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600">S</div>
+<div style="font-size: 14px; font-weight: 600; line-height: 1.25">Selam Import &amp; Wholesale PLC</div>
+</div>
+<nav class="nav"><a href="#">Dashboard</a><a href="#">Items</a><a href="#">Orders</a><a href="#">Purchases</a><a href="#">Stock</a><a href="#">Transfers</a><a href="#" style="background: {{brandSoft}}; color: {{brand}}; font-weight: 500">Sales</a><a href="#">Customers</a><a href="#">Vendors</a><a href="#">Payments</a><a href="#">Reports</a><a href="#">Settings</a></nav>
+<div style="margin: 24px 8px 0; font-size: 11px; color: #5B6470">Powered by EziTrd</div>
+</aside>
+<main class="main">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 28px; background: #fff; border-bottom: 1px solid #E3E6EA">
+<div>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">Sale SAL-0231</h1>
+<div style="font-size: 13px; color: #5B6470; margin-top: 2px">Credit sale · Merkato store</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="pill mute">Sample data</span>
+<span style="font-size: 13px; color: #3A4350">Alem T. · Admin</span>
+</div>
+</header>
+<div style="padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="card">
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 200px"><label class="lbl" for="cu">Customer</label><input class="in" id="cu" value="Kebede Hardware"></div><div style="flex: 1 1 200px"><label class="lbl" for="st">Sale type</label><input class="in" id="st" value="Credit"></div><div style="flex: 1 1 200px"><label class="lbl" for="dd">Due date</label><input class="in" id="dd" value="20 Dec 2026"></div>
+</div>
+<div style="margin-top: 12px; font-size: 13px; color: #5B6470">Customer group: Wholesale, 10% below default price.</div>
+</div>
+<div class="card">
+<h2 class="h">Items sold</h2>
+<table class="tbl"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price (ETB)</th><th class="num">Line total (ETB)</th><th>Cost taken, oldest first</th></tr></thead><tbody>
+<tr><td>OLED screen 6.1 in<div style="font-size: 12px; color: #5B6470">50 in stock at Merkato</div></td><td class="num">20</td><td class="num">1,890.00</td><td class="num">37,800.00</td><td style="font-size: 12.5px">12 from B-0098 at 1,420<br>8 from B-0104 at 1,505</td></tr>
+<tr><td>Battery 4000 mAh<div style="font-size: 12px; color: #5B6470">26 in stock at Merkato</div></td><td class="num">10</td><td class="num">405.00</td><td class="num">4,050.00</td><td style="font-size: 12.5px">10 from B-0091 at 290</td></tr>
+</tbody></table>
+<div style="margin-top: 10px"><button class="btn" type="button">Add item</button></div>
+</div>
+</div>
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="card">
+<h2 class="h">Credit check</h2>
+<div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px"><span>Owed after this sale</span><span style="font-variant-numeric: tabular-nums">ETB 353,850 of 500,000</span></div>
+<div style="background: #EEF0F2; border-radius: 6px; height: 12px"><div style="width: 70.8%; height: 12px; border-radius: 6px; background: #BA7517"></div></div>
+<div style="margin-top: 12px"><span class="pill bad">ETB 312,000 already overdue</span></div>
+<div style="margin-top: 10px; font-size: 12.5px; color: #3A4350">Warning only. This tenant has set credit limits to warn, not block.</div>
+</div>
+<div class="card">
+<h2 class="h">Totals</h2>
+<div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px"><span>Subtotal</span><span style="font-variant-numeric: tabular-nums">ETB 41,850.00</span></div>
+<div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; color: #5B6470"><span>Tax</span><span>Off in settings</span></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0 6px; border-top: 1px solid #E3E6EA; font-size: 15px; font-weight: 600"><span>Total</span><span style="font-variant-numeric: tabular-nums">ETB 41,850.00</span></div>
+<div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; color: #5B6470"><span>Cost of goods (FIFO)</span><span style="font-variant-numeric: tabular-nums">ETB 31,980.00</span></div>
+<div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; color: #5B6470"><span>Gross margin</span><span style="font-variant-numeric: tabular-nums">ETB 9,870.00 · 23.6%</span></div>
+</div>
+<div style="display: flex; gap: 10px"><button class="btn" type="button" style="background: {{brand}}; border-color: {{brand}}; color: #fff">Post sale</button><button class="btn" type="button">Save draft</button></div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#0F6E56","options":["#0F6E56","#1F4E8C","#9A3412","#6D28D9"]},"$preview":{"width":1280,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() {
+const brand = this.props.brand ?? '#0F6E56';
+return { brand, brandSoft: brand + '1F' };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Items and categories</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#1B2430;background:#F5F6F8}
+a{color:#0C447C}a:hover{color:#042C53}
+.app{display:flex;flex-wrap:wrap;align-items:stretch}
+.side{flex:0 0 232px;background:#fff;border-right:1px solid #E3E6EA;padding:20px 12px;box-sizing:border-box}
+.main{flex:999 1 560px;min-width:0}
+.nav a{display:block;padding:9px 12px;margin-bottom:2px;border-radius:8px;color:#3A4350;text-decoration:none;font-size:14px}
+.nav a:hover{background:#F0F2F4}
+.card{background:#fff;border:1px solid #E3E6EA;border-radius:12px;padding:20px;box-sizing:border-box}
+.h{margin:0 0 14px;font-size:15px;font-weight:600}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{text-align:left;font-weight:500;color:#5B6470;font-size:12px;padding:8px 12px;border-bottom:1px solid #E3E6EA}
+.tbl td{padding:11px 12px;border-bottom:1px solid #EEF0F2}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.ok{background:#EAF3DE;color:#27500A}.warn{background:#FAEEDA;color:#633806}.bad{background:#FCEBEB;color:#791F1F}.info{background:#E6F1FB;color:#0C447C}.mute{background:#EEF0F2;color:#3A4350}
+.lbl{display:block;font-size:12px;color:#5B6470;margin-bottom:6px}
+.in{height:40px;border:1px solid #8A94A0;border-radius:8px;padding:0 12px;font:inherit;font-size:14px;width:100%;box-sizing:border-box;background:#fff;color:#1B2430}
+.btn{height:40px;padding:0 18px;border-radius:8px;border:1px solid #8A94A0;background:#fff;font:inherit;font-size:14px;font-weight:500;color:#1B2430}
+.grid{display:grid;gap:16px}
+</style>
+</helmet>
+<div class="app">
+<aside class="side">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px">
+<div style="width: 36px; height: 36px; border-radius: 8px; background: {{brand}}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600">S</div>
+<div style="font-size: 14px; font-weight: 600; line-height: 1.25">Selam Import &amp; Wholesale PLC</div>
+</div>
+<nav class="nav"><a href="#">Dashboard</a><a href="#" style="background: {{brandSoft}}; color: {{brand}}; font-weight: 500">Items</a><a href="#">Orders</a><a href="#">Purchases</a><a href="#">Stock</a><a href="#">Transfers</a><a href="#">Sales</a><a href="#">Customers</a><a href="#">Vendors</a><a href="#">Payments</a><a href="#">Reports</a><a href="#">Settings</a></nav>
+<div style="margin: 24px 8px 0; font-size: 11px; color: #5B6470">Powered by EziTrd</div>
+</aside>
+<main class="main">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 28px; background: #fff; border-bottom: 1px solid #E3E6EA">
+<div>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600">Items and categories</h1>
+<div style="font-size: 13px; color: #5B6470; margin-top: 2px">Electronics &gt; Mobile &gt; Screen</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="pill mute">Sample data</span>
+<span style="font-size: 13px; color: #3A4350">Alem T. · Admin</span>
+</div>
+</header>
+<div style="padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div class="card" style="flex: 1 1 260px; max-width: 320px; min-width: 0">
+<h2 class="h">Categories</h2>
+<a href="#" style="display: block; padding: 7px 10px 7px 10px; border-radius: 8px; color: #3A4350; text-decoration: none; font-size: 14px">Electronics</a>
+<a href="#" style="display: block; padding: 7px 10px 7px 28px; border-radius: 8px; color: #3A4350; text-decoration: none; font-size: 14px">Mobile</a>
+<a href="#" style="display: block; padding: 7px 10px 7px 46px; border-radius: 8px; background: {{brandSoft}}; color: {{brand}}; font-weight: 500; text-decoration: none; font-size: 14px">Screen</a>
+<a href="#" style="display: block; padding: 7px 10px 7px 46px; border-radius: 8px; color: #3A4350; text-decoration: none; font-size: 14px">Battery</a>
+<a href="#" style="display: block; padding: 7px 10px 7px 46px; border-radius: 8px; color: #3A4350; text-decoration: none; font-size: 14px">Charger</a>
+<a href="#" style="display: block; padding: 7px 10px 7px 28px; border-radius: 8px; color: #3A4350; text-decoration: none; font-size: 14px">Accessories</a>
+<a href="#" style="display: block; padding: 7px 10px 7px 10px; border-radius: 8px; color: #3A4350; text-decoration: none; font-size: 14px">Hardware</a>
+<a href="#" style="display: block; padding: 7px 10px 7px 10px; border-radius: 8px; color: #3A4350; text-decoration: none; font-size: 14px">Building materials</a>
+<div style="margin-top: 14px"><button class="btn" type="button">Add category</button></div>
+</div>
+<div style="flex: 3 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="card">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 16px">
+<div><div style="font-size: 20px; font-weight: 600">OLED screen 6.1 in</div><div style="font-size: 13px; color: #5B6470; margin-top: 2px">SKU SCR-OLED-61 · base unit: piece</div></div>
+<div style="display: flex; gap: 8px; align-items: flex-start"><span class="pill ok">Active</span><button class="btn" type="button">Edit item</button></div>
+</div>
+<div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))">
+<div><div class="lbl">Default price</div><div style="font-size: 18px; font-weight: 600">ETB 2,100</div></div>
+<div><div class="lbl">Stock on hand</div><div style="font-size: 18px; font-weight: 600">78 pieces</div></div>
+<div><div class="lbl">Stock value (FIFO)</div><div style="font-size: 18px; font-weight: 600">ETB 116,790</div></div>
+<div><div class="lbl">Reorder level</div><div style="font-size: 18px; font-weight: 600">40 per store</div></div>
+</div>
+<div style="margin-top: 14px; font-size: 12.5px; color: #3A4350; background: #F5F6F8; border-radius: 8px; padding: 10px 12px">Cost is calculated from purchase batches. It is never typed on the item.</div>
+</div>
+<div class="card">
+<h2 class="h">Attributes</h2>
+<table class="tbl"><thead><tr><th>Attribute</th><th>Value</th><th>Defined in</th></tr></thead><tbody>
+<tr><td>Brand</td><td style="font-weight: 500">Generic</td><td><span class="pill mute">from Electronics</span></td></tr>
+<tr><td>Warranty (months)</td><td style="font-weight: 500">6</td><td><span class="pill mute">from Electronics</span></td></tr>
+<tr><td>Condition</td><td style="font-weight: 500">New</td><td><span class="pill mute">from Mobile</span></td></tr>
+<tr><td>Model</td><td style="font-weight: 500">X1-61</td><td><span class="pill mute">from Screen</span></td></tr>
+<tr><td>Screen type</td><td style="font-weight: 500">OLED</td><td><span class="pill mute">from Screen</span></td></tr>
+</tbody></table>
+</div>
+<div class="card">
+<h2 class="h">Stock by store and batch, oldest first</h2>
+<table class="tbl"><thead><tr><th>Batch</th><th>Store</th><th>Received</th><th class="num">On hand</th><th class="num">Landed cost (ETB)</th></tr></thead><tbody>
+<tr><td>B-0098</td><td>Merkato</td><td>2 Oct 2026</td><td class="num">12</td><td class="num">1,420.00</td></tr>
+<tr><td>B-0104</td><td>Merkato</td><td>14 Nov 2026</td><td class="num">38</td><td class="num">1,505.00</td></tr>
+<tr><td>B-0104-1</td><td>Bole <span class="pill info">transfer</span></td><td>14 Nov 2026</td><td class="num">28</td><td class="num">1,520.00</td></tr>
+</tbody></table>
+<div style="margin-top: 10px; font-size: 12.5px; color: #5B6470">The Bole batch keeps its original date and adds ETB 15 per piece of transfer cost.</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"brand":{"editor":"color","default":"#0F6E56","options":["#0F6E56","#1F4E8C","#9A3412","#6D28D9"]},"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() {
+const brand = this.props.brand ?? '#0F6E56';
+return { brand, brandSoft: brand + '1F' };
+}
+}
+</script>
+</body>
+</html>
