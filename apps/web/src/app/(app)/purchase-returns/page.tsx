@@ -1,0 +1,37 @@
+'use client';
+// Returns to vendors (purchases.view; creating and posting needs returns.create). Posting removes stock.
+import { DocListPage, type Named } from '@/lib/docs';
+import { useSession } from '@/lib/session';
+import { fmtMoney } from '@/lib/ui';
+
+interface Row {
+  id: string;
+  number: string | null;
+  status: string;
+  returnDate: string;
+  creditTotal: string | null;
+  vendor: Named;
+  store: Named;
+}
+
+export default function PurchaseReturnsPage() {
+  const { can } = useSession();
+  return (
+    <DocListPage<Row>
+      title="Returns to vendors"
+      permission={can('purchases.view')}
+      createPermission={can('returns.create')}
+      base="/purchase-returns"
+      api="/api/purchase-returns"
+      pick={(b) => (b as { returns: Row[] }).returns}
+      statuses={['draft', 'posted', 'cancelled']}
+      newLabel="New return"
+      columns={[
+        { label: 'Date', render: (r) => r.returnDate },
+        { label: 'Vendor', render: (r) => r.vendor.name },
+        { label: 'Store', render: (r) => r.store.name },
+        { label: 'Credit (ETB)', num: true, render: (r) => fmtMoney(r.creditTotal) },
+      ]}
+    />
+  );
+}

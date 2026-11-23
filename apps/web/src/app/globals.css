@@ -36,6 +36,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 600; }
 .warn { background: #faeeda; color: #633806; }
 .bad { background: #fcebeb; color: #791f1f; }
 .mute { background: #eef0f2; color: #3a4350; }
+.info { background: #e6f1fb; color: #0c447c; }
 .lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 .in { height: 40px; border: 1px solid #8a94a0; border-radius: 8px; padding: 0 12px; font: inherit; width: 100%; background: #fff; color: var(--text); }
 select.in { padding: 0 8px; }

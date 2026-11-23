@@ -131,11 +131,16 @@ export async function api<T>(
   path: string,
   init: { method?: string; body?: unknown; form?: FormData; keepalive?: boolean } = {},
 ): Promise<T> {
+  // D-95: every signed-in POST carries a fresh Idempotency-Key. One key per call, so the retry after a token
+  // refresh below reuses it and the server replays instead of posting the same document twice.
+  const method = init.method ?? 'GET';
+  const idemKey = method === 'POST' && !path.startsWith('/api/auth/') ? randomKey() : null;
   const send = () =>
     fetch(path, {
-      method: init.method ?? 'GET',
+      method,
       credentials: 'same-origin',
       headers: {
+        ...(idemKey ? { 'idempotency-key': idemKey } : {}),
         ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
       },
@@ -161,6 +166,12 @@ export async function api<T>(
 }
 
 const HEARTBEAT = '/api/auth/activity';
+
+/** 32 random hex characters (crypto.getRandomValues works on plain http too, randomUUID does not everywhere). */
+function randomKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 /** Tell the server the user is here. Call ONLY after real input (click, key, scroll, touch), at most once a minute. */
 export async function sendHeartbeat(): Promise<void> {

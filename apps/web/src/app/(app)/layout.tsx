@@ -13,6 +13,12 @@ import { useSession } from '@/lib/session';
 const NAV: { href: string; label: string; anyOf: string[] }[] = [
   { href: '/dashboard', label: 'Dashboard', anyOf: ['dashboard.view'] },
   { href: '/items', label: 'Items', anyOf: ['items.view'] },
+  { href: '/purchase-orders', label: 'Orders', anyOf: ['orders.view'] },
+  { href: '/purchases', label: 'Purchases', anyOf: ['purchases.view'] },
+  { href: '/stock', label: 'Stock', anyOf: ['stock.view'] },
+  { href: '/transfers', label: 'Transfers', anyOf: ['transfers.view'] },
+  { href: '/adjustments', label: 'Adjustments', anyOf: ['stock.view'] },
+  { href: '/purchase-returns', label: 'Returns to vendors', anyOf: ['purchases.view'] },
   { href: '/vendors', label: 'Vendors', anyOf: ['vendors.view'] },
   { href: '/customers', label: 'Customers', anyOf: ['customers.view'] },
   { href: '/stores', label: 'Stores and units', anyOf: ['stores.view', 'items.view'] },

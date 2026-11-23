@@ -19,7 +19,12 @@ async function addCategory(page: Page, name: string) {
   await expect(page.getByRole('heading', { name: `Category: ${name}` })).toBeVisible();
 }
 
-async function addAttribute(page: Page, name: string, type: string, opts: { choices?: string; required?: boolean } = {}) {
+async function addAttribute(
+  page: Page,
+  name: string,
+  type: string,
+  opts: { choices?: string; required?: boolean } = {},
+) {
   const form = page.locator('form', { has: page.getByRole('heading', { name: 'Add attribute' }) });
   await form.getByLabel('Name').fill(name);
   await form.getByLabel('Type').selectOption({ label: type });
@@ -47,7 +52,9 @@ test('category tree with inherited attributes shows "Defined in"', async ({ page
   await addAttribute(page, 'Screen type', 'List', { choices: 'OLED\nLCD' });
   await addAttribute(page, 'Model', 'Text', { required: true });
 
-  const rows = page.locator('table', { has: page.getByRole('columnheader', { name: 'Defined in' }) }).locator('tbody tr');
+  const rows = page
+    .locator('table', { has: page.getByRole('columnheader', { name: 'Defined in' }) })
+    .locator('tbody tr');
   await expect(rows.filter({ hasText: 'Brand' })).toContainText('Electronics');
   await expect(rows.filter({ hasText: 'Brand' })).toContainText('inherited');
   await expect(rows.filter({ hasText: 'Model' })).toContainText('Screen');

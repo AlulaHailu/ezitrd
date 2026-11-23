@@ -21,7 +21,12 @@ export interface E2eState {
 }
 
 const run = (cmd: string, env: Record<string, string> = {}) =>
-  execSync(cmd, { cwd: root, env: { ...process.env, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  execSync(cmd, {
+    cwd: root,
+    env: { ...process.env, ...env },
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
 
 function start(name: string, cmd: string, env: Record<string, string>): ChildProcess {
   const out = openSync(join(logs, `${name}.log`), 'w');
@@ -70,7 +75,11 @@ function postToTenant(subdomain: string, path: string, body: unknown): Promise<n
         port: API_PORT,
         path,
         method: 'POST',
-        headers: { host: `${subdomain}.localhost`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) },
+        headers: {
+          host: `${subdomain}.localhost`,
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(data),
+        },
       },
       (res) => {
         res.resume();
@@ -120,7 +129,11 @@ export default async function globalSetup() {
     }
     const state: E2eState = {
       database: created.database,
-      tenants: created.tenants.map((t) => ({ subdomain: t.subdomain, email: 'owner@example.com', password: PASSWORD })),
+      tenants: created.tenants.map((t) => ({
+        subdomain: t.subdomain,
+        email: 'owner@example.com',
+        password: PASSWORD,
+      })),
     };
     writeFileSync(join(root, 'e2e', '.state.json'), JSON.stringify(state, null, 2));
   } catch (e) {

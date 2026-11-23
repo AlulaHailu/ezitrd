@@ -43,11 +43,16 @@ test('import reports a bad row by line and saves nothing, then imports all rows'
   const file = page.getByLabel('CSV file (UTF-8, first row = column names)');
   const header = 'sku,name,category,base_unit,default_price\n';
   await file.setInputFiles(
-    csv('bad.csv', `${header}T-1,Hammer,Tools,pcs,350\nT-2,Wrench,Tools,pcs,420.50\nT-3,Saw,Nonsense,pcs,600\n`),
+    csv(
+      'bad.csv',
+      `${header}T-1,Hammer,Tools,pcs,350\nT-2,Wrench,Tools,pcs,420.50\nT-3,Saw,Nonsense,pcs,600\n`,
+    ),
   );
   await page.getByRole('button', { name: 'Check file' }).click();
   await expect(page.getByText('1 of 3 rows have errors')).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Nonsense' }).getByRole('cell').first()).toHaveText('4');
+  await expect(page.getByRole('row').filter({ hasText: 'Nonsense' }).getByRole('cell').first()).toHaveText(
+    '4',
+  );
   await expect(page.getByRole('button', { name: /^Import/ })).toHaveCount(0);
 
   await go(page, '/items');
@@ -55,7 +60,10 @@ test('import reports a bad row by line and saves nothing, then imports all rows'
 
   await go(page, '/import');
   await file.setInputFiles(
-    csv('good.csv', `${header}T-1,Hammer,Tools,pcs,350\nT-2,Wrench,Tools,pcs,420.50\nT-3,Saw,Tools,pcs,600\n`),
+    csv(
+      'good.csv',
+      `${header}T-1,Hammer,Tools,pcs,350\nT-2,Wrench,Tools,pcs,420.50\nT-3,Saw,Tools,pcs,600\n`,
+    ),
   );
   await page.getByRole('button', { name: 'Check file' }).click();
   await expect(page.getByText('All 3 rows are valid')).toBeVisible();
