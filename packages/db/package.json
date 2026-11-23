@@ -1,0 +1,24 @@
+{
+  "name": "@ezitrd/db",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "bootstrap": "tsx src/cli.ts bootstrap",
+    "migrate": "tsx src/cli.ts migrate",
+    "lint-rls": "tsx src/cli.ts lint-rls",
+    "types": "tsx src/cli.ts types",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "kysely": "0.29.9",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "kysely-codegen": "0.20.0"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "ezitrd",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:bootstrap": "pnpm --filter @ezitrd/db run bootstrap",
+    "db:migrate": "pnpm --filter @ezitrd/db run migrate",
+    "db:lint": "pnpm --filter @ezitrd/db run lint-rls",
+    "db:types": "pnpm --filter @ezitrd/db run types",
+    "tenant:create": "pnpm --filter @ezitrd/api run tenant:create",
+    "dev": "pnpm --parallel --filter @ezitrd/api --filter @ezitrd/web run dev",
+    "test": "vitest run",
+    "test:tenancy": "vitest run --project tenancy",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "eslint . && pnpm run lint:tenancy",
+    "lint:tenancy": "node scripts/lint-tenancy.mjs",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.6",
+    "eslint": "10.15.0",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "5.1.1"
+  }
+}
