@@ -44,11 +44,11 @@ FOR UPDATE OF sb;
 4. Consume greedily in that order. If total available < requested → throw `INSUFFICIENT_STOCK {item, requested, available}`; nothing is written.
 5. For each slice: insert `sale_line_batch`, `stock_movement(sale_out, qty_delta = -slice)`, decrement `stock_balance`.
 6. `sale_line.cogs = Σ round2(slice_qty × slice_unit_cost)`; `sale.cogs_total = Σ line cogs`.
-7. Totals; tax lines if `tax_enabled`; number via `next_doc_number('SAL')`; status `posted`.
-8. Cash sale or payment at sale: create `payment(in)` + allocation.
+7. Totals; tax lines if `tax_enabled` (D-114: one tax per rate on the summed base, split to lines by largest remainder); number via `next_doc_number('SAL')`; status `posted`.
+8. Cash sale: paid in full at posting. Credit sale: optional part payment. Either creates `payment(in)` + allocation (D-115).
 9. A sale dated earlier than already-posted sales still consumes the **current** FIFO queue; the engine never re-costs past sales.
 
-**Credit control**: open receivable = Σ(`grand_total − paid_total`) of the customer's posted sales (minus unapplied return credits). If `open + this sale's unpaid part > credit_limit`: `block_over_credit_limit = false` → return a warning flag the UI must confirm; `true` → reject unless user has `sales.override_credit_limit`.
+**Credit control** (D-112): balance = Σ posted sales − Σ posted sales-return credits − Σ posted payments in. If `balance + this sale's unpaid part > credit_limit` (0 = no credit): warn mode → `CREDIT_LIMIT` until the caller passes `confirmOverLimit`; block mode → `CREDIT_LIMIT` unless `confirmOverLimit` and `canOverrideLimit` (`sales.override_credit_limit`). The customer row is locked `FOR UPDATE` during the check.
 
 ### dispatchTransfer(transferId) / receiveTransfer(transferId, receivedDate)
 - **Dispatch**: FIFO-consume from `from_store` exactly like a sale (lock, order, consume). Write `transfer_line_batch(source_batch_id, qty, source_unit_cost)`, `stock_movement(transfer_out)`, decrement balances. Status `in_transit`. Goods in transit belong to no store; valuation reports must show them separately (sum of `transfer_line_batch` of in-transit transfers).
@@ -64,20 +64,31 @@ FOR UPDATE OF sb;
 5. Purchase: subtract the quantities from the PO lines and recompute the PO status. Set `cancelled` + who/when/why, keep the number, audit.
 Tests: `packages/stock-engine/test/cancel.int.test.ts`; random cancels are part of the property test.
 
-### postSalesReturn(returnId)
-- For each line with `sale_line_id`: match returned qty against the batches that sale line consumed (`sale_line_batch`), **last-consumed first** (PROPOSED). Return qty may not exceed sold qty minus already returned.
+### postSalesReturn(returnId) (D-113)
+- The return names one posted sale; every line names a line of it. The sale row is locked (no concurrent over-return).
+- Match returned qty against the batches that sale line consumed (`sale_line_batch`), **last-consumed first**, skipping what earlier posted returns of that line already matched. Return qty may not exceed sold qty minus already returned. Each matched slice is recorded in `sales_return_line_batch` (migration 0014).
 - `restock = true`: create a child batch in the return store: `unit_cost = original slice unit_cost`, `received_date = original batch received_date` (D-34), `sales_return_in` movement, balance upsert, set `new_batch_id`.
 - `restock = false` (damaged): no stock movement; the cost stays in COGS (no recovery). Revenue is still credited.
-- `credit_total = Σ qty × sale unit_price × (1 − discount)` (+ tax if enabled); reduces the customer's receivable (or leaves credit on account).
+- `credit_total = Σ qty × sale unit_price × (1 − discount)` + tax at the rates copied on the sale. The credit first settles what the sale still owes (`sale.credited_total`, `sales_return.applied_total`); the rest stays on account (D-112).
+- Posted sales and posted sales returns are never cancelled (e-invoice rule); correct with a new return.
 
 ### postPurchaseReturn(returnId)
 - Specify the batch being returned (default: the batch the purchase line created). `qty ≤ qty_on_hand` of that batch. `purchase_return_out` movement at batch cost.
-- `credit_amount` defaults (NULL on the draft) to `qty × unit_price_base` (goods price, not landed extras); a batch not created by a purchase defaults to batch cost (D-94); user may edit. Reduces vendor payable. Additional costs already paid to third parties are not recovered.
+- `credit_amount` defaults (NULL on the draft) to `qty × unit_price_base` (goods price, not landed extras); a batch not created by a purchase defaults to batch cost (D-94); user may edit. Reduces vendor payable: first what the linked purchase still owes (`purchase.credited_total`), the rest on account (D-112). Additional costs already paid to third parties are not recovered.
 
 ### postAdjustment(adjustmentId)
 - Decrease (`qty_delta < 0`): `batch_id` required, or omit to FIFO-consume. `adjustment_out` movements.
 - Increase / opening (`qty_delta > 0`): `unit_cost` required; creates a new batch (`source_type = 'adjustment'|'opening'`), `adjustment_in`/`opening` movement.
 - Reasons: count, damage, loss, expiry, opening, other. Audit-logged; requires `stock.adjust`.
+
+### Payments (D-111, D-115, D-116) — `payment.ts`
+- `recordPayment({direction, partyId, date, amount, method, allocations[]})`: date rules apply; allocations only to posted documents of the same party, each ≤ outstanding, Σ ≤ amount; rest on account. Documents locked in id order.
+- `allocatePayment(paymentId, allocations[])`: allocate money still on account.
+- `voidPayment(paymentId, reason)`: reason required; refused in a locked period; allocations stop counting.
+- Every change recomputes the document's `paid_total`, `credited_total`, `payment_status` from sources (`settle.ts`).
+
+### Balances, aging, statements (D-117) — `balances.ts` (read-only)
+`partyBalance`, `aging(kind, asOf)` (current / 1–30 / 31–60 / 61–90 / 90+ by due date, plus negative "unapplied"), `statement(kind, party, from, to)` (opening, running balance, closing). Posted documents and posted payments only.
 
 ### Date rules (D-36)
 `movement_date` must be `> period_locked_until`, `>= today − backdate_window_days` (default 7, ESTIMATED) and not in the future, in the tenant time zone. No per-posting override in R1: an Admin widens the window in Settings (D-92).
@@ -94,7 +105,7 @@ Tests: `packages/stock-engine/test/cancel.int.test.ts`; random cancels are part 
 
 ## Test cases (write these FIRST; they are the acceptance tests for Phase 3)
 
-Implemented in `packages/stock-engine/test/engine.int.test.ts` (T1–T7, T9–T14; T8 is Phase 4), `fifo.test.ts` (unit, T9) and `property.int.test.ts` (3 seeds × 120 random operations).
+Implemented in `packages/stock-engine/test/engine.int.test.ts` (T1–T7, T9–T14), `money.int.test.ts` (T8, credit control, payments, void, tax, aging, statements — Phase 4), `fifo.test.ts` (unit, T9) and `property.int.test.ts` (3 seeds × 120 random operations).
 
 | # | Scenario | Expected |
 |---|---|---|

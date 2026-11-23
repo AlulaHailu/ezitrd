@@ -1,14 +1,15 @@
 // postPurchaseReturn (docs/04): goods back to the vendor from a named batch, at that batch's cost.
 // Vendor credit defaults to the GOODS price (qty x unit_price_base), not the landed cost (D-94).
-import { D, dec, money, round2 } from '@ezitrd/shared';
+import { D, dec, money, round2, type Dec } from '@ezitrd/shared';
 import { planConsumption } from './consume';
 import { invalidState, notFound, validation } from './errors';
 import { applyMovement, audit, checkPostingDate, nextNumber, type EngineCtx } from './ledger';
+import { lockDocMoney, refreshDocMoney } from './settle';
 
 export async function postPurchaseReturn(
   ctx: EngineCtx,
   returnId: string,
-): Promise<{ id: string; number: string; creditTotal: string }> {
+): Promise<{ id: string; number: string; creditTotal: string; appliedTotal: string }> {
   const { trx, tenantId } = ctx;
   const r = await trx
     .selectFrom('purchase_return')
@@ -27,6 +28,7 @@ export async function postPurchaseReturn(
       .select(['status', 'vendor_id'])
       .where('tenant_id', '=', tenantId)
       .where('id', '=', r.purchase_id)
+      .forUpdate() // purchase before stock rows, same order as cancelPurchase
       .executeTakeFirst();
     if (!p) throw notFound('purchase', r.purchase_id);
     if (p.status !== 'posted') throw invalidState('purchase', p.status, 'posted');
@@ -94,13 +96,20 @@ export async function postPurchaseReturn(
     creditTotal = creditTotal.plus(credit);
   }
 
+  // The credit first settles what the linked purchase still owes (D-112); the rest stays on account.
+  let applied = new D(0) as Dec;
+  if (r.purchase_id) {
+    const owed = (await lockDocMoney(ctx, 'purchase', r.purchase_id)).outstanding;
+    applied = D.max(0, D.min(creditTotal, owed));
+  }
   const number = await nextNumber(ctx, 'PRT');
   await trx
     .updateTable('purchase_return')
-    .set({ number, status: 'posted', credit_total: money(creditTotal) })
+    .set({ number, status: 'posted', credit_total: money(creditTotal), applied_total: money(applied) })
     .where('tenant_id', '=', tenantId)
     .where('id', '=', r.id)
     .execute();
-  await audit(ctx, 'purchase_return.post', 'purchase_return', r.id, { status: 'draft' }, { number, creditTotal: money(creditTotal) });
-  return { id: r.id, number, creditTotal: money(creditTotal) };
+  if (r.purchase_id) await refreshDocMoney(ctx, 'purchase', r.purchase_id);
+  await audit(ctx, 'purchase_return.post', 'purchase_return', r.id, { status: 'draft' }, { number, creditTotal: money(creditTotal), appliedTotal: money(applied) });
+  return { id: r.id, number, creditTotal: money(creditTotal), appliedTotal: money(applied) };
 }

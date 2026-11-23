@@ -11,15 +11,15 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q4 | Pricing plans and limits (users/stores/items per plan, trial length) | Phase 6 | Nothing decided; `plan` table empty |
 | Q5 | Grace period length and data-retention/deletion policy for closed tenants | Phase 6 | 7 days grace is ESTIMATED |
 | Q6 | ~~Who may post outside the backdating window~~ | Phase 3 | **CLOSED 2026-11-23:** nobody per posting; Admin widens the window in Settings (D-92). 7 days still ESTIMATED |
-| Q7 | Return matching rule for sales returns without a source sale line; last-consumed-first is PROPOSED | Phase 4 | |
+| Q7 | ~~Return matching rule for sales returns without a source sale line~~ | Phase 4 | **CLOSED 2026-11-24:** every return names a posted sale and its lines; last-consumed-first (D-113) |
 | Q8 | ~~Transfer cost allocation basis~~ | Phase 3 | **CLOSED 2026-11-23:** by quantity (D-97) |
 | Q9 | ~~Attribute values when an item changes category: keep hidden vs delete~~ | Phase 2 | **CLOSED 2026-11-23:** keep hidden (D-86) |
 | Q10 | ~~Is "one admin" a hard limit or "at least one Admin"?~~ | Phase 1 | **CLOSED 2026-11-23:** at least one active Admin, more allowed (D-14) |
 | Q11 | E-invoice: integration path, test environment, which tenants are in scope (turnover thresholds), IRN/QR format | R1.1 | Directive 1142/2026 referenced; details **not verified here** — fetch the primary source |
-| Q12 | Withholding tax mechanics (who withholds, thresholds, certificates) | Phase 4 | Rates entered by tenant; mechanics not researched |
+| Q12 | Withholding tax mechanics (who withholds, thresholds, certificates) | Phase 4 | Rates entered by tenant; mechanics not researched. **Until answered, withholding rates are refused on sale/purchase lines (D-114).** Also unverified: per-rate VAT rounding on invoices and input-VAT recovery (D-114) |
 | Q13 | ~~Ethiopian calendar library choice and conversion edge cases (Pagume)~~ | Phase 3 | **CLOSED 2026-11-23:** own converter, no library (D-109); Pagume/leap edges and every day 1900–2100 tested. Display wiring still to build |
 | Q14 | Data-protection / personal-data law and hosting rules | before launch | **Not researched.** Get local legal advice |
-| Q15 | Print formats/legal invoice layout requirements | Phase 4 | |
+| Q15 | Print formats/legal invoice layout requirements | Phase 4 | Ask a local accountant before the beta; the Phase 4 print view will be plain and marked as not verified |
 | Q16 | ~~Walk-in customer and default "Main" store as seeded defaults~~ | Phase 1 | **CLOSED 2026-11-23:** yes, both seeded (D-80) |
 | Q17 | ~~Default role presets (permission matrix)~~ | Phase 1 | **CLOSED 2026-11-23:** five presets, adjustable by Admin (D-13) |
 | Q18 | ~~Negative stock toggle in Settings~~ | Phase 1 | **CLOSED 2026-11-23:** no toggle in R1; negative stock always blocked; app role cannot change the column (D-35, migration 0009) |

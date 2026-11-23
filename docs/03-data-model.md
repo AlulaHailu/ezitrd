@@ -113,3 +113,11 @@ Bank/cash accounts and a general ledger (EziTrd tracks receivables/payables, not
 ## Phase 3 additions (migration 0012)
 - `purchase`, `purchase_return`, `sale`, `sales_return`, `stock_adjustment`: number required only when `status = 'posted'`; a discarded draft is `cancelled` with no number (D-101).
 - Trigger `keep_doc_number()` on the same tables: a number, once given, can never change.
+
+## Phase 4 additions (migration 0014)
+- `sale.credited_total`, `purchase.credited_total`: return credit applied to the document; `sales_return.applied_total`, `purchase_return.applied_total`: how much of the return's credit settled it (rest on account). CHECK `paid_total + credited_total <= total` on posted sales/purchases (D-111, D-112).
+- `sales_return.subtotal`, `tax_total`; `sales_return_line.discount_pct`, `line_total`, `tax_rate_id`, `tax_amount` (copied from the sale line at posting, D-114).
+- `sales_return_line_batch (return_line_id, source_batch_id, new_batch_id NULL when not restocked, qty, unit_cost)`: which sale slices a return matched (D-113). RLS on.
+- CHECK: a posted `sales_return` has a `sale_id`.
+- `payment.voided_at`, `voided_by`, `void_reason` (required when void, D-116).
+- `purchase_line.tax_rate_id`, `tax_amount` (D-114).

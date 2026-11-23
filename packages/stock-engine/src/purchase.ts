@@ -1,8 +1,12 @@
-// postPurchase (docs/04): goods receipt with landed cost, foreign currency, PO progress, optional payment.
+// postPurchase (docs/04): goods receipt with landed cost, foreign currency, PO progress, tax lines (when on),
+// optional payment.
 import { sql } from '@ezitrd/db';
 import { allocate, D, dec, money, qty, round2, round4, unitCost, type Dec } from '@ezitrd/shared';
 import { invalidState, notFound, validation } from './errors';
 import { applyMovement, audit, checkPostingDate, createBatch, nextNumber, type EngineCtx } from './ledger';
+import { payDocumentNow } from './payment';
+import { paymentStatus as paidStatus } from './settle';
+import { computeTax, writeTaxLines } from './tax';
 
 export interface PurchasePaymentInput {
   amount: string; // ETB, > 0, <= vendor payable
@@ -16,6 +20,7 @@ export interface PostedPurchase {
   goodsTotal: string;
   additionalCostTotal: string;
   vendorPayableTotal: string;
+  taxTotal: string;
   paidTotal: string;
   paymentStatus: 'unpaid' | 'partial' | 'paid';
   lines: { id: string; batchId: string; batchNo: string; landedUnitCost: string; allocatedAdditionalCost: string }[];
@@ -179,11 +184,25 @@ export async function postPurchase(
 
   if (p.order_id) await refreshOrderStatus(ctx, p.order_id);
 
-  // Step 8: totals. Purchase tax lines come with Phase 4 (D-96); tax_total stays 0 here.
+  // Step 8: totals. Purchase tax (D-96, D-114): on the goods value in ETB, owed to the vendor, NOT part of landed
+  // cost. Only when the tenant has tax on; the rate is copied into document_tax_line.
+  const tax = await computeTax(
+    ctx,
+    calc.map((x) => ({ key: x.line.id, net: x.lineTotalBase, taxRateId: x.line.tax_rate_id })),
+  );
+  for (const x of calc) {
+    await trx
+      .updateTable('purchase_line')
+      .set({ tax_amount: money(tax.perLine.get(x.line.id)!), tax_rate_id: tax.enabled ? x.line.tax_rate_id : null })
+      .where('tenant_id', '=', tenantId)
+      .where('id', '=', x.line.id)
+      .execute();
+  }
+  await writeTaxLines(ctx, 'purchase', p.id, tax.groups);
   const goodsTotal = calc.reduce((s, x) => s.plus(x.lineTotalBase), new D(0));
   const extraTotal = costs.reduce((s, c) => s.plus(c.amount_base), new D(0));
   const extraToVendor = costs.filter((c) => c.payable_to_vendor).reduce((s, c) => s.plus(c.amount_base), new D(0));
-  const payable = goodsTotal.plus(extraToVendor).plus(p.tax_total);
+  const payable = goodsTotal.plus(extraToVendor).plus(tax.total);
   const number = await nextNumber(ctx, 'PUR');
 
   // Step 9: optional payment at purchase.
@@ -194,27 +213,8 @@ export async function postPurchase(
     if (paid.greaterThan(payable)) {
       throw validation('Payment is more than the amount owed to the vendor', { owed: money(payable), amount: money(paid) });
     }
-    const pay = await trx
-      .insertInto('payment')
-      .values({
-        tenant_id: tenantId,
-        number: await nextNumber(ctx, 'PAY'),
-        direction: 'out',
-        vendor_id: p.vendor_id,
-        payment_date: p.purchase_date,
-        amount: money(paid),
-        method: opts.payment.method,
-        reference: opts.payment.reference ?? null,
-        created_by: ctx.userId,
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    await trx
-      .insertInto('payment_allocation')
-      .values({ tenant_id: tenantId, payment_id: pay.id, purchase_id: p.id, amount: money(paid) })
-      .execute();
   }
-  const paymentStatus = paid.isZero() ? 'unpaid' : paid.greaterThanOrEqualTo(payable) ? 'paid' : 'partial';
+  const paymentStatus = paidStatus(payable, paid, new D(0));
 
   await trx
     .updateTable('purchase')
@@ -225,6 +225,7 @@ export async function postPurchase(
       goods_total: money(goodsTotal),
       additional_cost_total: money(extraTotal),
       vendor_payable_total: money(payable),
+      tax_total: money(tax.total),
       paid_total: money(paid),
       payment_status: paymentStatus,
     })
@@ -232,12 +233,21 @@ export async function postPurchase(
     .where('id', '=', p.id)
     .execute();
 
+  if (opts.payment) {
+    await payDocumentNow(ctx, 'purchase', p.id, p.vendor_id, p.purchase_date, {
+      amount: money(paid),
+      method: opts.payment.method,
+      reference: opts.payment.reference ?? null,
+    });
+  }
+
   const result: PostedPurchase = {
     id: p.id,
     number,
     goodsTotal: money(goodsTotal),
     additionalCostTotal: money(extraTotal),
     vendorPayableTotal: money(payable),
+    taxTotal: money(tax.total),
     paidTotal: money(paid),
     paymentStatus,
     lines: out,

@@ -24,6 +24,7 @@ const STOCK_STATUS: Record<StockErrorCode, number> = {
   INSUFFICIENT_STOCK: 409,
   DATE_NOT_ALLOWED: 422,
   VALIDATION: 400,
+  CREDIT_LIMIT: 409, // details.mode warn|block; the client confirms (or overrides) and retries
 };
 
 export async function buildApp(

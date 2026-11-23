@@ -9,6 +9,7 @@ import { sql } from '@ezitrd/db';
 import { dec, qty } from '@ezitrd/shared';
 import { invalidState, notFound, StockError, validation } from './errors';
 import { refreshOrderStatus } from './purchase';
+import { lockDocMoney, refreshDocMoney } from './settle';
 import {
   applyMovement, audit, checkPostingDate, itemOrder, lockFifo, tenantToday, type DocType, type EngineCtx, type MovementType,
 } from './ledger';
@@ -160,7 +161,7 @@ export async function cancelPurchaseReturn(ctx: EngineCtx, returnId: string, rea
   const why = cleanReason(reason);
   const r = await trx
     .selectFrom('purchase_return')
-    .select(['id', 'status', 'number'])
+    .select(['id', 'status', 'number', 'purchase_id'])
     .where('tenant_id', '=', tenantId)
     .where('id', '=', returnId)
     .forUpdate()
@@ -172,5 +173,10 @@ export async function cancelPurchaseReturn(ctx: EngineCtx, returnId: string, rea
   }
   const reversed = await reverseMovements(ctx, 'purchase_return', r.id);
   await trx.updateTable('purchase_return').set(cancelFields(ctx, why)).where('tenant_id', '=', tenantId).where('id', '=', r.id).execute();
+  // Its applied credit stops counting: the purchase owes that money again (D-108, D-112).
+  if (r.purchase_id) {
+    await lockDocMoney(ctx, 'purchase', r.purchase_id);
+    await refreshDocMoney(ctx, 'purchase', r.purchase_id);
+  }
   await audit(ctx, 'purchase_return.cancel', 'purchase_return', r.id, { status: 'posted', number: r.number }, { status: 'cancelled', reason: why, reversedMovements: reversed });
 }

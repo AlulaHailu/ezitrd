@@ -14,6 +14,7 @@ export interface Fx {
   run: <T>(fn: (ctx: EngineCtx) => Promise<T>) => Promise<T>;
   item: (name: string) => Promise<string>;
   store: (code: string) => Promise<string>;
+  customer: (name: string, creditLimit?: string) => Promise<string>;
   vendorId: string;
   customerId: string;
 }
@@ -51,6 +52,11 @@ export async function makeFx(database: string, appPoolMax = 4): Promise<Fx> {
           .values({ tenant_id: t.id, sku: `T-${tag}-${++n}`, name, base_uom_id: base.base_uom_id, category_id: base.category_id })
           .returning('id')
           .executeTakeFirstOrThrow();
+        return r.id;
+      }),
+    customer: (name, creditLimit = '0') =>
+      run(async ({ trx }) => {
+        const r = await trx.insertInto('customer').values({ tenant_id: t.id, name, credit_limit: creditLimit }).returning('id').executeTakeFirstOrThrow();
         return r.id;
       }),
     store: (code) =>
@@ -114,14 +120,22 @@ export async function draftPurchase(fx: Fx, trx: TenantTx, d: PurchaseDraft): Pr
   return { id: p.id, lineIds };
 }
 
-export async function draftSale(
-  fx: Fx,
-  trx: TenantTx,
-  d: { storeId: string; date: string; lines: { itemId: string; qty: string; price: string; discountPct?: string }[] },
-): Promise<string> {
+export interface SaleDraft {
+  storeId: string;
+  date: string;
+  customerId?: string;
+  paymentType?: 'cash' | 'credit';
+  dueDate?: string;
+  lines: { itemId: string; qty: string; price: string; discountPct?: string; taxRateId?: string }[];
+}
+
+export async function draftSale(fx: Fx, trx: TenantTx, d: SaleDraft): Promise<string> {
   const s = await trx
     .insertInto('sale')
-    .values({ tenant_id: fx.t.id, customer_id: fx.customerId, store_id: d.storeId, sale_date: d.date, payment_type: 'cash' })
+    .values({
+      tenant_id: fx.t.id, customer_id: d.customerId ?? fx.customerId, store_id: d.storeId, sale_date: d.date,
+      payment_type: d.paymentType ?? 'cash', due_date: d.dueDate ?? null,
+    })
     .returning('id')
     .executeTakeFirstOrThrow();
   for (const [i, l] of d.lines.entries()) {
@@ -129,11 +143,39 @@ export async function draftSale(
       .insertInto('sale_line')
       .values({
         tenant_id: fx.t.id, sale_id: s.id, item_id: l.itemId, qty: l.qty, unit_price: l.price,
-        discount_pct: l.discountPct ?? '0', line_total: '0', line_no: i + 1,
+        discount_pct: l.discountPct ?? '0', line_total: '0', line_no: i + 1, tax_rate_id: l.taxRateId ?? null,
       })
       .execute();
   }
   return s.id;
+}
+
+/** Draft sales return against a posted sale. Lines name the sale line by its position (0-based) on the sale. */
+export async function draftSalesReturn(
+  fx: Fx,
+  trx: TenantTx,
+  d: { saleId: string; storeId: string; date: string; lines: { saleLine: number; qty: string; restock?: boolean }[] },
+): Promise<string> {
+  const sale = await trx.selectFrom('sale').select('customer_id').where('id', '=', d.saleId).executeTakeFirstOrThrow();
+  const saleLines = await trx
+    .selectFrom('sale_line').select(['id', 'item_id', 'unit_price'])
+    .where('sale_id', '=', d.saleId).orderBy('line_no').orderBy('id').execute();
+  const r = await trx
+    .insertInto('sales_return')
+    .values({ tenant_id: fx.t.id, sale_id: d.saleId, customer_id: sale.customer_id, store_id: d.storeId, return_date: d.date })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  for (const [i, l] of d.lines.entries()) {
+    const sl = saleLines[l.saleLine]!;
+    await trx
+      .insertInto('sales_return_line')
+      .values({
+        tenant_id: fx.t.id, return_id: r.id, sale_line_id: sl.id, item_id: sl.item_id, qty: l.qty,
+        unit_price: sl.unit_price, restock: l.restock ?? true, line_no: i + 1,
+      })
+      .execute();
+  }
+  return r.id;
 }
 
 export async function draftTransfer(

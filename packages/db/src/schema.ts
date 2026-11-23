@@ -254,6 +254,9 @@ export interface Payment {
   status: Generated<string>;
   tenant_id: string;
   vendor_id: string | null;
+  void_reason: string | null;
+  voided_at: Timestamp | null;
+  voided_by: string | null;
 }
 
 export interface PaymentAllocation {
@@ -311,6 +314,7 @@ export interface Purchase {
   cancelled_by: string | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
+  credited_total: Generated<Numeric>;
   currency: Generated<string>;
   due_date: string | null;
   exchange_rate: Generated<Numeric>;
@@ -362,6 +366,8 @@ export interface PurchaseLine {
   order_line_id: string | null;
   purchase_id: string;
   qty: Numeric;
+  tax_amount: Generated<Numeric>;
+  tax_rate_id: string | null;
   tenant_id: string;
   unit_price: Numeric;
   unit_price_base: Numeric;
@@ -395,6 +401,7 @@ export interface PurchaseOrderLine {
 }
 
 export interface PurchaseReturn {
+  applied_total: Generated<Numeric>;
   cancel_reason: string | null;
   cancelled_at: Timestamp | null;
   cancelled_by: string | null;
@@ -460,6 +467,7 @@ export interface Sale {
   cogs_total: Generated<Numeric>;
   created_at: Generated<Timestamp>;
   created_by: string | null;
+  credited_total: Generated<Numeric>;
   customer_id: string;
   discount_total: Generated<Numeric>;
   due_date: string | null;
@@ -507,6 +515,7 @@ export interface SaleLineBatch {
 }
 
 export interface SalesReturn {
+  applied_total: Generated<Numeric>;
   cancel_reason: string | null;
   cancelled_at: Timestamp | null;
   cancelled_by: string | null;
@@ -521,20 +530,36 @@ export interface SalesReturn {
   sale_id: string | null;
   status: Generated<string>;
   store_id: string;
+  subtotal: Generated<Numeric>;
+  tax_total: Generated<Numeric>;
   tenant_id: string;
 }
 
 export interface SalesReturnLine {
+  discount_pct: Generated<Numeric>;
   id: Generated<string>;
   item_id: string;
   line_no: Generated<number>;
+  line_total: Generated<Numeric>;
   new_batch_id: string | null;
   qty: Numeric;
   restock: Generated<boolean>;
   return_id: string;
   sale_line_id: string | null;
+  tax_amount: Generated<Numeric>;
+  tax_rate_id: string | null;
   tenant_id: string;
   unit_price: Numeric;
+}
+
+export interface SalesReturnLineBatch {
+  id: Generated<string>;
+  new_batch_id: string | null;
+  qty: Numeric;
+  return_line_id: string;
+  source_batch_id: string;
+  tenant_id: string;
+  unit_cost: Numeric;
 }
 
 export interface SignupAttempt {
@@ -790,6 +815,7 @@ export interface DB {
   sale_line_batch: SaleLineBatch;
   sales_return: SalesReturn;
   sales_return_line: SalesReturnLine;
+  sales_return_line_batch: SalesReturnLineBatch;
   signup_attempt: SignupAttempt;
   stock_adjustment: StockAdjustment;
   stock_balance: StockBalance;
