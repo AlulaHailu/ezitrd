@@ -132,7 +132,7 @@ export async function seedTenant(
     const batch = await trx
       .insertInto('batch')
       .values({
-        tenant_id: id, batch_no: 'B-0001', item_id: item.id, store_id: store.id, source_type: 'opening',
+        tenant_id: id, batch_no: 'SEED-0001', item_id: item.id, store_id: store.id, source_type: 'opening',
         received_date: '2026-11-01', qty_received: '10.000', unit_cost: '55.0000',
       })
       .returning('id')

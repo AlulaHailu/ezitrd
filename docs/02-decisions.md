@@ -38,7 +38,7 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 | D-30 | **FIFO costing with batch tracking** | DECIDED |
 | D-31 | Landed cost: purchase additional costs allocated to lines (default by value) | DECIDED (method default PROPOSED) |
 | D-32 | Append-only `stock_movement` ledger; `stock_balance` derived/maintained in same transaction | PROPOSED |
-| D-33 | Transfer creates child batch: cost = source cost + transfer cost/qty; keeps original received_date | PROPOSED |
+| D-33 | Transfer creates child batch: cost = source cost + transfer cost/qty; keeps original received_date | DECIDED (Claude, D-97) |
 | D-34 | Customer return creates new batch at original batch cost; keeps original received_date | PROPOSED |
 | D-35 | Negative stock blocked in R1; no toggle in the UI; app role cannot change `tenant.allow_negative_stock` (0009). Column stays reserved (Q18) | DECIDED 2026-11-23 |
 | D-36 | Backdating window 7 days default + period lock | PROPOSED (**7 is ESTIMATED**) |
@@ -86,6 +86,18 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 | D-89 | CSV import (items, vendors, customers): every row checked, errors reported per line, **all or nothing**; dry run is the default; import only **creates** (an existing SKU is an error); max 5,000 rows per file (**ESTIMATED**); items take `attr:<name>` columns and the category as a full path (`Electronics > Mobile > Screen`) or a unique name; categories, units and groups must already exist; no thousands separators in numbers | DECIDED (Claude, owner delegated 2026-11-23) |
 | D-90 | Tax off (D-42) at API level: `/api/tax-rates` returns no rates, new rates and item tax rates are refused, `/api/me` returns `taxEnabled` so the UI hides everything. Turning tax off keeps rates and item links (ignored until on again). Rates are deactivated, never deleted | DECIDED (Claude, owner delegated 2026-11-23) |
 | D-91 | Catalog guards: at least one active store; a store holding stock cannot be deactivated; an item's base unit cannot change once it has stock movements; the base unit cannot also be an alternative unit; customer-group names unique ignoring case; stores, units, categories, items, vendors, customers and groups are never hard-deleted (deactivate or rename) | DECIDED (Claude, owner delegated 2026-11-23) |
+
+## Phase 3 additions (2026-11-23, session 6 — DECIDED (Claude, owner delegated); owner may overrule)
+| ID | Decision | Status |
+|---|---|---|
+| D-92 | Posting dates (refines D-36, closes Q6): refused when on/before `period_locked_until`, older than `today − backdate_window_days`, or **in the future** (tenant time zone). **No per-posting override in R1**: an Admin who must post an older date widens `backdate_window_days` in Settings (audited), posts, and sets it back. Error `DATE_NOT_ALLOWED` with `reason` = `period_locked` / `before_backdate_window` / `future_date` / `before_dispatch`. Cancelling an in-transit transfer is dated today. Reason: simplest rule that keeps an audit trail; no new permission key. | DECIDED (Claude) |
+| D-93 | Additional cost `manual` allocation: the user types an amount per purchase line (`purchase_additional_cost_line`, migration 0011); posting is refused unless they add up exactly to the cost. `by_value` with all-zero line values falls back to `by_qty`. | DECIDED (Claude) |
+| D-94 | Purchase return credit: `credit_amount` NULL on the draft = default **qty × unit_price_base** of the purchase line that created the batch (goods price, T13); a batch not created by a purchase (opening, adjustment, transfer child) defaults to qty × batch unit cost. The user may type another amount. The returned batch must hold the stock in the return's store. | DECIDED (Claude) |
+| D-95 | Idempotency (`idempotency_key`, migration 0011): key per (tenant, user), 8–200 chars; the row is written **in the same transaction** as the operation, so a failed operation leaves no key and a concurrent duplicate waits, then replays the stored status/body; same key with a different body → 422. Purge after 24 h (**ESTIMATED**, job not built). Middleware is built with the Phase 3 API. | DECIDED (Claude) |
+| D-96 | Purchase tax lines are built in Phase 4 together with sale tax; Phase 3 posts purchases with `tax_total = 0` (tax is off by default anyway). | DECIDED (Claude) |
+| D-97 | Transfer cost is allocated **by quantity** over the consumed source slices (closes Q8; D-33 confirmed). Child batch number = parent number + `-n`, numbered per parent under an advisory lock. | DECIDED (Claude) |
+| D-98 | Every document line table has `line_no` (migration 0011); lines are read in `(line_no, id)` order, which is also the tie order for allocations. A payment entered with a purchase may not exceed the vendor payable (money on account comes with Phase 4 payments). Posting a purchase against a PO requires the PO to be open (draft/sent/partially received), the same vendor, and order lines of that PO with the same item. | DECIDED (Claude) |
+| D-99 | `postSale` exists in the engine from Phase 3 for the FIFO, rollback and concurrency tests: stock, COGS, totals and number only. Credit control, tax lines and payment at sale are Phase 4. Serialization/deadlock errors (40001/40P01) are retried up to 3 times around the **whole** transaction (`withStockRetry`). | DECIDED (Claude) |
 
 ## Process
 | ID | Decision | Status |

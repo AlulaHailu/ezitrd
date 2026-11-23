@@ -10,9 +10,9 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q3 | SMS provider and cost model (metered per tenant?) | R1.1 | Not researched |
 | Q4 | Pricing plans and limits (users/stores/items per plan, trial length) | Phase 6 | Nothing decided; `plan` table empty |
 | Q5 | Grace period length and data-retention/deletion policy for closed tenants | Phase 6 | 7 days grace is ESTIMATED |
-| Q6 | Who may post outside the backdating window (Admin only with confirmation? new permission `stock.backdate`?) | Phase 3 | Window default 7 days is ESTIMATED |
+| Q6 | ~~Who may post outside the backdating window~~ | Phase 3 | **CLOSED 2026-11-23:** nobody per posting; Admin widens the window in Settings (D-92). 7 days still ESTIMATED |
 | Q7 | Return matching rule for sales returns without a source sale line; last-consumed-first is PROPOSED | Phase 4 | |
-| Q8 | Transfer cost allocation basis (by quantity PROPOSED; by value alternative) | Phase 3 | |
+| Q8 | ~~Transfer cost allocation basis~~ | Phase 3 | **CLOSED 2026-11-23:** by quantity (D-97) |
 | Q9 | ~~Attribute values when an item changes category: keep hidden vs delete~~ | Phase 2 | **CLOSED 2026-11-23:** keep hidden (D-86) |
 | Q10 | ~~Is "one admin" a hard limit or "at least one Admin"?~~ | Phase 1 | **CLOSED 2026-11-23:** at least one active Admin, more allowed (D-14) |
 | Q11 | E-invoice: integration path, test environment, which tenants are in scope (turnover thresholds), IRN/QR format | R1.1 | Directive 1142/2026 referenced; details **not verified here** — fetch the primary source |

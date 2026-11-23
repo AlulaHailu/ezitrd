@@ -32,6 +32,7 @@ export interface AdjustmentLine {
   batch_id: string | null;
   id: Generated<string>;
   item_id: string;
+  line_no: Generated<number>;
   qty_delta: Numeric;
   tenant_id: string;
   unit_cost: Numeric | null;
@@ -166,6 +167,19 @@ export interface DocumentTaxLine {
   tax_amount: Numeric;
   tax_rate_id: string | null;
   tenant_id: string;
+}
+
+export interface IdempotencyKey {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  key: string;
+  method: string;
+  path: string;
+  request_hash: string;
+  response_body: Json | null;
+  status_code: number;
+  tenant_id: string;
+  user_id: string;
 }
 
 export interface Item {
@@ -326,12 +340,21 @@ export interface PurchaseAdditionalCost {
   tenant_id: string;
 }
 
+export interface PurchaseAdditionalCostLine {
+  additional_cost_id: string;
+  amount_base: Numeric;
+  id: Generated<string>;
+  purchase_line_id: string;
+  tenant_id: string;
+}
+
 export interface PurchaseLine {
   allocated_additional_cost: Generated<Numeric>;
   batch_id: string | null;
   id: Generated<string>;
   item_id: string;
   landed_unit_cost: Numeric | null;
+  line_no: Generated<number>;
   line_total_base: Numeric;
   order_line_id: string | null;
   purchase_id: string;
@@ -360,6 +383,7 @@ export interface PurchaseOrder {
 export interface PurchaseOrderLine {
   id: Generated<string>;
   item_id: string;
+  line_no: Generated<number>;
   order_id: string;
   qty_ordered: Numeric;
   qty_received: Generated<Numeric>;
@@ -384,9 +408,10 @@ export interface PurchaseReturn {
 
 export interface PurchaseReturnLine {
   batch_id: string;
-  credit_amount: Generated<Numeric>;
+  credit_amount: Numeric | null;
   id: Generated<string>;
   item_id: string;
+  line_no: Generated<number>;
   purchase_line_id: string | null;
   qty: Numeric;
   return_id: string;
@@ -453,6 +478,7 @@ export interface SaleLine {
   discount_pct: Generated<Numeric>;
   id: Generated<string>;
   item_id: string;
+  line_no: Generated<number>;
   line_total: Numeric;
   qty: Numeric;
   sale_id: string;
@@ -489,6 +515,7 @@ export interface SalesReturn {
 export interface SalesReturnLine {
   id: Generated<string>;
   item_id: string;
+  line_no: Generated<number>;
   new_batch_id: string | null;
   qty: Numeric;
   restock: Generated<boolean>;
@@ -638,6 +665,7 @@ export interface Transfer {
 export interface TransferLine {
   id: Generated<string>;
   item_id: string;
+  line_no: Generated<number>;
   qty: Numeric;
   tenant_id: string;
   transfer_id: string;
@@ -719,6 +747,7 @@ export interface DB {
   customer_group_price: CustomerGroupPrice;
   document_sequence: DocumentSequence;
   document_tax_line: DocumentTaxLine;
+  idempotency_key: IdempotencyKey;
   item: Item;
   item_attribute_value: ItemAttributeValue;
   item_store_reorder: ItemStoreReorder;
@@ -731,6 +760,7 @@ export interface DB {
   platform_admin: PlatformAdmin;
   purchase: Purchase;
   purchase_additional_cost: PurchaseAdditionalCost;
+  purchase_additional_cost_line: PurchaseAdditionalCostLine;
   purchase_line: PurchaseLine;
   purchase_order: PurchaseOrder;
   purchase_order_line: PurchaseOrderLine;

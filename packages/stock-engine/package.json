@@ -1,0 +1,15 @@
+{
+  "name": "@ezitrd/stock-engine",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ezitrd/db": "workspace:*",
+    "@ezitrd/shared": "workspace:*"
+  }
+}

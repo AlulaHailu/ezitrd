@@ -297,6 +297,15 @@ importers:
         specifier: workspace:*
         version: link:../db
 
+  packages/stock-engine:
+    dependencies:
+      '@ezitrd/db':
+        specifier: workspace:*
+        version: link:../db
+      '@ezitrd/shared':
+        specifier: workspace:*
+        version: link:../shared
+
 packages:
 
   '@babel/code-frame@7.29.7':

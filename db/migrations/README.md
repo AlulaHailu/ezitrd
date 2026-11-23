@@ -39,8 +39,10 @@ When this package was built, 0000–0008 were applied in order to an empty Postg
 
 Phase 1 (2026-11-23): 0000–0009 are applied by the runner in every test run (local PG18) and in CI (PG16), and the smoke test's checks now live in the automated Vitest suites (`pnpm test`, `pnpm test:tenancy`), plus API-level cross-tenant tests. Still not done: load testing, backup/restore test, any test through a connection pooler (PgBouncer).
 
+0011 (Phase 3, session 6): `line_no` on line tables, `purchase_additional_cost_line`, nullable purchase-return credit, `idempotency_key`. The stock-engine tests (`packages/stock-engine/test`) run on every test database.
+
 ## Known gaps (honest list)
-1. Idempotency: there is no table for `Idempotency-Key` handling on POST endpoints (retries could double-post). Add it in the Phase 3 migration.
+1. ~~Idempotency table missing.~~ **Done in 0011:** `idempotency_key` (D-95). The API middleware comes with the Phase 3 routes.
 2. Posted-document immutability is enforced in application code only. Consider triggers that reject UPDATE of core fields when `status = 'posted'`.
 3. `tenant.allow_negative_stock` is a reserved column; the CHECK on `stock_balance.qty_on_hand >= 0` makes negative stock impossible at the database level.
 4. ~~RLS policy creation for future tables relies on the loop in `0006`.~~ **Done in 0009:** `apply_tenant_rls(table)`.

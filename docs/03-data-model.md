@@ -102,4 +102,10 @@ ORDER BY chain.depth DESC, ad.sort_order;
 | I11 | A tenant always has ≥ 1 active Admin | app |
 
 ## Not modelled yet (deliberate)
-Bank/cash accounts and a general ledger (EziTrd tracks receivables/payables, not full accounting); expenses; employees/payroll; serial numbers; expiry/lot tracking beyond batches; multi-currency sales; dated price lists; customer portal; POS shifts; attachments/documents per record; idempotency-key table (add in Phase 3).
+Bank/cash accounts and a general ledger (EziTrd tracks receivables/payables, not full accounting); expenses; employees/payroll; serial numbers; expiry/lot tracking beyond batches; multi-currency sales; dated price lists; customer portal; POS shifts; attachments/documents per record. (Idempotency-key table: added in 0011, D-95.)
+
+## Phase 3 additions (migration 0011)
+- `line_no int` on every document line table (display order; allocation tie order).
+- `purchase_additional_cost_line (additional_cost_id, purchase_line_id, amount_base)`: per-line amounts for `manual` allocation (D-93).
+- `purchase_return_line.credit_amount` nullable: NULL = engine default (D-94).
+- `idempotency_key (user_id, key, method, path, request_hash, status_code, response_body)` (D-95).

@@ -52,7 +52,7 @@ FOR UPDATE OF sb;
 
 ### dispatchTransfer(transferId) / receiveTransfer(transferId, receivedDate)
 - **Dispatch**: FIFO-consume from `from_store` exactly like a sale (lock, order, consume). Write `transfer_line_batch(source_batch_id, qty, source_unit_cost)`, `stock_movement(transfer_out)`, decrement balances. Status `in_transit`. Goods in transit belong to no store; valuation reports must show them separately (sum of `transfer_line_batch` of in-transit transfers).
-- **Transfer cost per unit**: `allocate(extra_cost, weights = qty of each transfer_line_batch row)` gives each row an amount; `transfer_unit_cost = round4(row_amount / qty)`. (By quantity; PROPOSED.)
+- **Transfer cost per unit**: `allocate(extra_cost, weights = qty of each transfer_line_batch row)` gives each row an amount; `transfer_unit_cost = round4(row_amount / qty)`. (By quantity; DECIDED, D-97.)
 - **Receive**: for each `transfer_line_batch` create a **child batch** in `to_store`: `batch_no = parent_batch_no + '-' + n`, `parent_batch_id = source`, `received_date = parent.received_date` (keeps FIFO age; D-33), `unit_cost = source_unit_cost + transfer_unit_cost`, `source_type='transfer'`. Insert `stock_movement(transfer_in)`, upsert balance, set `dest_batch_id`. Status `received`.
 - **Cancel** an in-transit transfer: reverse by crediting stock back to the **original** batches with `transfer_in`-type reversing movements referencing the `transfer_out` ids (`reverses_movement_id`). Transfer cost is dropped.
 
@@ -64,7 +64,7 @@ FOR UPDATE OF sb;
 
 ### postPurchaseReturn(returnId)
 - Specify the batch being returned (default: the batch the purchase line created). `qty ≤ qty_on_hand` of that batch. `purchase_return_out` movement at batch cost.
-- `credit_amount` defaults to `qty × unit_price_base` (goods price, not landed extras); user may edit. Reduces vendor payable. Additional costs already paid to third parties are not recovered.
+- `credit_amount` defaults (NULL on the draft) to `qty × unit_price_base` (goods price, not landed extras); a batch not created by a purchase defaults to batch cost (D-94); user may edit. Reduces vendor payable. Additional costs already paid to third parties are not recovered.
 
 ### postAdjustment(adjustmentId)
 - Decrease (`qty_delta < 0`): `batch_id` required, or omit to FIFO-consume. `adjustment_out` movements.
@@ -72,12 +72,12 @@ FOR UPDATE OF sb;
 - Reasons: count, damage, loss, expiry, opening, other. Audit-logged; requires `stock.adjust`.
 
 ### Date rules (D-36)
-`movement_date` must be `> period_locked_until` and `>= today − backdate_window_days` (default 7, ESTIMATED) unless the user is an Admin who confirms (OPEN: exact override rule in `08-open-questions.md`).
+`movement_date` must be `> period_locked_until`, `>= today − backdate_window_days` (default 7, ESTIMATED) and not in the future, in the tenant time zone. No per-posting override in R1: an Admin widens the window in Settings (D-92).
 
 ### Concurrency
 - Always lock `stock_balance` rows `FOR UPDATE` in FIFO order; process items in ascending id order.
 - On `40001` / `40P01` (serialization/deadlock) retry the whole operation up to 3 times.
-- POST endpoints should accept an `Idempotency-Key` header (table to be added in Phase 3).
+- POST endpoints accept an `Idempotency-Key` header (`idempotency_key` table, migration 0011, D-95).
 
 ## Reports derived from the engine
 - **Stock on hand** (item × store) = Σ `qty_on_hand`; **valuation** = Σ `qty_on_hand × unit_cost` (+ in-transit shown separately).
@@ -85,6 +85,8 @@ FOR UPDATE OF sb;
 - **Reconciliation**: `SELECT * FROM v_stock_balance_mismatch;` must return zero rows. Run in tests and as a nightly job per tenant.
 
 ## Test cases (write these FIRST; they are the acceptance tests for Phase 3)
+
+Implemented in `packages/stock-engine/test/engine.int.test.ts` (T1–T7, T9–T14; T8 is Phase 4), `fifo.test.ts` (unit, T9) and `property.int.test.ts` (3 seeds × 120 random operations).
 
 | # | Scenario | Expected |
 |---|---|---|
