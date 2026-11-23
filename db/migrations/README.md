@@ -13,24 +13,36 @@ PostgreSQL 16 (15 is the minimum: the reconciliation view uses `security_invoker
 | `0006_row_level_security.sql` | migrator | ENABLE + FORCE RLS and `tenant_isolation` policy on every table with `tenant_id`; `assert_rls_coverage()` lint |
 | `0007_grants.sql` | migrator | least-privilege grants, append-only enforcement, column-level grants on `tenant` |
 | `0008_provision_defaults.sql` | migrator | `provision_tenant_defaults(tenant_id)`: roles, permissions, sequences, units, main store, reminder rules |
+| `0009_auth_tokens.sql` | migrator | `apply_tenant_rls(table)` helper (gap #4); `app_user.token_version` (JWT `ver`, bumped to revoke access tokens); `auth_token` (hashed reset/invite tokens); app role can no longer change `tenant.allow_negative_stock` (D-35) |
 | `../seed/reserved_subdomains.sql` | platform | subdomains tenants cannot claim |
 | `../tests/rls_smoke.sql` | superuser | database-level isolation smoke test (fresh DB only) |
+
+## How to run (Phase 1 runner)
+Do not run these files by hand with psql any more. Use the runner in `packages/db/src/migrate.ts`:
+
+- `pnpm db:bootstrap` — as the superuser: creates `PG_DATABASE` if missing, runs `0000`, sets the three role passwords from `.env` (the placeholders in `0000` are never used), creates the `ezitrd_meta` schema.
+- `pnpm db:migrate` — as `ezitrd_migrator`: applies every not-yet-applied file in filename order, **each in one transaction**, re-runs the seeds, then `SELECT assert_rls_coverage();`.
+- `pnpm db:lint` — `assert_rls_coverage()` only.
+
+Bookkeeping is `ezitrd_meta.schema_migrations (filename, checksum)`. It lives outside `public` on purpose: `0007` grants the app role rights on all tables in `public`, so a bookkeeping table there would be writable by the app. The checksum is SHA-256 of the file with line endings normalised (same on Windows and Linux). **If an applied file is edited, `db:migrate` stops with an error.**
 
 ## Rules
 - Forward-only. Never edit an applied migration; add a new one.
 - Run each file in a single transaction (`psql --single-transaction`, or your runner's default). `0000` is the exception because roles/extensions are cluster-level.
-- Every new tenant table: `tenant_id uuid NOT NULL REFERENCES tenant(id)`, `PRIMARY KEY (tenant_id, id)`, composite FKs `(tenant_id, x_id)`, explicit GRANTs, then `SELECT assert_rls_coverage();` must pass. RLS policies are applied by re-running the loop in `0006` as part of the new migration (copy it) or by calling a helper you add.
+- Every new tenant table: `tenant_id uuid NOT NULL REFERENCES tenant(id)`, `PRIMARY KEY (tenant_id, id)`, composite FKs `(tenant_id, x_id)`, then `SELECT apply_tenant_rls('public.<table>');` (from 0009), then explicit GRANTs. The runner runs `assert_rls_coverage()` after every migration and fails if a table was missed.
 - No default privileges on purpose: a forgotten GRANT fails loudly.
 - Money `numeric(18,2)`, quantity `numeric(18,3)`, unit cost `numeric(18,4)`. No floats.
 
 ## Verified
-When this package was built, 0000–0008 were applied in order to an empty PostgreSQL 16.15 database and `db/tests/rls_smoke.sql` passed all checks: no tenant context → zero rows; tenant A cannot read/update/delete/insert into tenant B; composite FK blocks cross-tenant references; stock ledger and audit log are immutable (privilege + trigger); negative stock rejected; numbering gapless across rollback; pre-login tenant resolution works. That is a database-level proof only. No application code exists yet, and there is no load testing, no backup/restore test, and no test through a connection pooler. Phase 1 turns the smoke test into a proper automated suite.
+When this package was built, 0000–0008 were applied in order to an empty PostgreSQL 16.15 database and `db/tests/rls_smoke.sql` passed all checks: no tenant context → zero rows; tenant A cannot read/update/delete/insert into tenant B; composite FK blocks cross-tenant references; stock ledger and audit log are immutable (privilege + trigger); negative stock rejected; numbering gapless across rollback; pre-login tenant resolution works. That is a database-level proof only.
 
-## Known gaps to address in Phase 1 (honest list)
+Phase 1 (2026-11-23): 0000–0009 are applied by the runner in every test run (local PG18) and in CI (PG16), and the smoke test's checks now live in the automated Vitest suites (`pnpm test`, `pnpm test:tenancy`), plus API-level cross-tenant tests. Still not done: load testing, backup/restore test, any test through a connection pooler (PgBouncer).
+
+## Known gaps (honest list)
 1. Idempotency: there is no table for `Idempotency-Key` handling on POST endpoints (retries could double-post). Add it in the Phase 3 migration.
 2. Posted-document immutability is enforced in application code only. Consider triggers that reject UPDATE of core fields when `status = 'posted'`.
 3. `tenant.allow_negative_stock` is a reserved column; the CHECK on `stock_balance.qty_on_hand >= 0` makes negative stock impossible at the database level.
-4. RLS policy creation for future tables relies on the loop in `0006`; wrap it as a reusable function when the first post-0008 migration is written.
-5. `provision_tenant_defaults` seeds a "Walk-in customer" and a "Main store". These are PROPOSED defaults, not decisions.
+4. ~~RLS policy creation for future tables relies on the loop in `0006`.~~ **Done in 0009:** `apply_tenant_rls(table)`.
+5. ~~Walk-in customer and Main store defaults were PROPOSED.~~ **DECIDED** 2026-11-23 (D-80, Q16).
 6. No search indexes (trigram) yet; add when the item/customer lists need fuzzy search.
 7. `plan` pricing and limits are empty on purpose. Not decided.

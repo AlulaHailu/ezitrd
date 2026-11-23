@@ -90,12 +90,10 @@ Tests run on the local PostgreSQL 18 (no Docker on the owner's PC); CI (GitHub A
 
 ## Status
 - Phase 0 (Design): complete. Spec, data model, mockups and this package delivered.
-- `db/migrations/0000–0008` were applied in order to an empty PostgreSQL 16.15 and `db/tests/rls_smoke.sql` passed (isolation, fail-closed, composite FKs, immutable ledger, negative-stock CHECK, gapless numbering, privilege limits). That proves the database layer only. **No application code exists, nothing is load-tested, nothing runs behind a pooler yet.** Expect fixes in Phase 1.
+- `db/migrations/0000–0008` were applied in order to an empty PostgreSQL 16.15 and `db/tests/rls_smoke.sql` passed (isolation, fail-closed, composite FKs, immutable ledger, negative-stock CHECK, gapless numbering, privilege limits). That proved the database layer only (Phase 0). Still true after Phase 1: nothing is load-tested, nothing runs behind a pooler yet.
 - Q18 resolved (2026-11-23): no negative-stock toggle in R1.
-- **Phase 1 — Foundation: mostly built (session 1, 2026-11-23).** Done and tested: monorepo + tooling, migration runner, 0009, `withTenant`, pools, tenant-by-Host, auth (login/lockout/refresh rotation/reset/invite/change password), permissions, users admin, audit, read-only status, branding + logo, `tenant:create` CLI, Next.js shell (login, forgot/reset/invite, dashboard, users, settings). 193 tests pass locally (PG18); API checked end-to-end through the Next.js proxy with curl.
-- **Next session — finish Phase 1:**
-  1. Confirm the latest CI run is green on PG16 (`gh run list`).
-  2. Owner tries the UI in a real browser: `pnpm dev`, then `addis.localhost:3000` / `harar.localhost:3000` (tenants exist in `ezitrd_dev`, admin `owner@example.com`; passwords were set during the curl test, so use "Forgot password?" and the link printed in the API console). Not yet seen in a browser by anyone.
-  3. Docs still to update: `docs/05` (withTenant now takes a Kysely `trx`; Host/X-Forwarded-Host trust rule; refresh 14 days, invite 72 h, lockout 5 tries then 1→60 min, password ≥ 10 chars: all PROPOSED), `docs/08` (close Q10/Q16/Q17/Q18), `db/migrations/README.md` (0009, runner, `ezitrd_meta`, gaps #4 done).
-  4. Ask owner: Mailpit (dev mail catcher .exe) or keep console mail.
-  5. Then write the Phase 1 report (what works / doesn't / unsure) and re-plan Phase 2.
+- **Phase 1 — Foundation: built; acceptance criteria pass in tests (sessions 1–2, 2026-11-23).** Monorepo + tooling, migration runner, 0009, `withTenant`, pools, tenant-by-Host, auth, permissions, users admin, audit, read-only status, branding + logo, `tenant:create` CLI, Next.js shell. 193 tests, lint and typecheck pass locally (PG18); CI green on PG16. Docs 05/08 and the migrations README updated in session 2. Report: `docs/reports/phase-1.md`.
+- **Phase 1 is not closed yet. Next session:**
+  1. Owner tries the UI in a real browser: `pnpm dev`, then `addis.localhost:3000` / `harar.localhost:3000` (tenants in `ezitrd_dev`, admin `owner@example.com`; use "Forgot password?" and the link printed in the API console). Fix what the owner finds.
+  2. Owner decisions still open: Mailpit or console mail; commit `apps/web/AGENTS.md` (written by `next dev`) or disable it with `agentRules: false`.
+  3. Mark Phase 1 closed in `docs/07-roadmap.md` and here, then start Phase 2 with the plan in the report. Ask Q9 before building items.

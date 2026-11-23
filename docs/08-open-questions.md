@@ -14,15 +14,15 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q7 | Return matching rule for sales returns without a source sale line; last-consumed-first is PROPOSED | Phase 4 | |
 | Q8 | Transfer cost allocation basis (by quantity PROPOSED; by value alternative) | Phase 3 | |
 | Q9 | Attribute values when an item changes category: keep hidden vs delete | Phase 2 | |
-| Q10 | Is "one admin" a hard limit or "at least one Admin"? Design assumes ≥ 1 Admin | Phase 1 | Confirm with owner |
+| Q10 | ~~Is "one admin" a hard limit or "at least one Admin"?~~ | Phase 1 | **CLOSED 2026-11-23:** at least one active Admin, more allowed (D-14) |
 | Q11 | E-invoice: integration path, test environment, which tenants are in scope (turnover thresholds), IRN/QR format | R1.1 | Directive 1142/2026 referenced; details **not verified here** — fetch the primary source |
 | Q12 | Withholding tax mechanics (who withholds, thresholds, certificates) | Phase 4 | Rates entered by tenant; mechanics not researched |
 | Q13 | Ethiopian calendar library choice and conversion edge cases (Pagume) | Phase 2 | |
 | Q14 | Data-protection / personal-data law and hosting rules | before launch | **Not researched.** Get local legal advice |
 | Q15 | Print formats/legal invoice layout requirements | Phase 4 | |
-| Q16 | Walk-in customer and default "Main" store as seeded defaults | Phase 1 | PROPOSED |
-| Q17 | Default role presets (permission matrix) | Phase 1 | PROPOSED, adjustable by Admin |
-| Q18 | **Negative stock toggle**: mockup Settings shows "Block sales that would make stock negative" as optional, the DB design forbids negative stock. Remove/disable the toggle in R1, or design deficit batches? | Phase 1 (Settings) / Phase 3 | Recommendation: disable in R1 |
+| Q16 | ~~Walk-in customer and default "Main" store as seeded defaults~~ | Phase 1 | **CLOSED 2026-11-23:** yes, both seeded (D-80) |
+| Q17 | ~~Default role presets (permission matrix)~~ | Phase 1 | **CLOSED 2026-11-23:** five presets, adjustable by Admin (D-13) |
+| Q18 | ~~Negative stock toggle in Settings~~ | Phase 1 | **CLOSED 2026-11-23:** no toggle in R1; negative stock always blocked; app role cannot change the column (D-35, migration 0009) |
 | Q19 | Trial length and trial limits (placeholders in Signup mockup) | Phase 6 | Not decided |
 | Q20 | Email reminders: daily digest only (as drawn) or also immediate emails? | Phase 5 | |
 

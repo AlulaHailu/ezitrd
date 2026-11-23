@@ -24,40 +24,48 @@ One shared database, one schema. Every tenant row carries `tenant_id`. Four inde
 Reminder/analytics background jobs that iterate tenants should **not** use `ezitrd_platform` for tenant data: list tenant ids with the platform pool, then process each tenant with `withTenant(app pool, tenantId, …)`.
 
 ### The `withTenant` helper (single entry point for tenant data)
+Implemented in `packages/db/src/with-tenant.ts`. Since Phase 1 it uses a **Kysely transaction** (D-61, approved 2026-11-23): `fn` receives a typed `trx` instead of a raw `pg` `PoolClient`. The semantics are unchanged: BEGIN → transaction-local `set_config` → your code → COMMIT, or ROLLBACK on any error.
 ```ts
-import type { Pool, PoolClient } from 'pg';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { sql } from 'kysely';
 
-export async function withTenant<T>(pool: Pool, tenantId: string, fn: (tx: PoolClient) => Promise<T>): Promise<T> {
-  if (!UUID.test(tenantId)) throw new Error('invalid tenant id');
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
+export async function withTenant<T>(db: AppDb, tenantId: string, fn: (trx: TenantTx) => Promise<T>): Promise<T> {
+  if (!isUuid(tenantId)) throw new Error('invalid tenant id');
+  return db.transaction().execute(async (trx) => {
     // third arg true = transaction-local: the setting disappears at COMMIT/ROLLBACK, so a pooled
     // connection can never carry one tenant's context into another request.
-    await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-    const out = await fn(client);
-    await client.query('COMMIT');
-    return out;
-  } catch (e) {
-    await client.query('ROLLBACK');
-    throw e;
-  } finally {
-    client.release();
-  }
+    await sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`.execute(trx);
+    return fn(trx as TenantTx);
+  });
 }
 ```
-Rules: no tenant query outside `withTenant`; lint/grep in CI for `pool.query(` on the app pool outside `packages/db`; works with PgBouncer in *transaction* mode (because of `set_config(..., true)`), **not** with session-level `SET`. Test it behind PgBouncer before launch.
+`AppDb` is the Kysely instance on the `ezitrd_app` pool; `TenantTx` is a branded transaction type so code that needs tenant context cannot be handed a plain connection by mistake. Raw SQL still works inside: `` sql`...`.execute(trx) ``. The platform equivalent is `withPlatform(platformDb, fn)`, used only under `apps/api/src/platform`.
+
+Rules: no tenant query outside `withTenant`; works with PgBouncer in *transaction* mode (because of `set_config(..., true)`), **not** with session-level `SET`. Test it behind PgBouncer before launch (not done yet). `pnpm lint:tenancy` (`scripts/lint-tenancy.mjs`) enforces in CI: the platform connection is used only under `apps/api/src/platform`; the app pool is created only in the API wiring file; no raw `pg` Pool/Client outside `packages/db`; no writes to stock tables outside `packages/stock-engine`; no tenant id read from the request.
 
 ## 2. Tenant resolution and login
-1. Browser opens `abc.ezitrd.com`. Edge/API extracts the subdomain (lowercase; reject anything not matching `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` or in `reserved_subdomain`).
+1. Browser opens `abc.ezitrd.com`. Edge/API extracts the subdomain from the **Host** header (lowercase; reject anything not matching `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` or in `reserved_subdomain`).
+   *Host trust rule (Phase 1):* the API reads the host from Fastify's `request.hostname`. It honours `X-Forwarded-Host` **only** when the TCP peer is listed in `TRUSTED_PROXIES` (Fastify `trustProxy`; default `127.0.0.1,::1`, i.e. the Next.js dev server or a local reverse proxy). A client that connects to the API directly cannot choose its tenant with that header. In production `TRUSTED_PROXIES` must list exactly the reverse proxy's address, and the API must not be reachable from outside except through that proxy.
 2. API calls `resolve_tenant(subdomain)` (SECURITY DEFINER; returns id, company name, logo, brand colour, status only). Unknown or `closed` → generic 404 page (same response/timing as unknown).
 3. Login page renders the tenant's name/logo/colour. User posts email + password to `/auth/login`; the API looks the user up **inside** `withTenant(tenantId)`. Same email can exist in different tenants.
 4. Success → access token (≈15 min, JWT with `sub`, `tid`, `rid`, `ver`) + rotating refresh token (stored hashed in `user_session`, httpOnly, Secure, SameSite=Lax cookie, scoped to the tenant host). Reuse of an old refresh token revokes the whole `family_id`.
 5. Every request: verify token → check `tid` equals the tenant resolved from the **host header** (mismatch = 404) → load role permissions (cache per request) → open `withTenant(tid)`.
 6. Never accept a tenant id from body, query, path, or custom header. Never use a shared auth cookie across subdomains (cookie is host-only, no `Domain=` attribute).
 
-Lockout and abuse: Argon2id (tune to ≈100–250 ms on prod hardware; parameters ESTIMATED until measured); `failed_attempts` + `locked_until` with exponential delay; per-IP and per-account rate limits; generic error messages; password reset by emailed one-time token (hashed, 30-min expiry, single use); optional TOTP for Admin (recommended before public launch).
+Lockout and abuse: Argon2id (tune to ≈100–250 ms on prod hardware; parameters ESTIMATED until measured); generic error messages; optional TOTP for Admin (recommended before public launch).
+
+Phase 1 parameters (all **PROPOSED**, D-83; constants in `apps/api/src/config.ts` and `apps/api/src/routes/auth.ts`):
+
+| Setting | Value |
+|---|---|
+| Access token | 15 min (JWT, HS256) |
+| Refresh token | 14 days, rotated on every use; reuse of an old one revokes the whole family |
+| Password reset token | 30 min, single use, stored hashed (`auth_token`) |
+| Invite token | 72 h, single use, stored hashed (`auth_token`) |
+| Account lockout | after 5 failed logins: locked 1 min, then 2, 4, 8 … capped at 60 min per further failure; reset on success |
+| Password length | 10–128 characters |
+| Rate limits (per IP, in-process memory) | login 10/min; refresh 60/min; forgot-password 5 per 15 min; reset-password 10 per 15 min |
+
+The rate-limit store is in-process memory. That is fine for one API instance; with more than one instance it needs a shared store (e.g. Redis). Per-account protection is the lockout above, not a rate limit.
 
 ## 3. Roles and permissions (D-13)
 Permission keys (shared constant in `packages/shared`; the SQL in `0008` must match):
