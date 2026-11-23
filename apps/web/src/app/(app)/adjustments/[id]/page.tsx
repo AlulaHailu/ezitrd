@@ -27,6 +27,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, Field } from '@/lib/ui';
 import { REASONS } from '../reasons';
+import { DateInput, DateText } from '@/lib/dates';
 
 interface Adjustment {
   id: string;
@@ -187,13 +188,7 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
             </select>
           </Field>
           <Field label="Date" grow={false} width={160}>
-            <input
-              className="in"
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateInput label="Date" required value={date} onChange={setDate} />
           </Field>
         </div>
         <p className="muted" style={{ margin: 0 }}>
@@ -328,7 +323,7 @@ function AdjustmentView({ a, onChanged }: { a: Adjustment; onChanged(a: Adjustme
       <CancelledNote c={a.cancellation} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {REASONS[a.reason] ?? a.reason} · {a.store.name} · {a.adjustmentDate}
+          {REASONS[a.reason] ?? a.reason} · {a.store.name} · <DateText value={a.adjustmentDate} />
         </p>
         {a.note && <p className="muted">{a.note}</p>}
       </div>

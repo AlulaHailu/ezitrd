@@ -2,6 +2,7 @@
 // Purchase orders (orders.view; creating and editing needs orders.manage). Orders never move stock.
 import { DocListPage, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
+import { DateText } from '@/lib/dates';
 
 interface Row {
   id: string;
@@ -29,8 +30,8 @@ export default function PurchaseOrdersPage() {
       newLabel="New order"
       columns={[
         { label: 'Vendor', render: (r) => r.vendor.name },
-        { label: 'Order date', render: (r) => r.orderDate },
-        { label: 'Expected', render: (r) => r.expectedDeliveryDate ?? '—' },
+        { label: 'Order date', render: (r) => <DateText value={r.orderDate} /> },
+        { label: 'Expected', render: (r) => <DateText value={r.expectedDeliveryDate} /> },
         { label: 'Currency', render: (r) => r.currency },
         { label: 'Received / ordered', num: true, render: (r) => `${r.qtyReceived} / ${r.qtyOrdered}` },
       ]}

@@ -100,7 +100,7 @@ test("another tenant cannot open this tenant's item", async ({ page }) => {
   expect(itemPath).not.toBe('');
   await signIn(page, 1);
   await page.goto(url(beta(), itemPath));
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
   await expect(page.getByLabel('SKU')).toHaveCount(0);
 });
 

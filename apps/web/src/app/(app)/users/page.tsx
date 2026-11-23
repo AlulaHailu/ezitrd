@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { DateText } from '@/lib/dates';
 
 interface Role {
   id: string;
@@ -182,7 +183,9 @@ export default function UsersPage() {
                   <td>
                     <span className={`pill ${STATUS_CLASS[u.status]}`}>{u.status}</span>
                   </td>
-                  <td className="muted">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : '—'}</td>
+                  <td className="muted">
+                    <DateText value={u.lastLoginAt} time />
+                  </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {u.status === 'invited' && (
                       <button

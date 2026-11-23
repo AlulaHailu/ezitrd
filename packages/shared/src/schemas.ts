@@ -51,4 +51,9 @@ export const permissionKey = z.enum(PERMISSION_KEYS);
 export type LoginBody = z.infer<typeof loginBody>;
 export type CreateUserBody = z.infer<typeof createUserBody>;
 export type UpdateUserBody = z.infer<typeof updateUserBody>;
+/** D-04: dates are always stored as Gregorian; this only changes how screens show and take them. */
+export const CALENDARS = ['gregorian', 'ethiopian'] as const;
+export type CalendarPref = (typeof CALENDARS)[number];
+export const updatePreferencesBody = z.object({ calendar: z.enum(CALENDARS).optional() }).strict();
+
 export type UpdateBrandingBody = z.infer<typeof updateBrandingBody>;

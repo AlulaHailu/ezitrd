@@ -24,6 +24,7 @@ import {
 } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, Field, fmtMoney, useAction } from '@/lib/ui';
+import { DateInput, DateText } from '@/lib/dates';
 
 interface Order {
   id: string;
@@ -169,21 +170,10 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
             </select>
           </Field>
           <Field label="Order date" grow={false} width={160}>
-            <input
-              className="in"
-              type="date"
-              required
-              value={orderDate}
-              onChange={(e) => setOrderDate(e.target.value)}
-            />
+            <DateInput label="Order date" required value={orderDate} onChange={setOrderDate} />
           </Field>
           <Field label="Expected delivery" grow={false} width={160}>
-            <input
-              className="in"
-              type="date"
-              value={expected}
-              onChange={(e) => setExpected(e.target.value)}
-            />
+            <DateInput label="Expected delivery" value={expected} onChange={setExpected} />
           </Field>
         </div>
         <div className="row">
@@ -360,8 +350,13 @@ function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): vo
       <Alerts error={act.error} notice={act.notice} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {order.vendor.name} · ordered {order.orderDate}
-          {order.expectedDeliveryDate && ` · expected ${order.expectedDeliveryDate}`}
+          {order.vendor.name} · ordered <DateText value={order.orderDate} />
+          {order.expectedDeliveryDate && (
+            <>
+              {' '}
+              · expected <DateText value={order.expectedDeliveryDate} />
+            </>
+          )}
           {order.deliverToStore && ` · to ${order.deliverToStore.name}`} · {order.currency}
           {order.currency !== 'ETB' && ` at ${order.exchangeRate}`}
         </p>

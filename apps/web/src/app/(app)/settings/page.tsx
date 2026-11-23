@@ -1,11 +1,12 @@
 'use client';
 // Settings (settings.manage): company name, brand colour, logo (Phase 1); tax on/off and rates (Phase 2).
-// Stock (Phase 3, D-92): backdating window and closed period.
+// Stock (Phase 3, D-92): backdating window and closed period. Preferences (D-110): calendar for dates.
 // Q18 (DECIDED): no "negative stock" toggle in R1; negative stock is always blocked.
 import { useEffect, useState, type FormEvent } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api, ApiError, type Branding } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { PreferencesSection } from './PreferencesSection';
 import { StockSection } from './StockSection';
 import { TaxSection } from './TaxSection';
 
@@ -155,6 +156,7 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+      <PreferencesSection />
       <TaxSection />
       <StockSection />
     </>

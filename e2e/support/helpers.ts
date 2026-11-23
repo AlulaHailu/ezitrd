@@ -1,5 +1,5 @@
 // Shared helpers for the browser tests.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { WEB_PORT, type E2eState } from '../global-setup';
@@ -17,9 +17,15 @@ export const url = (subdomain: string, path: string) => `http://${subdomain}.loc
 
 export async function signIn(page: Page, i: 0 | 1 = 0) {
   const t = tenant(i);
-  await page.goto(url(t.subdomain, '/login'));
-  await page.getByLabel('Email').fill(t.email);
-  await page.getByLabel('Password').fill(t.password);
+  await signInAs(page, t.subdomain, t.email, t.password);
+}
+
+export async function signInAs(page: Page, subdomain: string, email: string, password: string) {
+  await page.goto(url(subdomain, '/login'));
+  // Typing before React has taken over the page can be lost; wait until the page has settled.
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   // The whole suite signs in more than 10 times a minute, the real login limit (per IP). Wait it out once
   // instead of weakening the limit for tests.
@@ -37,4 +43,23 @@ export async function signIn(page: Page, i: 0 | 1 = 0) {
 /** Accept every window.confirm() on this page (tax switch, import, delete). */
 export function acceptDialogs(page: Page) {
   page.on('dialog', (d) => void d.accept());
+}
+
+/**
+ * The link in the latest email to `to` whose link contains `path`. The e2e API uses the console mail
+ * transport, so emails are in e2e/.logs/api.log. Emails are sent after the transaction commits: poll briefly.
+ */
+export async function emailLink(to: string, path: string): Promise<string> {
+  const log = join(import.meta.dirname, '..', '.logs', 'api.log');
+  const until = Date.now() + 10_000;
+  while (Date.now() < until) {
+    const text = existsSync(log) ? readFileSync(log, 'utf8') : '';
+    const blocks = text.split('--- email (console transport) ---').filter((b) => b.includes(`To: ${to}`));
+    for (const b of blocks.reverse()) {
+      const m = /(https?:\/\/\S+)/.exec(b);
+      if (m && m[1]!.includes(path)) return m[1]!;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`no email to ${to} with a ${path} link in e2e/.logs/api.log`);
 }

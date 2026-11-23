@@ -267,3 +267,51 @@ describe('tenant status', () => {
     expect(closed.body).toBe(unknown.body);
   });
 });
+
+describe('preferences: calendar for dates (D-04, D-110)', () => {
+  const patch = (token: string, body: unknown, host = t.host) =>
+    call(env.app, { method: 'PATCH', url: '/api/settings/preferences', host, token, body });
+
+  it('defaults to gregorian; /api/me and sign-in both say so', async () => {
+    const me = (await call(env.app, { url: '/api/me', host: t.host, token: t.admin.token })).json();
+    expect(me.calendar).toBe('gregorian');
+    const res = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/login',
+      host: t.host,
+      body: { email: 'owner@example.com', password: 'correct horse battery' },
+    });
+    expect(res.json().calendar).toBe('gregorian');
+    const get = await call(env.app, { url: '/api/settings/preferences', host: t.host, token: t.admin.token });
+    expect(get.json()).toEqual({ calendar: 'gregorian' });
+  });
+
+  it('Admin switches to ethiopian: audited, every user sees it, other tenants do not', async () => {
+    const other = await newTenant(env);
+    const res = await patch(t.admin.token, { calendar: 'ethiopian' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ calendar: 'ethiopian' });
+    const viewer = await addUser(env, t, 'viewer');
+    expect((await call(env.app, { url: '/api/me', host: t.host, token: viewer.token })).json().calendar).toBe(
+      'ethiopian',
+    );
+    expect(
+      (await call(env.app, { url: '/api/me', host: other.host, token: other.admin.token })).json().calendar,
+    ).toBe('gregorian');
+    const audit = await sql<{ before: unknown; after: unknown }>`
+      SELECT before_data AS before, after_data AS after FROM audit_log WHERE tenant_id = ${t.id} AND action = 'settings.preferences_update'`.execute(
+      env.platform,
+    );
+    expect(audit.rows[0]).toMatchObject({
+      before: { calendar: 'gregorian' },
+      after: { calendar: 'ethiopian' },
+    });
+    await patch(t.admin.token, { calendar: 'gregorian' });
+  });
+
+  it('refuses unknown calendars and users without settings.manage', async () => {
+    expect((await patch(t.admin.token, { calendar: 'julian' })).statusCode).toBe(400);
+    const s = await addUser(env, t, 'sales');
+    expect((await patch(s.token, { calendar: 'ethiopian' })).statusCode).toBe(403);
+  });
+});

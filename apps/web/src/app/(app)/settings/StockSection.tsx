@@ -4,6 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { Alerts, errorText, Field, useAction } from '@/lib/ui';
+import { DateInput } from '@/lib/dates';
 
 interface StockSettings {
   backdateWindowDays: number;
@@ -55,7 +56,11 @@ export function StockSection() {
           />
         </Field>
         <Field label="Books closed up to and including (optional)" grow={false} width={300}>
-          <input className="in" type="date" value={locked} onChange={(e) => setLocked(e.target.value)} />
+          <DateInput
+            label="Books closed up to and including (optional)"
+            value={locked}
+            onChange={setLocked}
+          />
         </Field>
       </div>
       <p className="muted" style={{ margin: 0 }}>

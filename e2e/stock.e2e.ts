@@ -135,7 +135,7 @@ test('adjustment: count -1 posts; a decrease below zero is refused and stays a d
   await page.getByLabel('Item, line 1').selectOption({ label: 'P3-CHG — Charger 20 W' });
   await page.getByLabel('Quantity, line 1').fill('-1000');
   await page.getByRole('button', { name: 'Post adjustment' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
   await expect(page).toHaveURL(/\/adjustments\/[0-9a-f-]{36}$/); // the draft was saved
   await expect(page.getByText('Draft', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Discard draft' }).click();
@@ -212,7 +212,7 @@ test('tenant B cannot open a tenant A purchase', async ({ browser }) => {
   const b = await browser.newPage();
   await signIn(b, 1);
   await go(b, purchasePath, 1);
-  await expect(b.getByRole('alert')).toBeVisible();
+  await expect(b.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
   await expect(b.getByText('P3-OLED')).toHaveCount(0);
   await b.close();
 });

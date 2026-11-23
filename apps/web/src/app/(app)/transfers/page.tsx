@@ -2,6 +2,7 @@
 // Transfers between stores (transfers.view; creating needs transfers.create, receiving transfers.receive).
 import { DocListPage, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
+import { DateText } from '@/lib/dates';
 
 interface Row {
   id: string;
@@ -30,8 +31,8 @@ export default function TransfersPage() {
       columns={[
         { label: 'From', render: (r) => r.fromStore.name },
         { label: 'To', render: (r) => r.toStore.name },
-        { label: 'Sent', render: (r) => r.transferDate },
-        { label: 'Received', render: (r) => r.receivedDate ?? '—' },
+        { label: 'Sent', render: (r) => <DateText value={r.transferDate} /> },
+        { label: 'Received', render: (r) => <DateText value={r.receivedDate} /> },
         { label: 'Lines', num: true, render: (r) => r.lineCount },
       ]}
     />

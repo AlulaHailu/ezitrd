@@ -3,6 +3,7 @@
 import { DocListPage, StatusPill, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { fmtMoney } from '@/lib/ui';
+import { DateText } from '@/lib/dates';
 
 interface Row {
   id: string;
@@ -30,7 +31,7 @@ export default function PurchasesPage() {
       newLabel="New purchase"
       searchHint="Search by number, vendor or vendor invoice"
       columns={[
-        { label: 'Date', render: (r) => r.purchaseDate },
+        { label: 'Date', render: (r) => <DateText value={r.purchaseDate} /> },
         { label: 'Vendor', render: (r) => r.vendor.name },
         { label: 'Store', render: (r) => r.store.name },
         { label: 'Vendor invoice', render: (r) => r.vendorInvoiceNo ?? '—' },

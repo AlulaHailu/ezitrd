@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { flattenTree, indent, type Attribute, type Category, type CategoryDetail } from '@/lib/categories';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, useAction } from '@/lib/ui';
+import { DateInput } from '@/lib/dates';
 
 interface Unit {
   id: string;
@@ -607,11 +608,13 @@ function AttributesCard({
                             </option>
                           ))}
                         </select>
+                      ) : d.dataType === 'date' ? (
+                        <DateInput small label={d.name} value={text} onChange={(v) => set(d.id, v)} />
                       ) : (
                         <input
                           className="in sm"
                           aria-label={d.name}
-                          type={d.dataType === 'date' ? 'date' : 'text'}
+                          type="text"
                           inputMode={d.dataType === 'number' ? 'decimal' : undefined}
                           value={text}
                           onChange={(e) => set(d.id, e.target.value)}

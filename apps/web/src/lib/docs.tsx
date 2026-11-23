@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api } from './api';
 import { Alerts, errorText, Field, useAction } from './ui';
+import { DateText, fmtDate, useCalendar } from './dates';
 
 export interface Named {
   id: string;
@@ -384,6 +385,7 @@ export function BatchSelect({
   label: string;
   required?: boolean;
 }) {
+  const cal = useCalendar();
   const [batches, setBatches] = useState<BatchRef[]>([]);
   useEffect(() => {
     if (!itemId || !storeId) return setBatches([]);
@@ -404,7 +406,8 @@ export function BatchSelect({
       {missing && <option value={current.id}>{current.batchNo}</option>}
       {batches.map((b) => (
         <option key={b.id} value={b.id}>
-          {b.batchNo} · {b.receivedDate} · {b.qtyOnHand} left{b.unitCost ? ` · ETB ${b.unitCost}` : ''}
+          {b.batchNo} · {fmtDate(b.receivedDate, cal)} · {b.qtyOnHand} left
+          {b.unitCost ? ` · ETB ${b.unitCost}` : ''}
         </option>
       ))}
     </select>
@@ -549,7 +552,7 @@ export function CancelledNote({ c }: { c: Cancellation | null | undefined }) {
   if (!c) return null;
   return (
     <div className="error" role="note">
-      Cancelled {new Date(c.at).toLocaleString()}
+      Cancelled <DateText value={c.at} time />
       {c.by && ` by ${c.by}`}: {c.reason}. Its stock movements were reversed; the number is kept.
     </div>
   );

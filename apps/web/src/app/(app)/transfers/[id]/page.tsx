@@ -21,6 +21,7 @@ import {
 } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, Field, fmtMoney, useAction } from '@/lib/ui';
+import { DateInput, DateText } from '@/lib/dates';
 
 interface Transfer {
   id: string;
@@ -168,13 +169,7 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
             </select>
           </Field>
           <Field label="Date sent" grow={false} width={160}>
-            <input
-              className="in"
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateInput label="Date sent" required value={date} onChange={setDate} />
           </Field>
         </div>
         <div className="row">
@@ -320,8 +315,13 @@ function TransferView({ t, onChanged }: { t: Transfer; onChanged(t: Transfer): v
       <Alerts error={act.error} notice={act.notice} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {t.fromStore.name} → {t.toStore.name} · sent {t.transferDate}
-          {t.receivedDate && ` · received ${t.receivedDate}`}
+          {t.fromStore.name} → {t.toStore.name} · sent <DateText value={t.transferDate} />
+          {t.receivedDate && (
+            <>
+              {' '}
+              · received <DateText value={t.receivedDate} />
+            </>
+          )}
           {t.extraCost !== undefined && ` · transport cost ETB ${fmtMoney(t.extraCost)}`}
           {t.extraCostNote && ` (${t.extraCostNote})`}
         </p>
@@ -330,13 +330,7 @@ function TransferView({ t, onChanged }: { t: Transfer; onChanged(t: Transfer): v
       {inTransit && can('transfers.receive') && (
         <form className="card row" style={{ alignItems: 'flex-end' }} onSubmit={receive}>
           <Field label="Date received" grow={false} width={170}>
-            <input
-              className="in"
-              type="date"
-              required
-              value={receivedDate}
-              onChange={(e) => setReceivedDate(e.target.value)}
-            />
+            <DateInput label="Date received" required value={receivedDate} onChange={setReceivedDate} />
           </Field>
           <button className="btn primary" disabled={act.busy}>
             Receive in {t.toStore.name}

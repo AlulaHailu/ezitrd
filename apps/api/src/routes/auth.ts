@@ -9,6 +9,7 @@ import { newOneTimeToken, sha256, signAccessToken } from '../auth/crypto';
 import { endIdleSession, idleLimitSec, idleSecondsSql, revokeFamily } from '../auth/session';
 import { badRequest, sessionIdle, unauthorized } from '../http/errors';
 import { route, type Ctx, type RouteDef } from '../http/route';
+import { calendarPref } from './settings';
 
 export const REFRESH_COOKIE = 'ezitrd_rt';
 const COOKIE_PATH = '/api/auth';
@@ -111,6 +112,8 @@ async function sessionPayload(ctx: Ctx, userId: string, sid: string, idleRemaini
       role: { id: u.role_id, code: u.code, name: u.name },
     },
     permissions: perms.map((p) => p.permission_key),
+    /** D-110: the web app formats and takes every date in this calendar from the first screen on. */
+    calendar: await calendarPref(ctx.trx, ctx.tenant.id),
   };
 }
 

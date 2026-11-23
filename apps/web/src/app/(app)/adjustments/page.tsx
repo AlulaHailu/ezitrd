@@ -3,6 +3,7 @@
 import { DocListPage, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { REASONS } from './reasons';
+import { DateText } from '@/lib/dates';
 
 interface Row {
   id: string;
@@ -28,7 +29,7 @@ export default function AdjustmentsPage() {
       newLabel="New adjustment"
       searchHint="Search by number or store"
       columns={[
-        { label: 'Date', render: (r) => r.adjustmentDate },
+        { label: 'Date', render: (r) => <DateText value={r.adjustmentDate} /> },
         { label: 'Store', render: (r) => r.store.name },
         { label: 'Reason', render: (r) => REASONS[r.reason] ?? r.reason },
         { label: 'Lines', num: true, render: (r) => r.lineCount },

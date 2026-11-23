@@ -3,6 +3,7 @@
 import { DocListPage, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { fmtMoney } from '@/lib/ui';
+import { DateText } from '@/lib/dates';
 
 interface Row {
   id: string;
@@ -27,7 +28,7 @@ export default function PurchaseReturnsPage() {
       statuses={['draft', 'posted', 'cancelled']}
       newLabel="New return"
       columns={[
-        { label: 'Date', render: (r) => r.returnDate },
+        { label: 'Date', render: (r) => <DateText value={r.returnDate} /> },
         { label: 'Vendor', render: (r) => r.vendor.name },
         { label: 'Store', render: (r) => r.store.name },
         { label: 'Credit (ETB)', num: true, render: (r) => fmtMoney(r.creditTotal) },

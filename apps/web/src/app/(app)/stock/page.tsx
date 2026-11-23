@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useStores, type BatchRef, type ItemRef, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, fmtMoney, useAction } from '@/lib/ui';
+import { DateText } from '@/lib/dates';
 
 interface OnHand {
   item: ItemRef;
@@ -258,7 +259,9 @@ function ItemDetail({ itemId, storeId }: { itemId: string; storeId: string }) {
           {batches.map((b) => (
             <tr key={b.id}>
               <td>{b.batchNo}</td>
-              <td>{b.receivedDate}</td>
+              <td>
+                <DateText value={b.receivedDate} />
+              </td>
               <td className="num">{b.qtyOnHand}</td>
               {cost && <td className="num">{b.unitCost}</td>}
             </tr>
@@ -287,7 +290,9 @@ function ItemDetail({ itemId, storeId }: { itemId: string; storeId: string }) {
         <tbody>
           {moves.map((m) => (
             <tr key={m.id}>
-              <td>{m.date}</td>
+              <td>
+                <DateText value={m.date} />
+              </td>
               <td>{TYPE_LABEL[m.type] ?? m.type}</td>
               <td>
                 {DOC_PATH[m.doc.type] ? (

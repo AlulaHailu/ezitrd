@@ -14,6 +14,8 @@ export interface SessionPayload {
   idleRemainingSec: number;
   user: SessionUser;
   permissions: string[];
+  /** D-04 / D-110: the calendar every screen uses to show and take dates. Storage is always Gregorian. */
+  calendar: 'gregorian' | 'ethiopian';
 }
 
 export class ApiError extends Error {

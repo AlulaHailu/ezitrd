@@ -30,6 +30,7 @@ import {
 } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtMoney } from '@/lib/ui';
+import { DateInput, DateText } from '@/lib/dates';
 
 interface Purchase {
   id: string;
@@ -327,13 +328,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
             </select>
           </Field>
           <Field label="Date" grow={false} width={160}>
-            <input
-              className="in"
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateInput label="Date" required value={date} onChange={setDate} />
           </Field>
         </div>
         <div className="row">
@@ -358,7 +353,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
             </Field>
           )}
           <Field label="Payment due" grow={false} width={160}>
-            <input className="in" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <DateInput label="Payment due" value={dueDate} onChange={setDueDate} />
           </Field>
           <Field label="Vendor invoice no.">
             <input className="in" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
@@ -647,7 +642,7 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
       <CancelledNote c={p.cancellation} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {p.vendor.name} · into {p.store.name} · {p.purchaseDate}
+          {p.vendor.name} · into {p.store.name} · <DateText value={p.purchaseDate} />
           {p.vendorInvoiceNo && ` · vendor invoice ${p.vendorInvoiceNo}`}
           {p.currency !== 'ETB' && ` · ${p.currency} at ${p.exchangeRate}`}
           {p.order && (

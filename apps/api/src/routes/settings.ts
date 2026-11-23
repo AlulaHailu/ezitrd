@@ -1,8 +1,9 @@
 // Tenant branding (permission settings.manage) and the public branding used by the login page.
 // Q18 (DECIDED): there is deliberately NO negative-stock setting here.
 import { createHash } from 'node:crypto';
+import type { TenantTx } from '@ezitrd/db';
 import sharp from 'sharp';
-import { updateBrandingBody } from '@ezitrd/shared';
+import { updateBrandingBody, updatePreferencesBody, type CalendarPref } from '@ezitrd/shared';
 import { badRequest, notFound } from '../http/errors';
 import { route, type RouteDef } from '../http/route';
 import { isTenantLogoKey, logoKey } from '../services/storage';
@@ -19,6 +20,16 @@ function brandingOf(t: { companyName: string; brandColor: string; logoPath: stri
     logoUrl: t.logoPath ? `/api/public/logo?v=${t.logoPath.slice(-20, -4)}` : null,
     status: t.status,
   };
+}
+
+/** D-04 / D-110: which calendar the screens use for dates (storage is always Gregorian). */
+export async function calendarPref(trx: TenantTx, tenantId: string): Promise<CalendarPref> {
+  const t = await trx
+    .selectFrom('tenant')
+    .select('calendar_pref')
+    .where('id', '=', tenantId)
+    .executeTakeFirstOrThrow();
+  return t.calendar_pref as CalendarPref;
 }
 
 export const settingsRoutes: RouteDef[] = [
@@ -149,6 +160,43 @@ export const settingsRoutes: RouteDef[] = [
 
   route({
     method: 'GET',
+    url: '/api/settings/preferences',
+    auth: 'user',
+    permission: 'settings.manage',
+    async handler({ trx, tenant }) {
+      return { calendar: await calendarPref(trx, tenant.id) };
+    },
+  }),
+
+  route({
+    method: 'PATCH',
+    url: '/api/settings/preferences',
+    auth: 'user',
+    permission: 'settings.manage',
+    body: updatePreferencesBody,
+    async handler(ctx) {
+      const { trx, tenant, body } = ctx;
+      const before = await calendarPref(trx, tenant.id);
+      if (body.calendar !== undefined && body.calendar !== before) {
+        await trx
+          .updateTable('tenant')
+          .set({ calendar_pref: body.calendar })
+          .where('id', '=', tenant.id)
+          .execute();
+        await ctx.audit({
+          action: 'settings.preferences_update',
+          entityType: 'tenant',
+          entityId: tenant.id,
+          before: { calendar: before },
+          after: { calendar: body.calendar },
+        });
+      }
+      return { calendar: body.calendar ?? before };
+    },
+  }),
+
+  route({
+    method: 'GET',
     url: '/api/me',
     auth: 'user',
     permission: 'signed-in',
@@ -157,6 +205,7 @@ export const settingsRoutes: RouteDef[] = [
       return {
         /** D-42: when false, the web app shows no tax fields, columns or menus at all. */
         taxEnabled: await taxEnabled(trx, tenant.id),
+        calendar: await calendarPref(trx, tenant.id),
         user: {
           id: u.id,
           email: u.email,

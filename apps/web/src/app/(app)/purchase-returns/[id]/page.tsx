@@ -27,6 +27,7 @@ import {
 } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtMoney } from '@/lib/ui';
+import { DateInput, DateText } from '@/lib/dates';
 
 interface Return {
   id: string;
@@ -232,13 +233,7 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
             </select>
           </Field>
           <Field label="Date" grow={false} width={160}>
-            <input
-              className="in"
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateInput label="Date" required value={date} onChange={setDate} />
           </Field>
         </div>
       </div>
@@ -365,7 +360,7 @@ function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void })
       <CancelledNote c={r.cancellation} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {r.vendor.name} · from {r.store.name} · {r.returnDate}
+          {r.vendor.name} · from {r.store.name} · <DateText value={r.returnDate} />
           {r.purchase && (
             <>
               {' · purchase '}
