@@ -5,10 +5,16 @@
 //   4. ONE transaction: withTenant(tenant.id) -> load user + permissions (active? token_version?) -> 401
 //      -> session live and not idle (D-83; an idle session is revoked, committed, then 401 SESSION_IDLE)
 //      -> record activity -> permission check -> 403 -> validate params / query / body with zod -> 400 -> handler
+//   5. Idempotency-Key (D-95, signed-in POST only): a stored response for (user, key) is replayed; a new one is
+//      stored in the SAME transaction as the change, so a failed request leaves no key behind
 //   6. after COMMIT: side effects queued with ctx.afterCommit (emails)
+// Routes with `stock: true` call packages/stock-engine: the whole transaction (steps 4-5) is retried on a
+// serialization failure or deadlock (withStockRetry, D-99).
 // Routes are plain data (RouteDef), so tests can be generated from the same table (docs/05 §8 items 3 and 11).
+import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { withTenant, type AppDb, type TenantTx } from '@ezitrd/db';
+import { withStockRetry } from '@ezitrd/stock-engine';
 import type { PermissionKey } from '@ezitrd/shared';
 import { z, type ZodType } from 'zod';
 import type { Config } from '../config';
@@ -72,7 +78,12 @@ export type IdTable =
   | 'tax_rate'
   | 'vendor'
   | 'customer'
-  | 'customer_group';
+  | 'customer_group'
+  | 'purchase_order'
+  | 'purchase'
+  | 'transfer'
+  | 'stock_adjustment'
+  | 'purchase_return';
 
 /** 'signed-in' = any active user of the tenant; otherwise the named permission is required. */
 export type Access = { auth: 'public' } | { auth: 'user'; permission: PermissionKey | 'signed-in' };
@@ -93,6 +104,8 @@ export type RouteDef<P = any, Q = any, B = any> = Access & {
   rateLimit?: { max: number; timeWindow: string };
   /** Always record activity (the heartbeat route). Other signed-in routes record it at most once a minute. */
   heartbeat?: boolean;
+  /** Calls packages/stock-engine: retry the whole transaction on serialization failure / deadlock. */
+  stock?: boolean;
   /** For generated cross-tenant tests: the :id param refers to a row of this tenant table. */
   idOf?: IdTable;
   /** Return the response body. Set status/headers on ctx.reply, but never call reply.send(): the wrapper
@@ -168,6 +181,64 @@ async function loadUser(
 /** Returned from the transaction instead of throwing, so the idle session's revocation is committed. */
 const IDLE = Symbol('session-idle');
 
+// ---------------------------------------------------------------------------
+// Idempotency (D-95)
+// ---------------------------------------------------------------------------
+interface Replay {
+  replay: true;
+  status: number;
+  body: unknown;
+}
+const isReplay = (v: unknown): v is Replay =>
+  typeof v === 'object' && v !== null && (v as { replay?: unknown }).replay === true;
+
+interface IdemRequest {
+  key: string;
+  hash: string;
+  method: string;
+  path: string;
+}
+
+function idempotencyOf(req: FastifyRequest, def: RouteDef): IdemRequest | null {
+  if (def.method !== 'POST' || def.auth !== 'user') return null;
+  const raw = req.headers['idempotency-key'];
+  if (raw === undefined) return null;
+  const key = Array.isArray(raw) ? raw[0]! : raw;
+  if (key.length < 8 || key.length > 200) throw badRequest('Idempotency-Key must be 8 to 200 characters');
+  const path = req.url;
+  const hash = createHash('sha256')
+    .update(
+      `${def.method} ${path}
+${JSON.stringify(req.body ?? null)}`,
+    )
+    .digest('hex');
+  return { key, hash, method: def.method, path };
+}
+
+/** The stored response for this key, or null. Same key with another request -> 422. */
+async function findReplay(
+  trx: TenantTx,
+  tenantId: string,
+  userId: string,
+  idem: IdemRequest,
+): Promise<Replay | null> {
+  const row = await trx
+    .selectFrom('idempotency_key')
+    .select(['request_hash', 'status_code', 'response_body'])
+    .where('tenant_id', '=', tenantId)
+    .where('user_id', '=', userId)
+    .where('key', '=', idem.key)
+    .executeTakeFirst();
+  if (!row) return null;
+  if (row.request_hash !== idem.hash)
+    throw new HttpError(
+      422,
+      'IDEMPOTENCY_KEY_REUSED',
+      'This Idempotency-Key was already used for a different request.',
+    );
+  return { replay: true, status: row.status_code, body: row.response_body };
+}
+
 function bearer(req: FastifyRequest): string | null {
   const h = req.headers.authorization;
   return h && h.startsWith('Bearer ') ? h.slice(7).trim() : null;
@@ -200,51 +271,92 @@ export function registerRoutes(app: FastifyInstance, deps: Deps, routes: RouteDe
           if (claims.tid !== tenant.id) throw notFound();
         }
 
+        const idem = idempotencyOf(req, def);
         const afterCommit: (() => Promise<void>)[] = [];
-        const result = await withTenant(deps.db, tenant.id, async (trx) => {
-          let user: CurrentUser | null = null;
-          if (def.auth === 'user' && claims) {
-            const u = await loadUser(trx, tenant.id, claims.sub);
-            if (!u || !u.isActive || u.tokenVersion !== claims.ver)
-              throw unauthorized('Your session has ended. Please sign in again.');
-            const s = await checkAndTouchSession(
+        const run = () =>
+          withTenant(deps.db, tenant.id, async (trx) => {
+            afterCommit.length = 0; // a retried attempt starts clean
+            let user: CurrentUser | null = null;
+            if (def.auth === 'user' && claims) {
+              const u = await loadUser(trx, tenant.id, claims.sub);
+              if (!u || !u.isActive || u.tokenVersion !== claims.ver)
+                throw unauthorized('Your session has ended. Please sign in again.');
+              const s = await checkAndTouchSession(
+                trx,
+                deps.config,
+                { tenantId: tenant.id, userId: u.id, sid: claims.sid, ip: req.ip },
+                def.heartbeat === true,
+              );
+              if (s.status === 'gone') throw unauthorized('Your session has ended. Please sign in again.');
+              if (s.status === 'idle') return IDLE;
+              // The browser uses this to time its warning and sign-out exactly like the server.
+              reply.header('x-session-idle-remaining', String(s.idleRemainingSec));
+              if (def.permission !== 'signed-in' && !u.permissions.has(def.permission)) throw forbidden();
+              user = u;
+            }
+            // Validate input only after sign-in and permission checks: callers who may not use this route
+            // learn nothing about its input format.
+            const params = parse(def.params, req.params, 'path parameters');
+            const query = parse(def.query, req.query, 'query');
+            const file = def.upload ? await readUpload(req, def.upload.maxBytes) : null;
+            const body = def.upload ? undefined : parse(def.body, req.body, 'request body');
+            const ctx: Ctx = {
+              req,
+              reply,
+              deps,
+              tenant,
               trx,
-              deps.config,
-              { tenantId: tenant.id, userId: u.id, sid: claims.sid, ip: req.ip },
-              def.heartbeat === true,
-            );
-            if (s.status === 'gone') throw unauthorized('Your session has ended. Please sign in again.');
-            if (s.status === 'idle') return IDLE;
-            // The browser uses this to time its warning and sign-out exactly like the server.
-            reply.header('x-session-idle-remaining', String(s.idleRemainingSec));
-            if (def.permission !== 'signed-in' && !u.permissions.has(def.permission)) throw forbidden();
-            user = u;
-          }
-          // Validate input only after sign-in and permission checks: callers who may not use this route
-          // learn nothing about its input format.
-          const params = parse(def.params, req.params, 'path parameters');
-          const query = parse(def.query, req.query, 'query');
-          const file = def.upload ? await readUpload(req, def.upload.maxBytes) : null;
-          const body = def.upload ? undefined : parse(def.body, req.body, 'request body');
-          const ctx: Ctx = {
-            req,
-            reply,
-            deps,
-            tenant,
-            trx,
-            user,
-            params,
-            query,
-            body,
-            file,
-            ip: req.ip,
-            audit: (e) =>
-              writeAudit(trx, { tenantId: tenant.id, actorUserId: user?.id ?? null, ip: req.ip }, e),
-            afterCommit: (fn) => void afterCommit.push(fn),
-          };
-          return def.handler(ctx);
-        });
+              user,
+              params,
+              query,
+              body,
+              file,
+              ip: req.ip,
+              audit: (e) =>
+                writeAudit(trx, { tenantId: tenant.id, actorUserId: user?.id ?? null, ip: req.ip }, e),
+              afterCommit: (fn) => void afterCommit.push(fn),
+            };
+            if (idem && user) {
+              const prev = await findReplay(trx, tenant.id, (user as CurrentUser).id, idem);
+              if (prev) return prev;
+            }
+            const out = await def.handler(ctx);
+            if (idem && user) {
+              await trx
+                .insertInto('idempotency_key')
+                .values({
+                  tenant_id: tenant.id,
+                  user_id: (user as CurrentUser).id,
+                  key: idem.key,
+                  method: idem.method,
+                  path: idem.path,
+                  request_hash: idem.hash,
+                  status_code: out === undefined ? 204 : reply.statusCode,
+                  response_body: out === undefined ? null : JSON.stringify(out),
+                })
+                .execute();
+            }
+            return out;
+          });
 
+        let result: unknown;
+        try {
+          result = def.stock ? await withStockRetry(run) : await run();
+        } catch (e) {
+          // A duplicate that ran at the same time as the first request fails (unique key, or the document is
+          // no longer a draft). If the first one stored a response for this key, replay it instead.
+          if (!idem || !claims) throw e;
+          const prev = await withTenant(deps.db, tenant.id, (trx) =>
+            findReplay(trx, tenant.id, claims.sub, idem),
+          );
+          if (!prev) throw e;
+          result = prev;
+        }
+
+        if (isReplay(result)) {
+          reply.header('idempotent-replay', 'true');
+          return result.status === 204 ? reply.code(204).send() : reply.code(result.status).send(result.body);
+        }
         if (result === IDLE) throw sessionIdle(deps.config.idleTimeoutMin);
         for (const fn of afterCommit) {
           fn().catch((e: unknown) => req.log.error({ err: e }, 'after-commit task failed'));

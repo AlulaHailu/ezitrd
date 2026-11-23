@@ -214,6 +214,9 @@ importers:
       '@ezitrd/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@ezitrd/stock-engine':
+        specifier: workspace:*
+        version: link:../../packages/stock-engine
       '@fastify/cookie':
         specifier: 11.1.5
         version: 11.1.5

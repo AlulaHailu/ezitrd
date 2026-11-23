@@ -35,6 +35,7 @@ function sampleBody(r: RouteDef): unknown {
   if (r.url === '/api/users/:id') return { fullName: 'Probe' };
   if (r.url === '/api/settings/branding') return { companyName: undefined };
   if (r.url === '/api/categories/:id/attributes') return { name: 'Probe', dataType: 'text' };
+  if (r.url === '/api/transfers/:id/receive') return { receivedDate: '2026-01-01' };
   return {};
 }
 
@@ -56,6 +57,26 @@ const TENANT_TABLES = [
   'vendor',
   'customer',
   'tax_rate',
+  // Phase 3
+  'purchase_order',
+  'purchase_order_line',
+  'purchase',
+  'purchase_line',
+  'purchase_additional_cost',
+  'purchase_additional_cost_line',
+  'transfer',
+  'transfer_line',
+  'transfer_line_batch',
+  'stock_adjustment',
+  'adjustment_line',
+  'purchase_return',
+  'purchase_return_line',
+  'batch',
+  'stock_balance',
+  'stock_movement',
+  'payment',
+  'payment_allocation',
+  'idempotency_key',
 ] as const;
 const NO_ID_COLUMN = [
   'role_permission',
@@ -63,6 +84,7 @@ const NO_ID_COLUMN = [
   'item_uom_conversion',
   'item_store_reorder',
   'customer_group_price',
+  'stock_balance',
 ];
 const ID_TABLES = TENANT_TABLES.filter((t) => !NO_ID_COLUMN.includes(t));
 
@@ -117,9 +139,30 @@ async function snapshotB() {
   return JSON.stringify(out);
 }
 
-type Refs = Record<'category' | 'attribute' | 'item' | 'group' | 'tax' | 'unit' | 'store' | 'user', string>;
+type Refs = Record<
+  | 'category'
+  | 'attribute'
+  | 'item'
+  | 'group'
+  | 'tax'
+  | 'unit'
+  | 'store'
+  | 'store2'
+  | 'user'
+  | 'vendor'
+  | 'order'
+  | 'orderLine'
+  | 'purchase'
+  | 'purchaseLine'
+  | 'batch'
+  | 'transfer'
+  | 'adjustment'
+  | 'purchaseReturn',
+  string
+>;
 /** Catalog data in tenant B, named like tenant A's so that searches overlap on purpose. */
 let bRefs: Refs;
+let aRefs: Refs;
 async function seedCatalog(t: TestTenant): Promise<Refs> {
   const post = async (url: string, body: unknown) => {
     const res = await call(env.app, { method: 'POST', url, host: t.host, token: t.admin.token, body });
@@ -154,9 +197,85 @@ async function seedCatalog(t: TestTenant): Promise<Refs> {
       taxRateId: tax.id,
     })
   ).item;
-  await post('/api/vendors', { name: 'Shenzhen Parts Ltd' });
+  const vendor = (await post('/api/vendors', { name: 'Shenzhen Parts Ltd' })).vendor;
   await post('/api/customers', { name: 'Kebede Hardware', groupId: group.id });
+
+  // Phase 3 documents: a sent PO, a posted purchase from it (so a batch, balance and movement exist),
+  // and one draft of each other document.
+  const { rows } = await sql<{ today: string }>`
+    SELECT (now() AT TIME ZONE timezone)::date::text AS today FROM tenant WHERE id = ${t.id}`.execute(
+    env.platform,
+  );
+  const today = rows[0]!.today;
+  const store2 = (await post('/api/stores', { code: 'BR2', name: 'Branch two' })).store;
+  const order = (
+    await post('/api/purchase-orders', {
+      vendorId: vendor.id,
+      orderDate: today,
+      lines: [{ itemId: item.id, qty: '100', unitPrice: '1000' }],
+    })
+  ).order;
+  await call(env.app, {
+    method: 'POST',
+    url: `/api/purchase-orders/${order.id}/send`,
+    host: t.host,
+    token: t.admin.token,
+  });
+  const draftP = (
+    await post('/api/purchases', {
+      vendorId: vendor.id,
+      storeId: stores[0].id,
+      purchaseDate: today,
+      orderId: order.id,
+      lines: [{ itemId: item.id, qty: '50', unitPrice: '1000', orderLineId: order.lines[0].id }],
+      costs: [{ kind: 'freight', amount: '500', method: 'manual', manualAmounts: ['500'] }],
+    })
+  ).purchase;
+  const postRes = await call(env.app, {
+    method: 'POST',
+    url: `/api/purchases/${draftP.id}/post`,
+    host: t.host,
+    token: t.admin.token,
+    body: { payment: { amount: '1000', method: 'cash' } },
+  });
+  if (postRes.statusCode !== 200) throw new Error(`post purchase: ${postRes.body}`);
+  const purchase = postRes.json().purchase;
+  const transfer = (
+    await post('/api/transfers', {
+      fromStoreId: stores[0].id,
+      toStoreId: store2.id,
+      transferDate: today,
+      lines: [{ itemId: item.id, qty: '1' }],
+    })
+  ).transfer;
+  const adjustment = (
+    await post('/api/adjustments', {
+      storeId: stores[0].id,
+      adjustmentDate: today,
+      reason: 'count',
+      lines: [{ itemId: item.id, qtyDelta: '-1' }],
+    })
+  ).adjustment;
+  const purchaseReturn = (
+    await post('/api/purchase-returns', {
+      vendorId: vendor.id,
+      storeId: stores[0].id,
+      returnDate: today,
+      purchaseId: purchase.id,
+      lines: [{ itemId: item.id, qty: '1', purchaseLineId: purchase.lines[0].id }],
+    })
+  ).purchaseReturn;
   return {
+    store2: store2.id,
+    vendor: vendor.id,
+    order: order.id,
+    orderLine: order.lines[0].id,
+    purchase: purchase.id,
+    purchaseLine: purchase.lines[0].id,
+    batch: purchase.lines[0].batch.id,
+    transfer: transfer.id,
+    adjustment: adjustment.id,
+    purchaseReturn: purchaseReturn.id,
     category: cat.id,
     attribute: attr.id,
     item: item.id,
@@ -183,7 +302,7 @@ beforeAll(async () => {
   ).id;
   for (const code of PRESET_ROLE_CODES)
     usersByRole[code] = code === 'admin' ? A.admin : await addUser(env, A, code);
-  await seedCatalog(A);
+  aRefs = await seedCatalog(A);
   bRefs = await seedCatalog(B);
 }, 120_000);
 afterAll(async () => env?.close());
@@ -268,6 +387,54 @@ describe('§8.4 list endpoints never include tenant B data', () => {
     expect(res.json()).toEqual({ items: [], total: 0 });
   });
 
+  it('stock views filtered by tenant B item / store / batch return nothing', async () => {
+    for (const url of [
+      `/api/stock/on-hand?storeId=${bRefs.store}&includeZero=true`,
+      `/api/stock/batches?itemId=${bRefs.item}`,
+      `/api/stock/movements?itemId=${bRefs.item}`,
+      `/api/stock/movements?storeId=${bRefs.store}`,
+      `/api/stock/movements?batchId=${bRefs.batch}`,
+    ]) {
+      const res = await call(env.app, { url, host: A.host, token: A.admin.token });
+      expect(res.statusCode, url).toBe(200);
+      const body = res.json();
+      expect(body.rows ?? body.batches ?? body.movements, url).toEqual([]);
+    }
+  });
+
+  it('valuation and in-transit value count only tenant A stock', async () => {
+    const res = await call(env.app, { url: '/api/stock/valuation', host: A.host, token: A.admin.token });
+    const { rows } = await sql<{ v: string }>`
+      SELECT coalesce(sum(sb.qty_on_hand * b.unit_cost), 0)::numeric(18,2)::text AS v
+      FROM stock_balance sb JOIN batch b ON b.tenant_id = sb.tenant_id AND b.id = sb.batch_id
+      WHERE sb.tenant_id = ${A.id}`.execute(env.platform);
+    expect(res.json().onHand).toBe(rows[0]!.v);
+  });
+
+  it('the same Idempotency-Key in tenant B never replays a tenant A response', async () => {
+    const key = { 'idempotency-key': 'shared-key-across-tenants' };
+    const body = { name: 'Idem probe' };
+    const a = await call(env.app, {
+      method: 'POST',
+      url: '/api/vendors',
+      host: A.host,
+      token: A.admin.token,
+      body,
+      headers: key,
+    });
+    const b = await call(env.app, {
+      method: 'POST',
+      url: '/api/vendors',
+      host: B.host,
+      token: B.admin.token,
+      body,
+      headers: key,
+    });
+    expect([a.statusCode, b.statusCode]).toEqual([201, 201]);
+    expect(b.headers['idempotent-replay']).toBeUndefined();
+    expect(b.json().vendor.id).not.toBe(a.json().vendor.id);
+  });
+
   it('no search / export / report / autocomplete / dashboard endpoints exist yet (add tests when they do)', () => {
     const risky = ALL_ROUTES.filter((r) =>
       /search|export|report|autocomplete|dashboard|suggest/i.test(r.url),
@@ -286,6 +453,41 @@ describe('§8.3 references to tenant B rows inside request bodies are refused', 
     aCat = (await send('/api/categories', { name: 'Ref probe' })).json().category.id;
     aUnit = (await call(env.app, { url: '/api/units', host: A.host, token: A.admin.token })).json().units[0]
       .id;
+  });
+  const day = '2026-01-01';
+  const po = (extra: object) => ({
+    vendorId: aRefs.vendor,
+    orderDate: day,
+    lines: [{ itemId: aRefs.item, qty: '1', unitPrice: '1' }],
+    ...extra,
+  });
+  const pur = (extra: object) => ({
+    vendorId: aRefs.vendor,
+    storeId: aRefs.store,
+    purchaseDate: day,
+    lines: [{ itemId: aRefs.item, qty: '1', unitPrice: '1' }],
+    ...extra,
+  });
+  const trf = (extra: object) => ({
+    fromStoreId: aRefs.store,
+    toStoreId: aRefs.store2,
+    transferDate: day,
+    lines: [{ itemId: aRefs.item, qty: '1' }],
+    ...extra,
+  });
+  const adj = (extra: object) => ({
+    storeId: aRefs.store,
+    adjustmentDate: day,
+    reason: 'count',
+    lines: [{ itemId: aRefs.item, qtyDelta: '-1' }],
+    ...extra,
+  });
+  const ret = (extra: object) => ({
+    vendorId: aRefs.vendor,
+    storeId: aRefs.store,
+    returnDate: day,
+    lines: [{ itemId: aRefs.item, qty: '1', batchId: aRefs.batch }],
+    ...extra,
   });
   const item = (extra: object) => ({
     sku: `REF-${++n}`,
@@ -321,6 +523,57 @@ describe('§8.3 references to tenant B rows inside request bodies are refused', 
       'store run by a B user',
       '/api/stores',
       () => ({ code: 'X1', name: 'X', responsibleUserId: bRefs.user }),
+    ],
+    // Phase 3 documents
+    ['PO with a B vendor', '/api/purchase-orders', () => po({ vendorId: bRefs.vendor })],
+    [
+      'PO with a B item',
+      '/api/purchase-orders',
+      () => po({ lines: [{ itemId: bRefs.item, qty: '1', unitPrice: '1' }] }),
+    ],
+    ['PO delivering to a B store', '/api/purchase-orders', () => po({ deliverToStoreId: bRefs.store })],
+    ['purchase with a B vendor', '/api/purchases', () => pur({ vendorId: bRefs.vendor })],
+    ['purchase into a B store', '/api/purchases', () => pur({ storeId: bRefs.store })],
+    [
+      'purchase of a B item',
+      '/api/purchases',
+      () => pur({ lines: [{ itemId: bRefs.item, qty: '1', unitPrice: '1' }] }),
+    ],
+    ['purchase against a B order', '/api/purchases', () => pur({ orderId: bRefs.order })],
+    [
+      'purchase against an A order with a B order line',
+      '/api/purchases',
+      () =>
+        pur({
+          orderId: aRefs.order,
+          lines: [{ itemId: aRefs.item, qty: '1', unitPrice: '1', orderLineId: bRefs.orderLine }],
+        }),
+    ],
+    ['transfer from a B store', '/api/transfers', () => trf({ fromStoreId: bRefs.store })],
+    ['transfer to a B store', '/api/transfers', () => trf({ toStoreId: bRefs.store })],
+    ['transfer of a B item', '/api/transfers', () => trf({ lines: [{ itemId: bRefs.item, qty: '1' }] })],
+    ['adjustment in a B store', '/api/adjustments', () => adj({ storeId: bRefs.store })],
+    [
+      'adjustment of a B item',
+      '/api/adjustments',
+      () => adj({ lines: [{ itemId: bRefs.item, qtyDelta: '-1' }] }),
+    ],
+    [
+      'adjustment taking from a B batch',
+      '/api/adjustments',
+      () => adj({ lines: [{ itemId: aRefs.item, qtyDelta: '-1', batchId: bRefs.batch }] }),
+    ],
+    ['return to a B vendor', '/api/purchase-returns', () => ret({ vendorId: bRefs.vendor })],
+    ['return of a B purchase', '/api/purchase-returns', () => ret({ purchaseId: bRefs.purchase })],
+    [
+      'return naming a B purchase line',
+      '/api/purchase-returns',
+      () => ret({ lines: [{ itemId: aRefs.item, qty: '1', purchaseLineId: bRefs.purchaseLine }] }),
+    ],
+    [
+      'return from a B batch',
+      '/api/purchase-returns',
+      () => ret({ lines: [{ itemId: aRefs.item, qty: '1', batchId: bRefs.batch }] }),
     ],
   ])('%s -> 400, B unchanged', async (_l, url, body) => {
     const before = await snapshotB();

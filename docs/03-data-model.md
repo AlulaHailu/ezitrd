@@ -109,3 +109,7 @@ Bank/cash accounts and a general ledger (EziTrd tracks receivables/payables, not
 - `purchase_additional_cost_line (additional_cost_id, purchase_line_id, amount_base)`: per-line amounts for `manual` allocation (D-93).
 - `purchase_return_line.credit_amount` nullable: NULL = engine default (D-94).
 - `idempotency_key (user_id, key, method, path, request_hash, status_code, response_body)` (D-95).
+
+## Phase 3 additions (migration 0012)
+- `purchase`, `purchase_return`, `sale`, `sales_return`, `stock_adjustment`: number required only when `status = 'posted'`; a discarded draft is `cancelled` with no number (D-101).
+- Trigger `keep_doc_number()` on the same tables: a number, once given, can never change.

@@ -2,6 +2,7 @@
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
+import { StockError, type StockErrorCode } from '@ezitrd/stock-engine';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { HttpError } from './http/errors';
 import { registerRoutes, type Deps, type RouteDef } from './http/route';
@@ -15,6 +16,15 @@ declare module 'fastify' {
 }
 
 const NOT_FOUND_BODY = { error: { code: 'NOT_FOUND', message: 'Not found' } };
+
+/** packages/stock-engine errors -> HTTP (CLAUDE.md "Stock"; docs/04). NOT_FOUND looks exactly like any other 404. */
+const STOCK_STATUS: Record<StockErrorCode, number> = {
+  NOT_FOUND: 404,
+  INVALID_STATE: 409,
+  INSUFFICIENT_STOCK: 409,
+  DATE_NOT_ALLOWED: 422,
+  VALIDATION: 400,
+};
 
 export async function buildApp(
   deps: Deps,
@@ -63,6 +73,12 @@ export async function buildApp(
     if (err instanceof HttpError) {
       return reply
         .code(err.status)
+        .send({ error: { code: err.code, message: err.message, details: err.details } });
+    }
+    if (err instanceof StockError) {
+      if (err.code === 'NOT_FOUND') return reply.code(404).send(NOT_FOUND_BODY);
+      return reply
+        .code(STOCK_STATUS[err.code])
         .send({ error: { code: err.code, message: err.message, details: err.details } });
     }
     const status = (err as { statusCode?: number }).statusCode;

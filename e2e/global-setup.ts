@@ -25,14 +25,25 @@ const run = (cmd: string, env: Record<string, string> = {}) =>
 
 function start(name: string, cmd: string, env: Record<string, string>): ChildProcess {
   const out = openSync(join(logs, `${name}.log`), 'w');
-  return spawn(cmd, { cwd: root, env: { ...process.env, ...env }, shell: true, stdio: ['ignore', out, out] });
+  // detached on Linux/macOS makes the shell a process-group leader, so stop() can end the whole tree.
+  return spawn(cmd, {
+    cwd: root,
+    env: { ...process.env, ...env },
+    shell: true,
+    detached: process.platform !== 'win32',
+    stdio: ['ignore', out, out],
+  });
 }
 
 function stop(p: ChildProcess) {
   if (p.pid === undefined || p.exitCode !== null) return;
   // shell: true starts a tree (shell -> pnpm -> node); kill all of it.
-  if (process.platform === 'win32') execSync(`taskkill /pid ${p.pid} /T /F`, { stdio: 'ignore' });
-  else process.kill(-p.pid, 'SIGTERM');
+  try {
+    if (process.platform === 'win32') execSync(`taskkill /pid ${p.pid} /T /F`, { stdio: 'ignore' });
+    else process.kill(-p.pid, 'SIGTERM');
+  } catch {
+    /* already gone: nothing to stop */
+  }
 }
 
 async function waitFor(url: string, timeoutMs: number) {

@@ -39,6 +39,8 @@ When this package was built, 0000–0008 were applied in order to an empty Postg
 
 Phase 1 (2026-11-23): 0000–0009 are applied by the runner in every test run (local PG18) and in CI (PG16), and the smoke test's checks now live in the automated Vitest suites (`pnpm test`, `pnpm test:tenancy`), plus API-level cross-tenant tests. Still not done: load testing, backup/restore test, any test through a connection pooler (PgBouncer).
 
+0012 (Phase 3, session 7): discarded drafts are `cancelled` without a number; "number required" only once posted; trigger `keep_doc_number()` blocks changing a number once given (D-101).
+
 0011 (Phase 3, session 6): `line_no` on line tables, `purchase_additional_cost_line`, nullable purchase-return credit, `idempotency_key`. The stock-engine tests (`packages/stock-engine/test`) run on every test database.
 
 ## Known gaps (honest list)
