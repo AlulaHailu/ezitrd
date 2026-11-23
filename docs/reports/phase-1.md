@@ -58,5 +58,5 @@ Proposed order (each step ends with tests, including cross-tenant and role-matri
 6. CSV import for items/vendors/customers with per-row errors.
 
 Owner decisions needed before or during Phase 2:
-- **Q9:** when an item moves to another category, keep its old attribute values hidden, or delete them? (Needed by step 3.)
-- **Q13:** Ethiopian calendar library choice (Pagume edge cases). Needed if Phase 2 screens show Ethiopian dates; otherwise it can wait for Phase 3 documents.
+- **Q9:** DECIDED 2026-11-23: keep hidden (D-86).
+- **Q13:** moved to Phase 3 by the owner (2026-11-23). Phase 2 shows Gregorian dates.

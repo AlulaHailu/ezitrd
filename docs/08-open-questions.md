@@ -13,11 +13,11 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q6 | Who may post outside the backdating window (Admin only with confirmation? new permission `stock.backdate`?) | Phase 3 | Window default 7 days is ESTIMATED |
 | Q7 | Return matching rule for sales returns without a source sale line; last-consumed-first is PROPOSED | Phase 4 | |
 | Q8 | Transfer cost allocation basis (by quantity PROPOSED; by value alternative) | Phase 3 | |
-| Q9 | Attribute values when an item changes category: keep hidden vs delete | Phase 2 | |
+| Q9 | ~~Attribute values when an item changes category: keep hidden vs delete~~ | Phase 2 | **CLOSED 2026-11-23:** keep hidden (D-86) |
 | Q10 | ~~Is "one admin" a hard limit or "at least one Admin"?~~ | Phase 1 | **CLOSED 2026-11-23:** at least one active Admin, more allowed (D-14) |
 | Q11 | E-invoice: integration path, test environment, which tenants are in scope (turnover thresholds), IRN/QR format | R1.1 | Directive 1142/2026 referenced; details **not verified here** — fetch the primary source |
 | Q12 | Withholding tax mechanics (who withholds, thresholds, certificates) | Phase 4 | Rates entered by tenant; mechanics not researched |
-| Q13 | Ethiopian calendar library choice and conversion edge cases (Pagume) | Phase 2 | |
+| Q13 | Ethiopian calendar library choice and conversion edge cases (Pagume) | Phase 3 (moved from Phase 2 by owner, 2026-11-23) | Research libraries at the start of Phase 3, test Pagume/leap-year edge cases, bring one recommendation. Phase 2 screens show Gregorian dates. Storage stays Gregorian either way (D-04) |
 | Q14 | Data-protection / personal-data law and hosting rules | before launch | **Not researched.** Get local legal advice |
 | Q15 | Print formats/legal invoice layout requirements | Phase 4 | |
 | Q16 | ~~Walk-in customer and default "Main" store as seeded defaults~~ | Phase 1 | **CLOSED 2026-11-23:** yes, both seeded (D-80) |
