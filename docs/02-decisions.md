@@ -78,6 +78,15 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 | D-85 | Dev email: Mailpit v1.33.1 (single .exe in `~/tools/mailpit`, bound to 127.0.0.1, SMTP :1025, inbox at `http://localhost:8025`), `MAIL_TRANSPORT=smtp` in `.env`. Console transport stays available. Production email provider still OPEN | DECIDED 2026-11-23 |
 | D-86 | Item moves to another category: attribute values the new category does not define are **kept but hidden** (not shown on screens, reports or exports); moving back restores them. Values for attributes both categories share stay visible and unchanged (Q9) | DECIDED 2026-11-23 |
 
+## Phase 2 additions (2026-11-23, session 4 — all PROPOSED, owner to confirm)
+| ID | Decision | Status |
+|---|---|---|
+| D-87 | Phase 2 permission mapping (no new keys): units of measure under `items.manage`; categories and attribute definitions under `categories.manage`; tax rates and the tax on/off switch under `settings.manage`; customer groups under `customers.manage`. Reading units, categories and tax rates needs `items.view`; reading customer groups needs `customers.view`. Group prices are set on the item (`items.manage`) | DECIDED (Claude, owner delegated 2026-11-23) |
+| D-88 | Attribute rules: a name may appear only once on any root-to-leaf path (case-insensitive), checked on create, rename and category move; data type is fixed after creation; an attribute can be deleted only while no item has a value for it (hidden values included); removing a select option leaves existing values as they are. Moving a **category** treats its items like D-86. Moving an item into a category with a required attribute needs that value in the same request | DECIDED (Claude, owner delegated 2026-11-23) |
+| D-89 | CSV import (items, vendors, customers): every row checked, errors reported per line, **all or nothing**; dry run is the default; import only **creates** (an existing SKU is an error); max 5,000 rows per file (**ESTIMATED**); items take `attr:<name>` columns and the category as a full path (`Electronics > Mobile > Screen`) or a unique name; categories, units and groups must already exist; no thousands separators in numbers | DECIDED (Claude, owner delegated 2026-11-23) |
+| D-90 | Tax off (D-42) at API level: `/api/tax-rates` returns no rates, new rates and item tax rates are refused, `/api/me` returns `taxEnabled` so the UI hides everything. Turning tax off keeps rates and item links (ignored until on again). Rates are deactivated, never deleted | DECIDED (Claude, owner delegated 2026-11-23) |
+| D-91 | Catalog guards: at least one active store; a store holding stock cannot be deactivated; an item's base unit cannot change once it has stock movements; the base unit cannot also be an alternative unit; customer-group names unique ignoring case; stores, units, categories, items, vendors, customers and groups are never hard-deleted (deactivate or rename) | DECIDED (Claude, owner delegated 2026-11-23) |
+
 ## Process
 | ID | Decision | Status |
 |---|---|---|

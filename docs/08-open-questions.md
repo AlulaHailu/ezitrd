@@ -24,6 +24,7 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q17 | ~~Default role presets (permission matrix)~~ | Phase 1 | **CLOSED 2026-11-23:** five presets, adjustable by Admin (D-13) |
 | Q18 | ~~Negative stock toggle in Settings~~ | Phase 1 | **CLOSED 2026-11-23:** no toggle in R1; negative stock always blocked; app role cannot change the column (D-35, migration 0009) |
 | Q19 | Trial length and trial limits (placeholders in Signup mockup) | Phase 6 | Not decided |
+| Q21 | Should CSV import also **update** existing items (match by SKU), e.g. to change prices in bulk? Phase 2 builds create-only (D-89) | Phase 4 or later | Ask before building |
 | Q20 | Email reminders: daily digest only (as drawn) or also immediate emails? | Phase 5 | |
 
 ## Known risks (blunt)

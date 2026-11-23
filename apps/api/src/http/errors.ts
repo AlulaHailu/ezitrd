@@ -20,3 +20,14 @@ export const sessionIdle = (minutes: number) =>
   new HttpError(401, 'SESSION_IDLE', `You were signed out after ${minutes} minutes of inactivity.`);
 export const badRequest = (msg: string, details?: unknown) => new HttpError(400, 'BAD_REQUEST', msg, details);
 export const conflict = (msg: string) => new HttpError(409, 'CONFLICT', msg);
+
+/** PostgreSQL unique violation (23505) -> 409 with a readable message; anything else is rethrown.
+ *  Handlers also check first for a friendly message; this catches the race where two requests insert at once. */
+export async function uniqueOr409<T>(p: Promise<T>, msg: string): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    if ((e as { code?: string }).code === '23505') throw conflict(msg);
+    throw e;
+  }
+}

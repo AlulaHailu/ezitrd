@@ -60,6 +60,20 @@ export interface Ctx<P = unknown, Q = unknown, B = unknown> {
   afterCommit(fn: () => Promise<void>): void;
 }
 
+/** Tenant tables whose ids appear as :id in a URL (for the generated cross-tenant tests). */
+export type IdTable =
+  | 'app_user'
+  | 'role'
+  | 'store'
+  | 'unit_of_measure'
+  | 'category'
+  | 'attribute_definition'
+  | 'item'
+  | 'tax_rate'
+  | 'vendor'
+  | 'customer'
+  | 'customer_group';
+
 /** 'signed-in' = any active user of the tenant; otherwise the named permission is required. */
 export type Access = { auth: 'public' } | { auth: 'user'; permission: PermissionKey | 'signed-in' };
 
@@ -80,7 +94,7 @@ export type RouteDef<P = any, Q = any, B = any> = Access & {
   /** Always record activity (the heartbeat route). Other signed-in routes record it at most once a minute. */
   heartbeat?: boolean;
   /** For generated cross-tenant tests: the :id param refers to a row of this tenant table. */
-  idOf?: 'app_user' | 'role';
+  idOf?: IdTable;
   /** Return the response body. Set status/headers on ctx.reply, but never call reply.send(): the wrapper
    *  sends after COMMIT, so a client is never told "done" for a change that then rolls back. */
   handler(ctx: Ctx<P, Q, B>): Promise<unknown>;

@@ -17,6 +17,8 @@ const api = process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000';
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Browser tests build into .next-e2e so they never overwrite the developer's .next (see e2e/global-setup.ts).
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   transpilePackages: ['@ezitrd/shared'],
   outputFileTracingRoot: root,
   turbopack: { root },

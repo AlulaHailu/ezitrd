@@ -78,7 +78,7 @@ SELECT ad.* FROM attribute_definition ad
 JOIN chain ON ad.category_id = chain.id AND ad.tenant_id = $1
 ORDER BY chain.depth DESC, ad.sort_order;
 ```
-   If a category's attribute is removed or an item moves category, existing `item_attribute_value` rows for attributes no longer applicable are kept but hidden (OPEN: confirm UX).
+   If a category's attribute is removed or an item moves category, existing `item_attribute_value` rows for attributes no longer applicable are kept but hidden (DECIDED, D-86; category moves too, D-88).
 4. **Payments** are objects with allocations. `sale.paid_total` / `purchase.paid_total` and `payment_status` are denormalised, updated in the same transaction as the allocation. A nightly job should verify them against `payment_allocation` sums.
 5. **Aging** is a query, not a table: open amount = `grand_total − paid_total` (minus return credits) bucketed by `current_date − due_date`.
 6. **Velocity / ABC / seasonality** are queries over `sale_line` joined to `sale` (posted only). Materialise later if slow; do not pre-build.

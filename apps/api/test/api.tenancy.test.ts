@@ -34,7 +34,56 @@ function sampleBody(r: RouteDef): unknown {
   if (r.method === 'GET' || r.method === 'DELETE') return undefined;
   if (r.url === '/api/users/:id') return { fullName: 'Probe' };
   if (r.url === '/api/settings/branding') return { companyName: undefined };
+  if (r.url === '/api/categories/:id/attributes') return { name: 'Probe', dataType: 'text' };
   return {};
+}
+
+/** Every tenant table a Phase 1-2 route can read or write (snapshots and list-leak checks use them). */
+const TENANT_TABLES = [
+  'app_user',
+  'role',
+  'role_permission',
+  'store',
+  'unit_of_measure',
+  'category',
+  'attribute_definition',
+  'item',
+  'item_attribute_value',
+  'item_uom_conversion',
+  'item_store_reorder',
+  'customer_group',
+  'customer_group_price',
+  'vendor',
+  'customer',
+  'tax_rate',
+] as const;
+const NO_ID_COLUMN = [
+  'role_permission',
+  'item_attribute_value',
+  'item_uom_conversion',
+  'item_store_reorder',
+  'customer_group_price',
+];
+const ID_TABLES = TENANT_TABLES.filter((t) => !NO_ID_COLUMN.includes(t));
+
+async function bIds(): Promise<Set<string>> {
+  const ids = new Set<string>();
+  for (const t of ID_TABLES) {
+    const { rows } = await sql<{
+      id: string;
+    }>`SELECT id FROM ${sql.table(t)} WHERE tenant_id = ${B.id}`.execute(env.platform);
+    for (const r of rows) ids.add(r.id);
+  }
+  return ids;
+}
+
+/** One existing row id of tenant B in the given table. */
+async function foreignIdOf(table: string): Promise<string> {
+  const { rows } = await sql<{
+    id: string;
+  }>`SELECT id FROM ${sql.table(table)} WHERE tenant_id = ${B.id} ORDER BY id LIMIT 1`.execute(env.platform);
+  if (!rows[0]) throw new Error(`tenant B has no ${table} row to test with`);
+  return rows[0].id;
 }
 
 async function multipartPng(png: Buffer) {
@@ -49,30 +98,74 @@ async function multipartPng(png: Buffer) {
   return { payload, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` } };
 }
 
-/** Snapshot of everything tenant B owns that Phase 1 routes could touch. */
+/** Snapshot of everything tenant B owns that Phase 1-2 routes could touch. */
 async function snapshotB() {
-  const q = (t: string) =>
-    sql<Record<string, unknown>>`SELECT * FROM ${sql.table(t)} WHERE tenant_id = ${B.id} ORDER BY id`.execute(
-      env.platform,
-    );
-  return JSON.stringify({
-    users: (await q('app_user')).rows,
-    roles: (await q('role')).rows,
-    perms: (
-      await sql`SELECT * FROM role_permission WHERE tenant_id = ${B.id} ORDER BY role_id, permission_key`.execute(
-        env.platform,
-      )
-    ).rows,
-    tokens: (
-      await sql`SELECT id, used_at FROM auth_token WHERE tenant_id = ${B.id} ORDER BY id`.execute(
-        env.platform,
-      )
-    ).rows,
-    tenant: (await sql`SELECT * FROM tenant WHERE id = ${B.id}`.execute(env.platform)).rows,
-    audit: (
-      await sql`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = ${B.id}`.execute(env.platform)
-    ).rows,
+  const out: Record<string, unknown> = {};
+  for (const t of TENANT_TABLES) {
+    const { rows } = await sql<
+      Record<string, unknown>
+    >`SELECT * FROM ${sql.table(t)} WHERE tenant_id = ${B.id}`.execute(env.platform);
+    out[t] = rows.map((r) => JSON.stringify(r)).sort();
+  }
+  out.tokens = (
+    await sql`SELECT id, used_at FROM auth_token WHERE tenant_id = ${B.id} ORDER BY id`.execute(env.platform)
+  ).rows;
+  out.tenant = (await sql`SELECT * FROM tenant WHERE id = ${B.id}`.execute(env.platform)).rows;
+  out.audit = (
+    await sql`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = ${B.id}`.execute(env.platform)
+  ).rows;
+  return JSON.stringify(out);
+}
+
+type Refs = Record<'category' | 'attribute' | 'item' | 'group' | 'tax' | 'unit' | 'store' | 'user', string>;
+/** Catalog data in tenant B, named like tenant A's so that searches overlap on purpose. */
+let bRefs: Refs;
+async function seedCatalog(t: TestTenant): Promise<Refs> {
+  const post = async (url: string, body: unknown) => {
+    const res = await call(env.app, { method: 'POST', url, host: t.host, token: t.admin.token, body });
+    if (res.statusCode !== 201) throw new Error(`${url}: ${res.statusCode} ${res.body}`);
+    return res.json();
+  };
+  await call(env.app, {
+    method: 'PATCH',
+    url: '/api/settings/tax',
+    host: t.host,
+    token: t.admin.token,
+    body: { taxEnabled: true },
   });
+  const units = (await call(env.app, { url: '/api/units', host: t.host, token: t.admin.token })).json().units;
+  const stores = (await call(env.app, { url: '/api/stores', host: t.host, token: t.admin.token })).json()
+    .stores;
+  const cat = (await post('/api/categories', { name: 'Electronics' })).category;
+  const attr = (await post(`/api/categories/${cat.id}/attributes`, { name: 'Brand', dataType: 'text' }))
+    .attribute;
+  const group = (await post('/api/customer-groups', { name: 'Wholesale' })).group;
+  const tax = (await post('/api/tax-rates', { kind: 'vat', name: 'VAT', ratePct: '1' })).rate;
+  const item = (
+    await post('/api/items', {
+      sku: 'OLED-61',
+      name: 'OLED screen 6.1 in',
+      categoryId: cat.id,
+      baseUomId: units[0].id,
+      attributes: { [attr.id]: 'Samsung' },
+      reorder: [{ storeId: stores[0].id, minQty: '40' }],
+      groupPrices: [{ groupId: group.id, price: '1890' }],
+      conversions: [{ uomId: units[1].id, factor: '12' }],
+      taxRateId: tax.id,
+    })
+  ).item;
+  await post('/api/vendors', { name: 'Shenzhen Parts Ltd' });
+  await post('/api/customers', { name: 'Kebede Hardware', groupId: group.id });
+  return {
+    category: cat.id,
+    attribute: attr.id,
+    item: item.id,
+    group: group.id,
+    tax: tax.id,
+    unit: units[0].id,
+    store: stores[0].id,
+    user: t.admin.userId,
+  };
 }
 
 beforeAll(async () => {
@@ -90,6 +183,8 @@ beforeAll(async () => {
   ).id;
   for (const code of PRESET_ROLE_CODES)
     usersByRole[code] = code === 'admin' ? A.admin : await addUser(env, A, code);
+  await seedCatalog(A);
+  bRefs = await seedCatalog(B);
 }, 120_000);
 afterAll(async () => env?.close());
 
@@ -113,7 +208,7 @@ describe('§8.3 tenant B ids used by tenant A Admin -> 404 and no side effects',
   it('there are id routes to test', () => expect(idRoutes.length).toBeGreaterThan(0));
 
   it.each(idRoutes.map((r) => [label(r), r] as const))('%s', async (_l, r) => {
-    const foreignId = r.idOf === 'app_user' ? B.admin.userId : bRoleId;
+    const foreignId = r.idOf === 'role' ? bRoleId : await foreignIdOf(r.idOf!);
     const before = await snapshotB();
     const res = await call(env.app, {
       method: r.method,
@@ -150,20 +245,27 @@ describe('§8.3 tenant B ids used by tenant A Admin -> 404 and no side effects',
 });
 
 describe('§8.4 list endpoints never include tenant B data', () => {
-  it('GET /api/users and /api/roles return only A rows', async () => {
-    const bIds = new Set(
-      (
-        await sql<{
-          id: string;
-        }>`SELECT id FROM app_user WHERE tenant_id = ${B.id} UNION ALL SELECT id FROM role WHERE tenant_id = ${B.id}`.execute(
-          env.platform,
-        )
-      ).rows.map((r) => r.id),
-    );
-    for (const url of ['/api/users', '/api/roles']) {
-      const body = (await call(env.app, { url, host: A.host, token: A.admin.token })).body;
-      for (const id of bIds) expect(body).not.toContain(id);
-    }
+  const lists = userRoutes.filter((r) => r.method === 'GET' && !r.url.includes(':'));
+  it.each(lists.map((r) => [label(r), r] as const))(
+    '%s (also with search and inactive rows)',
+    async (_l, r) => {
+      const ids = await bIds();
+      expect(ids.size).toBeGreaterThan(10);
+      for (const qs of ['', '?includeInactive=true&limit=500', '?q=o&includeInactive=true', '?q=OLED']) {
+        const body = (await call(env.app, { url: r.url + qs, host: A.host, token: A.admin.token })).body;
+        for (const id of ids) expect(body, `${r.url}${qs} leaked ${id}`).not.toContain(id);
+      }
+    },
+  );
+
+  it('item list filtered by a tenant B category returns nothing', async () => {
+    const res = await call(env.app, {
+      url: `/api/items?categoryId=${bRefs.category}`,
+      host: A.host,
+      token: A.admin.token,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ items: [], total: 0 });
   });
 
   it('no search / export / report / autocomplete / dashboard endpoints exist yet (add tests when they do)', () => {
@@ -171,6 +273,85 @@ describe('§8.4 list endpoints never include tenant B data', () => {
       /search|export|report|autocomplete|dashboard|suggest/i.test(r.url),
     );
     expect(risky.map(label)).toEqual([]);
+  });
+});
+
+describe('§8.3 references to tenant B rows inside request bodies are refused', () => {
+  const send = (url: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') =>
+    call(env.app, { method, url, host: A.host, token: A.admin.token, body });
+  let aCat: string;
+  let aUnit: string;
+  let n = 0;
+  beforeAll(async () => {
+    aCat = (await send('/api/categories', { name: 'Ref probe' })).json().category.id;
+    aUnit = (await call(env.app, { url: '/api/units', host: A.host, token: A.admin.token })).json().units[0]
+      .id;
+  });
+  const item = (extra: object) => ({
+    sku: `REF-${++n}`,
+    name: 'Probe',
+    categoryId: aCat,
+    baseUomId: aUnit,
+    ...extra,
+  });
+
+  it.each([
+    ['item in a B category', '/api/items', () => item({ categoryId: bRefs.category })],
+    ['item with a B unit', '/api/items', () => item({ baseUomId: bRefs.unit })],
+    ['item with a B attribute', '/api/items', () => item({ attributes: { [bRefs.attribute]: 'x' } })],
+    [
+      'item with a B unit conversion',
+      '/api/items',
+      () => item({ conversions: [{ uomId: bRefs.unit, factor: '2' }] }),
+    ],
+    [
+      'item with a B store reorder level',
+      '/api/items',
+      () => item({ reorder: [{ storeId: bRefs.store, minQty: '1' }] }),
+    ],
+    [
+      'item with a B group price',
+      '/api/items',
+      () => item({ groupPrices: [{ groupId: bRefs.group, price: '1' }] }),
+    ],
+    ['item with a B tax rate', '/api/items', () => item({ taxRateId: bRefs.tax })],
+    ['category under a B parent', '/api/categories', () => ({ name: 'X', parentId: bRefs.category })],
+    ['customer in a B group', '/api/customers', () => ({ name: 'X', groupId: bRefs.group })],
+    [
+      'store run by a B user',
+      '/api/stores',
+      () => ({ code: 'X1', name: 'X', responsibleUserId: bRefs.user }),
+    ],
+  ])('%s -> 400, B unchanged', async (_l, url, body) => {
+    const before = await snapshotB();
+    const res = await send(url, body());
+    expect(res.statusCode, res.body).toBe(400);
+    expect(await snapshotB()).toBe(before);
+  });
+
+  it('moving an A category under a B category -> 400', async () => {
+    const before = await snapshotB();
+    const res = await send(`/api/categories/${aCat}`, { parentId: bRefs.category }, 'PATCH');
+    expect(res.statusCode).toBe(400);
+    expect(await snapshotB()).toBe(before);
+  });
+
+  it('CSV import cannot reach B categories or customer groups by name', async () => {
+    const asB = (url: string, body: unknown) =>
+      call(env.app, { method: 'POST', url, host: B.host, token: B.admin.token, body });
+    await asB('/api/categories', { name: 'Bonly category' });
+    await asB('/api/customer-groups', { name: 'Bonly group' });
+    const before = await snapshotB();
+    const items = await send('/api/import/items', {
+      csv: 'sku,name,category,base_unit\nIMP-1,X,Bonly category,pcs',
+      dryRun: false,
+    });
+    expect(items.statusCode).toBe(422);
+    expect(items.json().errors[0].messages.join(' ')).toMatch(/not found/);
+    const cust = await send('/api/import/customers', { csv: 'name,group\nX,Bonly group', dryRun: false });
+    expect(cust.statusCode).toBe(422);
+    expect(cust.json().errors[0].messages.join(' ')).toMatch(/not found/);
+    expect(await snapshotB()).toBe(before);
   });
 });
 

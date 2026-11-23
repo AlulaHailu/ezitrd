@@ -12,6 +12,7 @@ Spec, decisions, data model, mockups, hand-off package.
 
 ## Phase 2 — Catalog & parties
 **Build:** units of measure; category tree with unlimited depth; attribute definitions with inheritance; items with attributes, UoM conversions, per-store reorder levels; vendors; customers + groups + group prices; tax rates (UI hidden unless `tax_enabled`); stores CRUD; CSV import for items/vendors/customers.
+**Status: closed locally 2026-11-23** (sessions 4–5). API, web screens and 9 browser tests (Playwright) built. Lint, typecheck, 507 tests and the browser tests pass on PG18. D-87…D-91 decided. The CI run on PG16 is pending the commit and push. Report: `docs/reports/phase-2.md`.
 **Accept when:** the Electronics → Mobile → Screen example works end to end (attributes inherited, Model/Screen type captured); moving an item between categories behaves per decision; import handles errors per row; all endpoints covered by the cross-tenant and role-matrix tests.
 
 ## Phase 3 — Buying & the stock engine

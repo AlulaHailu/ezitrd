@@ -6,6 +6,7 @@ import { updateBrandingBody } from '@ezitrd/shared';
 import { badRequest, notFound } from '../http/errors';
 import { route, type RouteDef } from '../http/route';
 import { isTenantLogoKey, logoKey } from '../services/storage';
+import { taxEnabled } from './items';
 
 const MAX_LOGO_BYTES = 1024 * 1024; // docs/05 §6
 const MAX_LOGO_PIXELS = 4000 * 4000; // refuses "decompression bomb" images
@@ -151,9 +152,11 @@ export const settingsRoutes: RouteDef[] = [
     url: '/api/me',
     auth: 'user',
     permission: 'signed-in',
-    async handler({ user, tenant }) {
+    async handler({ user, tenant, trx }) {
       const u = user!;
       return {
+        /** D-42: when false, the web app shows no tax fields, columns or menus at all. */
+        taxEnabled: await taxEnabled(trx, tenant.id),
         user: {
           id: u.id,
           email: u.email,

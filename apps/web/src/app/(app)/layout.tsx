@@ -9,10 +9,16 @@ import { useBranding } from '@/lib/branding';
 import { safeNext, signOutIdle } from '@/lib/idle';
 import { useSession } from '@/lib/session';
 
-const NAV: { href: string; label: string; permission?: string }[] = [
-  { href: '/dashboard', label: 'Dashboard', permission: 'dashboard.view' },
-  { href: '/users', label: 'Users', permission: 'users.manage' },
-  { href: '/settings', label: 'Settings', permission: 'settings.manage' },
+// An entry shows when the user has ANY of its permissions.
+const NAV: { href: string; label: string; anyOf: string[] }[] = [
+  { href: '/dashboard', label: 'Dashboard', anyOf: ['dashboard.view'] },
+  { href: '/items', label: 'Items', anyOf: ['items.view'] },
+  { href: '/vendors', label: 'Vendors', anyOf: ['vendors.view'] },
+  { href: '/customers', label: 'Customers', anyOf: ['customers.view'] },
+  { href: '/stores', label: 'Stores and units', anyOf: ['stores.view', 'items.view'] },
+  { href: '/import', label: 'Import', anyOf: ['items.manage', 'vendors.manage', 'customers.manage'] },
+  { href: '/users', label: 'Users', anyOf: ['users.manage'] },
+  { href: '/settings', label: 'Settings', anyOf: ['settings.manage'] },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -44,7 +50,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <span>{name}</span>
         </div>
         <nav className="nav">
-          {NAV.filter((n) => !n.permission || can(n.permission)).map((n) => (
+          {NAV.filter((n) => n.anyOf.some((p) => can(p))).map((n) => (
             <a key={n.href} href={n.href} className={path.startsWith(n.href) ? 'active' : ''}>
               {n.label}
             </a>

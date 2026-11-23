@@ -1,10 +1,11 @@
 'use client';
-// Settings (settings.manage) — Phase 1: company name, brand colour, logo.
+// Settings (settings.manage): company name, brand colour, logo (Phase 1); tax on/off and rates (Phase 2).
 // Q18 (DECIDED): no "negative stock" toggle in R1; negative stock is always blocked.
 import { useEffect, useState, type FormEvent } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api, ApiError, type Branding } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { TaxSection } from './TaxSection';
 
 export default function SettingsPage() {
   const { can } = useSession();
@@ -152,6 +153,7 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+      <TaxSection />
     </>
   );
 }

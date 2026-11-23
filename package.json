@@ -15,6 +15,7 @@
     "dev": "pnpm --parallel --filter @ezitrd/api --filter @ezitrd/web run dev",
     "test": "vitest run",
     "test:tenancy": "vitest run --project tenancy",
+    "test:e2e": "playwright test",
     "typecheck": "pnpm -r run typecheck",
     "lint": "eslint . && pnpm run lint:tenancy",
     "lint:tenancy": "node scripts/lint-tenancy.mjs",
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "26.6.6",
     "eslint": "10.15.0",
     "globals": "17.14.0",
