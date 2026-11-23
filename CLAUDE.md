@@ -78,6 +78,8 @@ Setup once: `corepack enable`, copy `.env.example` to `.env` and fill it in (PG 
 Tests run on the local PostgreSQL 18 (no Docker on the owner's PC); CI (GitHub Actions, private repo `AlulaHailu/ezitrd`) runs everything on PostgreSQL 16.
 
 ## Working agreements
+- **Never `git commit` or `git push` without the owner's explicit written consent for that specific commit or push.** An approved plan does not count. Show the files and the proposed message, then wait for a written yes; ask separately before pushing.
+- Keep each Claude Code session under ~150k tokens. Near the limit, stop new work, update "Status" with a handoff, and ask for a new session.
 - Work one roadmap phase at a time (`docs/07-roadmap.md`). Each phase ends with passing tests and a short update to `docs/02-decisions.md` and this file.
 - Write the test first for stock-engine and tenancy code. The worked examples in `docs/04-stock-engine.md` are the first test cases.
 - Prefer boring, explicit code. No clever abstractions the owner cannot read later.
