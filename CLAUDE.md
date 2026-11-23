@@ -61,6 +61,8 @@ db/migrations       plain SQL, forward-only, numbered
 ## Commands
 Setup once: `corepack enable`, copy `.env.example` to `.env` and fill it in (PG superuser password, role passwords, JWT secret).
 
+Dev email (D-85): before `pnpm dev`, start Mailpit in a second terminal: `& "$HOME\tools\mailpit\mailpit.exe" --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025` (PowerShell; the two flags keep it local, otherwise anyone on your network can read the dev inbox). Read invite/reset emails at `http://localhost:8025`. If Mailpit is not running, the request still succeeds but the email is lost and the API log shows `after-commit task failed`. To go back to links in the console, set `MAIL_TRANSPORT=console` in `.env`.
+
 | Command | What it does |
 |---|---|
 | `pnpm install` | install dependencies (pnpm 12, Node 24) |
@@ -94,6 +96,6 @@ Tests run on the local PostgreSQL 18 (no Docker on the owner's PC); CI (GitHub A
 - Q18 resolved (2026-11-23): no negative-stock toggle in R1.
 - **Phase 1 — Foundation: built; acceptance criteria pass in tests (sessions 1–2, 2026-11-23).** Monorepo + tooling, migration runner, 0009, `withTenant`, pools, tenant-by-Host, auth, permissions, users admin, audit, read-only status, branding + logo, `tenant:create` CLI, Next.js shell. 193 tests, lint and typecheck pass locally (PG18); CI green on PG16. Docs 05/08 and the migrations README updated in session 2. Report: `docs/reports/phase-1.md`.
 - **Phase 1 is not closed yet. Next session:**
-  1. Owner tries the UI in a real browser: `pnpm dev`, then `addis.localhost:3000` / `harar.localhost:3000` (tenants in `ezitrd_dev`, admin `owner@example.com`; use "Forgot password?" and the link printed in the API console). Fix what the owner finds.
-  2. Owner decisions still open: Mailpit or console mail; commit `apps/web/AGENTS.md` (written by `next dev`) or disable it with `agentRules: false`.
+  1. Owner tries the UI in a real browser: `pnpm dev`, then `addis.localhost:3000` / `harar.localhost:3000` (tenants in `ezitrd_dev`, admin `owner@example.com`; start Mailpit first, then use "Forgot password?" and open the email at `localhost:8025`). Fix what the owner finds.
+  2. Owner answers Q9 (and says whether Q13 and D-83 can wait/stand).
   3. Mark Phase 1 closed in `docs/07-roadmap.md` and here, then start Phase 2 with the plan in the report. Ask Q9 before building items.
