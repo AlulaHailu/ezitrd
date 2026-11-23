@@ -35,16 +35,17 @@ Local run 2026-11-23: `pnpm lint` ✅, `pnpm typecheck` ✅, `pnpm test` 193/193
 2. **Testcontainers not used.** No Docker on the dev PC, so tests use the local PostgreSQL 18 with throwaway databases (D-61). CI uses PG16. Revisit when Docker is available.
 3. **No PgBouncer test, no load test, no backup/restore test.** `withTenant` is designed for transaction-mode pooling but has never run behind a pooler.
 4. **Rate limits are in-process memory.** Fine for one API instance; wrong for two or more (needs a shared store).
-5. **Email is console-only** (`MAIL_TRANSPORT=console`). No mail catcher and no real provider. Owner decision pending (Mailpit or console).
+5. Dev email now goes to Mailpit (D-85, tested end to end). Production email provider not chosen.
 6. **Argon2id parameters not measured** on production hardware (ESTIMATED).
 7. **No TOTP for Admins** (recommended before public launch, not a Phase 1 item).
 8. **Self-signup not built.** Tenants are created with the CLI. Signup is planned for later (D-17, Phase 6).
 9. Unknown subdomain: the API returns 404, but the web page shell returns HTTP 200 and then shows "Workspace not found". Cosmetic, no data exposed. Could become a real 404 page later.
-10. `next dev` writes `apps/web/AGENTS.md` (Next.js 16 notes for AI agents). Either commit it or set `agentRules: false`. Owner to choose.
+10. `next dev` writes `apps/web/AGENTS.md` (Next.js 16 notes for AI agents). Committed (owner, 2026-11-23).
+11. **Idle timeout not built.** Owner decided (D-83, 2026-11-23): 15-min idle timeout, no daily limit, browser-session cookie. Current code still has a 14-day refresh. Must be built before Phase 1 closes.
 
 ## Unsure
 - How the Next.js `/api/*` rewrite behaves in a production deployment (headers, timeouts, body size limits for logo upload). Only tested with `next dev`.
-- Whether the PROPOSED auth parameters (D-83) suit real users in Ethiopia (e.g. 14-day refresh on shared office PCs).
+- Whether a 15-minute idle timeout is workable for shop staff in practice (owner chose strict; revisit after beta feedback).
 
 ## Re-plan for Phase 2 (Catalog & parties)
 Pace: Phase 1 took two sessions (one long build session plus a short closing session). That is the only data point; any Phase 2 estimate is **ESTIMATED**.

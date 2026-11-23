@@ -53,12 +53,13 @@ Rules: no tenant query outside `withTenant`; works with PgBouncer in *transactio
 
 Lockout and abuse: Argon2id (tune to ≈100–250 ms on prod hardware; parameters ESTIMATED until measured); generic error messages; optional TOTP for Admin (recommended before public launch).
 
-Phase 1 parameters (all **PROPOSED**, D-83; constants in `apps/api/src/config.ts` and `apps/api/src/routes/auth.ts`):
+Auth parameters (**DECIDED** 2026-11-23, D-83; constants in `apps/api/src/config.ts` and `apps/api/src/routes/auth.ts`):
 
 | Setting | Value |
 |---|---|
 | Access token | 15 min (JWT, HS256) |
-| Refresh token | 14 days, rotated on every use; reuse of an old one revokes the whole family |
+| Idle timeout | **15 min** without user activity → session ends on the server, browser shows the sign-in page (warning 1 min before). No daily/absolute limit. **Not built yet** |
+| Refresh token | rotated on every use; reuse of an old one revokes the whole family; browser-session cookie (no Max-Age), so closing the browser ends the session. *Currently built as 14 days: to be replaced* |
 | Password reset token | 30 min, single use, stored hashed (`auth_token`) |
 | Invite token | 72 h, single use, stored hashed (`auth_token`) |
 | Account lockout | after 5 failed logins: locked 1 min, then 2, 4, 8 … capped at 60 min per further failure; reset on success |

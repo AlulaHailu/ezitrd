@@ -73,7 +73,7 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 | D-80 | Default seeds per tenant: Main store + Walk-in customer (Q16) | DECIDED |
 | D-81 | Code in private GitHub repo with Actions CI (migrate, RLS lint, types-up-to-date, lint, typecheck, tests, audit) | DECIDED |
 | D-82 | New users join by emailed invite and choose their own password; Admins never set passwords | PROPOSED |
-| D-83 | Auth parameters: access token 15 min, refresh 14 days rotating, invite 72 h, reset 30 min, lockout after 5 failures (1→60 min), password 10–128 chars | PROPOSED |
+| D-83 | Auth parameters: access token 15 min; **idle timeout 15 min** (no user activity → signed out, sign-in prompt, 1-minute warning first), enforced on the server; **no daily/absolute limit**; refresh cookie is a browser-session cookie (closing the browser ends the session; replaces the 14-day refresh); invite 72 h; reset 30 min; lockout after 5 failures (1→60 min); password 10–128 chars. Owner: "important business information, so strict". **Idle timeout NOT YET BUILT** (Phase 1 close-out) | DECIDED 2026-11-23 |
 | D-84 | Migration bookkeeping in schema `ezitrd_meta` (not `public`, which the app role can write) | DECIDED |
 | D-85 | Dev email: Mailpit v1.33.1 (single .exe in `~/tools/mailpit`, bound to 127.0.0.1, SMTP :1025, inbox at `http://localhost:8025`), `MAIL_TRANSPORT=smtp` in `.env`. Console transport stays available. Production email provider still OPEN | DECIDED 2026-11-23 |
 | D-86 | Item moves to another category: attribute values the new category does not define are **kept but hidden** (not shown on screens, reports or exports); moving back restores them. Values for attributes both categories share stay visible and unchanged (Q9) | DECIDED 2026-11-23 |
