@@ -9,6 +9,13 @@ import { bootstrap, dropDatabase, migrate } from './migrate';
 import { createAppDb, createPlatformDb, type AppDb, type PlatformDb } from './pools';
 import { withPlatform } from './with-tenant';
 
+// Tests read the throwaway database name with inject('testDb') (set by packages/db/test/global-setup.ts).
+declare module 'vitest' {
+  export interface ProvidedContext {
+    testDb: string;
+  }
+}
+
 const PREFIX = 'ezitrd_test_';
 const STALE_MS = 60 * 60 * 1000; // leftovers from crashed runs older than 1 hour are dropped
 
