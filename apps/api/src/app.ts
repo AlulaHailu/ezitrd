@@ -47,7 +47,8 @@ export async function buildApp(
     const tenant = sub ? await resolveTenant(deps.db, sub) : null;
     if (!tenant) return reply.code(404).send(NOT_FOUND_BODY);
     req.tenant = tenant;
-    req.log = req.log.child({ tenant_id: tenant.id });
+    // docs/05 §7: tenant_id (and Fastify's reqId) on every log line, including "request completed".
+    req.log = reply.log = req.log.child({ tenant_id: tenant.id });
   });
 
   app.addHook('onSend', async (_req, reply) => {
@@ -66,11 +67,9 @@ export async function buildApp(
     }
     const status = (err as { statusCode?: number }).statusCode;
     if (status === 429)
-      return reply
-        .code(429)
-        .send({
-          error: { code: 'RATE_LIMITED', message: 'Too many attempts. Wait a moment and try again.' },
-        });
+      return reply.code(429).send({
+        error: { code: 'RATE_LIMITED', message: 'Too many attempts. Wait a moment and try again.' },
+      });
     if (status && status >= 400 && status < 500) {
       return reply.code(status).send({ error: { code: 'BAD_REQUEST', message: 'Bad request' } });
     }

@@ -17,8 +17,8 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 | D-10 | One shared PostgreSQL DB, `tenant_id` on every row, Row-Level Security | DECIDED |
 | D-11 | RLS `ENABLE` + `FORCE`; app role is non-owner, NOBYPASSRLS; fail-closed policy | PROPOSED (hardening of D-10) |
 | D-12 | Tenant identified by subdomain (`abc.ezitrd.com`); wildcard DNS + TLS; reserved-subdomain list | DECIDED |
-| D-13 | Roles: Admin, Manager, Storekeeper, Sales, Viewer; adjustable permissions; Admin has all; optional store restriction | DECIDED (presets PROPOSED) |
-| D-14 | Each tenant has one or more Admin users plus multiple other users | DECIDED |
+| D-13 | Roles: Admin, Manager, Storekeeper, Sales, Viewer; adjustable permissions; Admin has all; optional store restriction | DECIDED (presets DECIDED 2026-11-23, Q17) |
+| D-14 | Each tenant has one or more Admin users plus multiple other users. At least one active Admin always (Q10, enforced with row locks) | DECIDED |
 | D-15 | Cross-tenant access returns 404; automated cross-tenant tests mandatory | PROPOSED |
 | D-16 | UUID primary keys; composite FK `(tenant_id, x_id)` to stop cross-tenant references | PROPOSED |
 | D-17 | Self-signup with trial; workspace created only after email confirmation (`pending_signup`), bot protection, rate limits, trial limits enforced in API | DECIDED (confirm-first order from mockup, PROPOSED) |
@@ -40,7 +40,7 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 | D-32 | Append-only `stock_movement` ledger; `stock_balance` derived/maintained in same transaction | PROPOSED |
 | D-33 | Transfer creates child batch: cost = source cost + transfer cost/qty; keeps original received_date | PROPOSED |
 | D-34 | Customer return creates new batch at original batch cost; keeps original received_date | PROPOSED |
-| D-35 | Negative stock blocked in R1 (tenant flag column reserved, not implemented). **Conflicts with the Settings mockup toggle — see Q18** | PROPOSED |
+| D-35 | Negative stock blocked in R1; no toggle in the UI; app role cannot change `tenant.allow_negative_stock` (0009). Column stays reserved (Q18) | DECIDED 2026-11-23 |
 | D-36 | Backdating window 7 days default + period lock | PROPOSED (**7 is ESTIMATED**) |
 | D-37 | Orders have no stock effect; purchase receipt is the only way vendor stock increases; partial deliveries each become a purchase | DECIDED |
 
@@ -62,10 +62,19 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 | ID | Decision | Status |
 |---|---|---|
 | D-60 | TypeScript: Next.js + Node API + PostgreSQL | DECIDED |
-| D-61 | Monorepo layout (web, api, stock-engine, db, shared); Fastify; Kysely-style query layer; Vitest + Testcontainers; Argon2id; decimal.js | PROPOSED |
+| D-61 | Monorepo (apps/web, apps/api, packages/db, packages/shared; stock-engine from Phase 3); pnpm; TypeScript 6 strict; Fastify 5; Kysely (withTenant gives a typed Kysely trx, same semantics as docs/05); Vitest on a REAL PostgreSQL (local PG18, CI PG16; Testcontainers later when Docker is available); Argon2id; decimal.js; Next.js 16; plain CSS from the mockups | DECIDED 2026-11-23 |
 | D-62 | Local Ethiopian data-centre hosting; backups 3-2-1, off-site, PITR, monthly restore drills | DECIDED (provider NOT researched) |
 | D-63 | Integrated online payment for subscriptions from day 1, manual activation as fallback | DECIDED (gateway NOT verified) |
 | D-64 | SMS through a local provider, metered | PROPOSED (provider NOT researched) |
+
+## Phase 1 additions (2026-11-23)
+| ID | Decision | Status |
+|---|---|---|
+| D-80 | Default seeds per tenant: Main store + Walk-in customer (Q16) | DECIDED |
+| D-81 | Code in private GitHub repo with Actions CI (migrate, RLS lint, types-up-to-date, lint, typecheck, tests, audit) | DECIDED |
+| D-82 | New users join by emailed invite and choose their own password; Admins never set passwords | PROPOSED |
+| D-83 | Auth parameters: access token 15 min, refresh 14 days rotating, invite 72 h, reset 30 min, lockout after 5 failures (1→60 min), password 10–128 chars | PROPOSED |
+| D-84 | Migration bookkeeping in schema `ezitrd_meta` (not `public`, which the app role can write) | DECIDED |
 
 ## Process
 | ID | Decision | Status |

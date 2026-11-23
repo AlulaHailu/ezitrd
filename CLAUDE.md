@@ -59,7 +59,23 @@ db/migrations       plain SQL, forward-only, numbered
 ```
 
 ## Commands
-None exist yet. Phase 1 creates them. Target names: `pnpm install`, `pnpm db:migrate`, `pnpm db:lint` (runs `assert_rls_coverage()`), `pnpm test`, `pnpm test:tenancy`, `pnpm dev`. Add them to this file the moment they exist.
+Setup once: `corepack enable`, copy `.env.example` to `.env` and fill it in (PG superuser password, role passwords, JWT secret).
+
+| Command | What it does |
+|---|---|
+| `pnpm install` | install dependencies (pnpm 12, Node 24) |
+| `pnpm db:bootstrap` | as superuser: create `PG_DATABASE`, run 0000 (roles), set role passwords from `.env`, create `ezitrd_meta` |
+| `pnpm db:migrate` | as `ezitrd_migrator`: apply new `db/migrations/*.sql` in one transaction each, re-run seeds, `assert_rls_coverage()` |
+| `pnpm db:lint` | `SELECT assert_rls_coverage();` |
+| `pnpm db:types` | regenerate `packages/db/src/schema.ts` from the dev DB (CI fails if it is stale) |
+| `pnpm test` | all tests (unit + int + tenancy); each DB project creates and drops a throwaway `ezitrd_test_*` database |
+| `pnpm test:tenancy` | cross-tenant suite only (docs/05 §8) |
+| `pnpm lint` | ESLint + `lint:tenancy` (platform pool, raw pools, stock-table writes, client tenant ids) |
+| `pnpm typecheck` | `tsc` in every package (web runs `next typegen` first) |
+| `pnpm dev` | API on 127.0.0.1:4000 + web on :3000; open `http://<subdomain>.localhost:3000` |
+| `pnpm tenant:create --subdomain x --company "X PLC" --admin-email a@b.c [--admin-name "Name"]` | create a tenant (platform role) and invite its first Admin; dev prints the invite link (`MAIL_TRANSPORT=console`) |
+
+Tests run on the local PostgreSQL 18 (no Docker on the owner's PC); CI (GitHub Actions, private repo `AlulaHailu/ezitrd`) runs everything on PostgreSQL 16.
 
 ## Working agreements
 - Work one roadmap phase at a time (`docs/07-roadmap.md`). Each phase ends with passing tests and a short update to `docs/02-decisions.md` and this file.
@@ -73,5 +89,11 @@ None exist yet. Phase 1 creates them. Target names: `pnpm install`, `pnpm db:mig
 ## Status
 - Phase 0 (Design): complete. Spec, data model, mockups and this package delivered.
 - `db/migrations/0000–0008` were applied in order to an empty PostgreSQL 16.15 and `db/tests/rls_smoke.sql` passed (isolation, fail-closed, composite FKs, immutable ledger, negative-stock CHECK, gapless numbering, privilege limits). That proves the database layer only. **No application code exists, nothing is load-tested, nothing runs behind a pooler yet.** Expect fixes in Phase 1.
-- Known conflict to resolve with the owner: the Settings mockup shows a "negative stock" toggle that the database design forbids (`docs/08-open-questions.md` Q18).
-- Next: Phase 1 — Foundation. Use the first prompt in `docs/KICKOFF_PROMPTS.md`.
+- Q18 resolved (2026-11-23): no negative-stock toggle in R1.
+- **Phase 1 — Foundation: mostly built (session 1, 2026-11-23).** Done and tested: monorepo + tooling, migration runner, 0009, `withTenant`, pools, tenant-by-Host, auth (login/lockout/refresh rotation/reset/invite/change password), permissions, users admin, audit, read-only status, branding + logo, `tenant:create` CLI, Next.js shell (login, forgot/reset/invite, dashboard, users, settings). 193 tests pass locally (PG18); API checked end-to-end through the Next.js proxy with curl.
+- **Next session — finish Phase 1:**
+  1. Confirm the latest CI run is green on PG16 (`gh run list`).
+  2. Owner tries the UI in a real browser: `pnpm dev`, then `addis.localhost:3000` / `harar.localhost:3000` (tenants exist in `ezitrd_dev`, admin `owner@example.com`; passwords were set during the curl test, so use "Forgot password?" and the link printed in the API console). Not yet seen in a browser by anyone.
+  3. Docs still to update: `docs/05` (withTenant now takes a Kysely `trx`; Host/X-Forwarded-Host trust rule; refresh 14 days, invite 72 h, lockout 5 tries then 1→60 min, password ≥ 10 chars: all PROPOSED), `docs/08` (close Q10/Q16/Q17/Q18), `db/migrations/README.md` (0009, runner, `ezitrd_meta`, gaps #4 done).
+  4. Ask owner: Mailpit (dev mail catcher .exe) or keep console mail.
+  5. Then write the Phase 1 report (what works / doesn't / unsure) and re-plan Phase 2.
