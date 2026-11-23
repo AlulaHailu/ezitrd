@@ -8,7 +8,10 @@ import { use, useEffect, useState, type FormEvent } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api } from '@/lib/api';
 import {
+  CancelledNote,
+  CancelPosted,
   DocHead,
+  type Cancellation,
   docNo,
   ItemSelect,
   preview,
@@ -32,6 +35,7 @@ interface Purchase {
   id: string;
   number: string | null;
   status: string;
+  cancellation: Cancellation | null;
   vendor: Named;
   store: Named;
   order: { id: string; number: string | null } | null;
@@ -130,7 +134,7 @@ export default function PurchasePage({ params }: { params: Promise<{ id: string 
   return create && (isNew || doc!.status === 'draft') ? (
     <PurchaseForm key={doc?.id ?? 'new'} purchase={doc} onSaved={setDoc} />
   ) : (
-    <PurchaseView p={doc!} />
+    <PurchaseView p={doc!} onChanged={setDoc} />
   );
 }
 
@@ -614,7 +618,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
   );
 }
 
-function PurchaseView({ p }: { p: Purchase }) {
+function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): void }) {
   const { can } = useSession();
   const cost = p.lines.some((l) => l.landedUnitCost !== undefined);
   const posted = p.status === 'posted';
@@ -631,7 +635,16 @@ function PurchaseView({ p }: { p: Purchase }) {
             Return goods
           </a>
         )}
+        {posted && can('purchases.cancel') && (
+          <CancelPosted
+            url={`/api/purchases/${p.id}/cancel`}
+            label="Cancel purchase"
+            explain="The goods come out of stock again (dated today) and the purchase keeps its number. This only works while none of these goods were sold, moved or returned, and when no payment is recorded."
+            onDone={(b) => onChanged((b as { purchase: Purchase }).purchase)}
+          />
+        )}
       </DocHead>
+      <CancelledNote c={p.cancellation} />
       <div className="card">
         <p style={{ margin: 0 }}>
           {p.vendor.name} · into {p.store.name} · {p.purchaseDate}

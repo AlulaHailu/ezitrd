@@ -56,6 +56,14 @@ FOR UPDATE OF sb;
 - **Receive**: for each `transfer_line_batch` create a **child batch** in `to_store`: `batch_no = parent_batch_no + '-' + n`, `parent_batch_id = source`, `received_date = parent.received_date` (keeps FIFO age; D-33), `unit_cost = source_unit_cost + transfer_unit_cost`, `source_type='transfer'`. Insert `stock_movement(transfer_in)`, upsert balance, set `dest_batch_id`. Status `received`.
 - **Cancel** an in-transit transfer: reverse by crediting stock back to the **original** batches with `transfer_in`-type reversing movements referencing the `transfer_out` ids (`reverses_movement_id`). Transfer cost is dropped.
 
+### cancelPurchase / cancelAdjustment / cancelPurchaseReturn(id, reason) (D-106…D-108)
+1. Lock the document (`FOR UPDATE`), require `status = 'posted'` and a reason. Purchase: refuse if a posted payment is allocated (`has_payment`); lock its PO.
+2. Lock balance rows in the usual order (items ascending, FIFO within an item).
+3. Every original movement that added stock must still find its full quantity in its batch and store, else refuse with `stock_used` before writing anything.
+4. Write one reversing movement per original movement: same `movement_type`, opposite sign, same batch and unit cost, `reverses_movement_id` set, dated today (tenant time zone; date rules apply).
+5. Purchase: subtract the quantities from the PO lines and recompute the PO status. Set `cancelled` + who/when/why, keep the number, audit.
+Tests: `packages/stock-engine/test/cancel.int.test.ts`; random cancels are part of the property test.
+
 ### postSalesReturn(returnId)
 - For each line with `sale_line_id`: match returned qty against the batches that sale line consumed (`sale_line_batch`), **last-consumed first** (PROPOSED). Return qty may not exceed sold qty minus already returned.
 - `restock = true`: create a child batch in the return store: `unit_cost = original slice unit_cost`, `received_date = original batch received_date` (D-34), `sales_return_in` movement, balance upsert, set `new_batch_id`.

@@ -2,8 +2,9 @@
 // A line can name the purchase line instead of the batch: the batch then defaults to the one that line created.
 // Credit per line: empty = default (D-94: qty x purchase price in ETB), or a typed amount.
 import { sql, type TenantTx } from '@ezitrd/db';
-import { postPurchaseReturn } from '@ezitrd/stock-engine';
+import { cancelPurchaseReturn, postPurchaseReturn } from '@ezitrd/stock-engine';
 import {
+  cancelPostedBody,
   createPurchaseReturnBody,
   docListQuery,
   updatePurchaseReturnBody,
@@ -13,7 +14,15 @@ import {
 import { z } from 'zod';
 import { badRequest, notFound } from '../http/errors';
 import { route, type CurrentUser, type RouteDef } from '../http/route';
-import { assertRefs, canSeeCost, engineCtx, itemsOf, lockDraft, namesOf } from '../services/documents';
+import {
+  assertRefs,
+  canSeeCost,
+  cancellationOf,
+  engineCtx,
+  itemsOf,
+  lockDraft,
+  namesOf,
+} from '../services/documents';
 import { likePattern } from '../services/list';
 
 const idParams = z.object({ id: uuid });
@@ -70,6 +79,7 @@ export async function getPurchaseReturn(
     note: r.note,
     creditTotal: r.credit_total,
     createdAt: r.created_at,
+    cancellation: await cancellationOf(trx, tenantId, r),
     lines: lines.map((l) => ({
       id: l.id,
       item: { id: l.item_id, ...(items.get(l.item_id) ?? { sku: '', name: '' }) },
@@ -379,6 +389,23 @@ export const purchaseReturnRoutes: RouteDef[] = [
         before: { status: 'draft' },
         after: { status: 'cancelled' },
       });
+      return { purchaseReturn: (await getPurchaseReturn(trx, tenant.id, params.id, user))! };
+    },
+  }),
+  // Cancel a POSTED document: reversing movements dated today, reason required, number kept (D-106).
+  route({
+    method: 'POST',
+    url: '/api/purchase-returns/:id/cancel',
+    auth: 'user',
+    permission: 'purchases.cancel',
+    params: idParams,
+    body: cancelPostedBody,
+    idOf: 'purchase_return',
+    stock: true,
+    async handler(ctx) {
+      const { trx, tenant, params, body, user } = ctx;
+      if (!(await getPurchaseReturn(trx, tenant.id, params.id, user))) throw notFound();
+      await cancelPurchaseReturn(engineCtx(ctx), params.id, body.reason);
       return { purchaseReturn: (await getPurchaseReturn(trx, tenant.id, params.id, user))! };
     },
   }),

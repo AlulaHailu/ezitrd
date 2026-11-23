@@ -4,3 +4,4 @@ export * from './schemas';
 export * from './catalog';
 export * from './csv';
 export * from './stock';
+export * from './ethiopic';

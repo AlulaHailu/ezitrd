@@ -8,7 +8,10 @@ import { NoAccess } from '@/components/NoAccess';
 import { api } from '@/lib/api';
 import {
   BatchSelect,
+  CancelledNote,
+  CancelPosted,
   DocHead,
+  type Cancellation,
   docNo,
   ItemSelect,
   removeAt,
@@ -29,6 +32,7 @@ interface Adjustment {
   id: string;
   number: string | null;
   status: string;
+  cancellation: Cancellation | null;
   store: Named;
   adjustmentDate: string;
   reason: string;
@@ -82,7 +86,7 @@ export default function AdjustmentPage({ params }: { params: Promise<{ id: strin
   return adjust && (isNew || doc!.status === 'draft') ? (
     <AdjustmentForm key={doc?.id ?? 'new'} adj={doc} onSaved={setDoc} />
   ) : (
-    <AdjustmentView a={doc!} />
+    <AdjustmentView a={doc!} onChanged={setDoc} />
   );
 }
 
@@ -302,7 +306,8 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
   );
 }
 
-function AdjustmentView({ a }: { a: Adjustment }) {
+function AdjustmentView({ a, onChanged }: { a: Adjustment; onChanged(a: Adjustment): void }) {
+  const { can } = useSession();
   return (
     <div className="stack">
       <DocHead
@@ -310,7 +315,17 @@ function AdjustmentView({ a }: { a: Adjustment }) {
         backLabel="Stock adjustments"
         title={`Adjustment ${docNo(a.number)}`}
         status={a.status}
-      />
+      >
+        {a.status === 'posted' && can('stock.adjust') && (
+          <CancelPosted
+            url={`/api/adjustments/${a.id}/cancel`}
+            label="Cancel adjustment"
+            explain="Every line is reversed (dated today) and the adjustment keeps its number. Added stock can only be taken back while none of it was sold, moved or returned."
+            onDone={(b) => onChanged((b as { adjustment: Adjustment }).adjustment)}
+          />
+        )}
+      </DocHead>
+      <CancelledNote c={a.cancellation} />
       <div className="card">
         <p style={{ margin: 0 }}>
           {REASONS[a.reason] ?? a.reason} · {a.store.name} · {a.adjustmentDate}

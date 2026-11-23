@@ -2,13 +2,14 @@
 // posting it (packages/stock-engine postPurchase) creates one batch per line at landed cost, updates the PO,
 // fixes the vendor payable and takes an optional payment. Drafts are never deleted: "discard" cancels them.
 import { sql, type TenantTx } from '@ezitrd/db';
-import { postPurchase } from '@ezitrd/stock-engine';
+import { cancelPurchase, postPurchase } from '@ezitrd/stock-engine';
 import {
   createPurchaseBody,
   D,
   dec,
   docListQuery,
   money,
+  cancelPostedBody,
   postPurchaseBody,
   round2,
   round4,
@@ -21,7 +22,15 @@ import {
 import { z } from 'zod';
 import { badRequest, notFound } from '../http/errors';
 import { route, type CurrentUser, type RouteDef } from '../http/route';
-import { assertRefs, canSeeCost, engineCtx, itemsOf, lockDraft, namesOf } from '../services/documents';
+import {
+  assertRefs,
+  canSeeCost,
+  cancellationOf,
+  engineCtx,
+  itemsOf,
+  lockDraft,
+  namesOf,
+} from '../services/documents';
 import { likePattern } from '../services/list';
 
 const idParams = z.object({ id: uuid });
@@ -105,6 +114,7 @@ export async function getPurchase(trx: TenantTx, tenantId: string, id: string, u
     paymentStatus: p.payment_status,
     postedAt: p.posted_at,
     createdAt: p.created_at,
+    cancellation: await cancellationOf(trx, tenantId, p),
     lines: lines.map((l) => ({
       id: l.id,
       item: { id: l.item_id, ...(items.get(l.item_id) ?? { sku: '', name: '' }) },
@@ -510,6 +520,23 @@ export const purchaseRoutes: RouteDef[] = [
         before: { status: 'draft' },
         after: { status: 'cancelled' },
       });
+      return { purchase: (await getPurchase(trx, tenant.id, params.id, user))! };
+    },
+  }),
+  // Cancel a POSTED document: reversing movements dated today, reason required, number kept (D-106).
+  route({
+    method: 'POST',
+    url: '/api/purchases/:id/cancel',
+    auth: 'user',
+    permission: 'purchases.cancel',
+    params: idParams,
+    body: cancelPostedBody,
+    idOf: 'purchase',
+    stock: true,
+    async handler(ctx) {
+      const { trx, tenant, params, body, user } = ctx;
+      if (!(await getPurchase(trx, tenant.id, params.id, user))) throw notFound();
+      await cancelPurchase(engineCtx(ctx), params.id, body.reason);
       return { purchase: (await getPurchase(trx, tenant.id, params.id, user))! };
     },
   }),

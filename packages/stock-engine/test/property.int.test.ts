@@ -6,7 +6,7 @@ import { inject } from 'vitest';
 import { sql } from '@ezitrd/db';
 import { D, qty, type Dec } from '@ezitrd/shared';
 import {
-  cancelTransfer, dispatchTransfer, postAdjustment, postPurchase, postPurchaseReturn, postSale, receiveTransfer,
+  cancelAdjustment, cancelPurchase, cancelPurchaseReturn, cancelTransfer, dispatchTransfer, postAdjustment, postPurchase, postPurchaseReturn, postSale, receiveTransfer,
   StockError, withStockRetry,
 } from '../src';
 import { draftAdjustment, draftPurchase, draftPurchaseReturn, draftSale, draftTransfer, makeFx, type Fx } from './fixtures';
@@ -87,20 +87,21 @@ describe('property: random stock sequences keep the invariants', () => {
       const get = (s: string, i: string) => model.get(key(s, i)) ?? new D(0);
       const add = (s: string, i: string, q: string | Dec) => model.set(key(s, i), get(s, i).plus(q));
 
-      // Run one engine operation; INSUFFICIENT_STOCK is acceptable only when the model predicts it.
-      async function attempt(expectOk: boolean, step: string, fn: () => Promise<unknown>): Promise<boolean> {
+      // Run one engine operation; the expected refusal (INSUFFICIENT_STOCK, or INVALID_STATE for a cancel) is
+      // acceptable only when the model predicts it.
+      async function attempt(expectOk: boolean, step: string, fn: () => Promise<unknown>, refusal = 'INSUFFICIENT_STOCK'): Promise<boolean> {
         try {
           await withStockRetry(fn);
         } catch (e) {
-          if (e instanceof StockError && e.code === 'INSUFFICIENT_STOCK' && !expectOk) return false;
+          if (e instanceof StockError && e.code === refusal && !expectOk) return false;
           throw new Error(`seed ${seed} ${step}: unexpected error ${String((e as Error).message)} ${JSON.stringify((e as StockError).details ?? {})}`, { cause: e });
         }
-        if (!expectOk) throw new Error(`seed ${seed} ${step}: expected INSUFFICIENT_STOCK but it succeeded`);
+        if (!expectOk) throw new Error(`seed ${seed} ${step}: expected ${refusal} but it succeeded`);
         return true;
       }
 
       for (let step = 0; step < STEPS; step++) {
-        const op = pick(['purchase', 'purchase', 'sale', 'sale', 'transfer', 'adjust', 'return']);
+        const op = pick(['purchase', 'purchase', 'sale', 'sale', 'transfer', 'adjust', 'return', 'cancel']);
         const date = fx.days(-int(0, 6));
         const where = `step ${step} ${op}`;
         const store = pick(stores);
@@ -156,6 +157,29 @@ describe('property: random stock sequences keep the invariants', () => {
             ),
           );
           if (done) add(store, itemId, up ? q : new D(q).negated());
+        } else if (op === 'cancel') {
+          // Cancel a random posted purchase / adjustment / return. Predicted refusal: a payment on the purchase, or
+          // a batch it created no longer holds the full quantity in that store (D-106, D-107).
+          const docs = await fx.run(async ({ trx }) =>
+            (await sql<{ t: string; id: string; paid: string }>`
+              SELECT 'purchase' AS t, id, paid_total::text AS paid FROM purchase WHERE status = 'posted'
+              UNION ALL SELECT 'adjustment', id, '0' FROM stock_adjustment WHERE status = 'posted'
+              UNION ALL SELECT 'purchase_return', id, '0' FROM purchase_return WHERE status = 'posted'
+              ORDER BY 1, 2`.execute(trx)).rows,
+          );
+          if (docs.length === 0) continue;
+          const d = pick(docs);
+          const mv = await fx.run(async ({ trx }) =>
+            (await sql<{ store_id: string; item_id: string; qty_delta: string; on_hand: string | null }>`
+              SELECT m.store_id, m.item_id, m.qty_delta::text, sb.qty_on_hand::text AS on_hand
+              FROM stock_movement m
+              LEFT JOIN stock_balance sb ON sb.store_id = m.store_id AND sb.batch_id = m.batch_id
+              WHERE m.doc_type = ${d.t} AND m.doc_id = ${d.id} AND m.reverses_movement_id IS NULL`.execute(trx)).rows,
+          );
+          const ok = new D(d.paid).isZero() && mv.every((m) => new D(m.qty_delta).isNegative() || new D(m.on_hand ?? '0').greaterThanOrEqualTo(m.qty_delta));
+          const cancel = d.t === 'purchase' ? cancelPurchase : d.t === 'adjustment' ? cancelAdjustment : cancelPurchaseReturn;
+          const done = await attempt(ok, `${where} ${d.t}`, () => fx.run((ctx) => cancel(ctx, d.id, `property ${step}`)), 'INVALID_STATE');
+          if (done) for (const m of mv) add(m.store_id, m.item_id, new D(m.qty_delta).negated());
         } else {
           const bal = await fx.run(({ trx }) =>
             trx.selectFrom('stock_balance').select(['batch_id', 'item_id', 'qty_on_hand']).where('store_id', '=', store).where('qty_on_hand', '>', '0').orderBy('batch_id').execute(),
@@ -176,6 +200,8 @@ describe('property: random stock sequences keep the invariants', () => {
       // the run must really have exercised every operation (not skipped them all as insufficient)
       const kinds = await fx.run(async ({ trx }) => (await sql<{ t: string }>`SELECT DISTINCT movement_type AS t FROM stock_movement WHERE doc_type <> 'adjustment' OR movement_type <> 'opening'`.execute(trx)).rows.map((r) => r.t).sort());
       expect(kinds).toEqual(expect.arrayContaining(['adjustment_in', 'adjustment_out', 'purchase_in', 'purchase_return_out', 'sale_out', 'transfer_in', 'transfer_out']));
+      const cancelled = await fx.run(async ({ trx }) => (await sql<{ n: string }>`SELECT count(DISTINCT doc_id)::text AS n FROM stock_movement WHERE reverses_movement_id IS NOT NULL AND doc_type <> 'transfer'`.execute(trx)).rows[0]!.n);
+      expect(Number(cancelled), `seed ${seed}: posted documents cancelled`).toBeGreaterThan(0);
     });
   }
 });

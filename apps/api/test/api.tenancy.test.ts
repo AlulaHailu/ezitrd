@@ -36,6 +36,12 @@ function sampleBody(r: RouteDef): unknown {
   if (r.url === '/api/settings/branding') return { companyName: undefined };
   if (r.url === '/api/categories/:id/attributes') return { name: 'Probe', dataType: 'text' };
   if (r.url === '/api/transfers/:id/receive') return { receivedDate: '2026-01-01' };
+  if (
+    r.url.endsWith('/:id/cancel') &&
+    r.url !== '/api/purchase-orders/:id/cancel' &&
+    r.url !== '/api/transfers/:id/cancel'
+  )
+    return { reason: 'Probe' };
   return {};
 }
 

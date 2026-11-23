@@ -2,8 +2,9 @@
 // Increases need a unit cost and create a new batch; decreases take stock oldest first (or from a chosen
 // batch). Posting (packages/stock-engine postAdjustment) gives the gapless number ADJ-0001.
 import { sql, type TenantTx } from '@ezitrd/db';
-import { postAdjustment } from '@ezitrd/stock-engine';
+import { cancelAdjustment, postAdjustment } from '@ezitrd/stock-engine';
 import {
+  cancelPostedBody,
   createAdjustmentBody,
   docListQuery,
   updateAdjustmentBody,
@@ -13,7 +14,7 @@ import {
 import { z } from 'zod';
 import { badRequest, notFound } from '../http/errors';
 import { route, type RouteDef } from '../http/route';
-import { assertRefs, engineCtx, itemsOf, lockDraft, namesOf } from '../services/documents';
+import { assertRefs, cancellationOf, engineCtx, itemsOf, lockDraft, namesOf } from '../services/documents';
 import { likePattern } from '../services/list';
 
 const idParams = z.object({ id: uuid });
@@ -53,6 +54,7 @@ export async function getAdjustment(trx: TenantTx, tenantId: string, id: string)
     reason: a.reason,
     note: a.note,
     createdAt: a.created_at,
+    cancellation: await cancellationOf(trx, tenantId, a),
     // D-100: the unit cost shown is the one typed on this document (needed to add stock), not a derived cost.
     lines: lines.map((l) => ({
       id: l.id,
@@ -329,6 +331,23 @@ export const adjustmentRoutes: RouteDef[] = [
         before: { status: 'draft' },
         after: { status: 'cancelled' },
       });
+      return { adjustment: (await getAdjustment(trx, tenant.id, params.id))! };
+    },
+  }),
+  // Cancel a POSTED document: reversing movements dated today, reason required, number kept (D-106).
+  route({
+    method: 'POST',
+    url: '/api/adjustments/:id/cancel',
+    auth: 'user',
+    permission: 'stock.adjust',
+    params: idParams,
+    body: cancelPostedBody,
+    idOf: 'stock_adjustment',
+    stock: true,
+    async handler(ctx) {
+      const { trx, tenant, params, body } = ctx;
+      if (!(await getAdjustment(trx, tenant.id, params.id))) throw notFound();
+      await cancelAdjustment(engineCtx(ctx), params.id, body.reason);
       return { adjustment: (await getAdjustment(trx, tenant.id, params.id))! };
     },
   }),

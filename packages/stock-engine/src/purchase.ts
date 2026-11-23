@@ -246,8 +246,19 @@ export async function postPurchase(
   return result;
 }
 
-/** received when every line has qty_received >= qty_ordered, else partially_received (if anything arrived). */
-async function refreshOrderStatus(ctx: EngineCtx, orderId: string): Promise<void> {
+/**
+ * received when every line has qty_received >= qty_ordered, else partially_received (if anything arrived).
+ * After a cancelled receipt (D-107) nothing may be left: the order goes back to 'sent'. A closed or cancelled
+ * order keeps its status.
+ */
+export async function refreshOrderStatus(ctx: EngineCtx, orderId: string): Promise<void> {
+  const po = await ctx.trx
+    .selectFrom('purchase_order')
+    .select('status')
+    .where('tenant_id', '=', ctx.tenantId)
+    .where('id', '=', orderId)
+    .executeTakeFirst();
+  if (!po || po.status === 'closed' || po.status === 'cancelled') return;
   const rows = await ctx.trx
     .selectFrom('purchase_order_line')
     .select(['qty_ordered', 'qty_received'])
@@ -256,10 +267,11 @@ async function refreshOrderStatus(ctx: EngineCtx, orderId: string): Promise<void
     .execute();
   const all = rows.every((r) => dec(r.qty_received).greaterThanOrEqualTo(r.qty_ordered));
   const any = rows.some((r) => dec(r.qty_received).greaterThan(0));
-  if (!any) return;
+  const next = any ? (all ? 'received' : 'partially_received') : po.status === 'draft' || po.status === 'sent' ? po.status : 'sent';
+  if (next === po.status) return;
   await ctx.trx
     .updateTable('purchase_order')
-    .set({ status: all ? 'received' : 'partially_received' })
+    .set({ status: next })
     .where('tenant_id', '=', ctx.tenantId)
     .where('id', '=', orderId)
     .execute();

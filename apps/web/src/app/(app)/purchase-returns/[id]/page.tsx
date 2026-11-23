@@ -8,7 +8,10 @@ import { NoAccess } from '@/components/NoAccess';
 import { api } from '@/lib/api';
 import {
   BatchSelect,
+  CancelledNote,
+  CancelPosted,
   DocHead,
+  type Cancellation,
   docNo,
   ItemSelect,
   removeAt,
@@ -29,6 +32,7 @@ interface Return {
   id: string;
   number: string | null;
   status: string;
+  cancellation: Cancellation | null;
   vendor: Named;
   store: Named;
   purchase: { id: string; number: string | null } | null;
@@ -78,7 +82,7 @@ export default function PurchaseReturnPage({ params }: { params: Promise<{ id: s
   return create && (isNew || doc!.status === 'draft') ? (
     <ReturnForm key={doc?.id ?? 'new'} ret={doc} onSaved={setDoc} />
   ) : (
-    <ReturnView r={doc!} />
+    <ReturnView r={doc!} onChanged={setDoc} />
   );
 }
 
@@ -338,7 +342,8 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
   );
 }
 
-function ReturnView({ r }: { r: Return }) {
+function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void }) {
+  const { can } = useSession();
   const cost = r.lines.some((l) => l.unitCost !== undefined);
   return (
     <div className="stack">
@@ -347,7 +352,17 @@ function ReturnView({ r }: { r: Return }) {
         backLabel="Returns to vendors"
         title={`Return ${docNo(r.number)}`}
         status={r.status}
-      />
+      >
+        {r.status === 'posted' && can('purchases.cancel') && (
+          <CancelPosted
+            url={`/api/purchase-returns/${r.id}/cancel`}
+            label="Cancel return"
+            explain="The goods go back into stock in their original batches (dated today) and the return keeps its number."
+            onDone={(b) => onChanged((b as { purchaseReturn: Return }).purchaseReturn)}
+          />
+        )}
+      </DocHead>
+      <CancelledNote c={r.cancellation} />
       <div className="card">
         <p style={{ margin: 0 }}>
           {r.vendor.name} · from {r.store.name} · {r.returnDate}

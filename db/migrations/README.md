@@ -15,6 +15,9 @@ PostgreSQL 16 (15 is the minimum: the reconciliation view uses `security_invoker
 | `0008_provision_defaults.sql` | migrator | `provision_tenant_defaults(tenant_id)`: roles, permissions, sequences, units, main store, reminder rules |
 | `0009_auth_tokens.sql` | migrator | `apply_tenant_rls(table)` helper (gap #4); `app_user.token_version` (JWT `ver`, bumped to revoke access tokens); `auth_token` (hashed reset/invite tokens); app role can no longer change `tenant.allow_negative_stock` (D-35) |
 | `0010_session_idle.sql` | migrator | `user_session.last_activity_at` + live-family index for the 15-min idle timeout (D-83) |
+| `0011_stock_engine.sql` | migrator | `line_no` on line tables, manual additional-cost split, nullable purchase-return credit, `idempotency_key` (D-92…D-99) |
+| `0012_discard_drafts.sql` | migrator | number required only once posted; a number can never change (D-101) |
+| `0013_cancel_posted.sql` | migrator | reversal rows may carry the opposite sign of their type; `cancelled_at/by`, `cancel_reason` (required once numbered) on purchase, purchase return, adjustment, sale, sales return (D-106) |
 | `../seed/reserved_subdomains.sql` | platform | subdomains tenants cannot claim |
 | `../tests/rls_smoke.sql` | superuser | database-level isolation smoke test (fresh DB only) |
 

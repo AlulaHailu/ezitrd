@@ -17,7 +17,7 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q10 | ~~Is "one admin" a hard limit or "at least one Admin"?~~ | Phase 1 | **CLOSED 2026-11-23:** at least one active Admin, more allowed (D-14) |
 | Q11 | E-invoice: integration path, test environment, which tenants are in scope (turnover thresholds), IRN/QR format | R1.1 | Directive 1142/2026 referenced; details **not verified here** — fetch the primary source |
 | Q12 | Withholding tax mechanics (who withholds, thresholds, certificates) | Phase 4 | Rates entered by tenant; mechanics not researched |
-| Q13 | Ethiopian calendar library choice and conversion edge cases (Pagume) | Phase 3 (moved from Phase 2 by owner, 2026-11-23) | Research libraries at the start of Phase 3, test Pagume/leap-year edge cases, bring one recommendation. Phase 2 screens show Gregorian dates. Storage stays Gregorian either way (D-04) |
+| Q13 | ~~Ethiopian calendar library choice and conversion edge cases (Pagume)~~ | Phase 3 | **CLOSED 2026-11-23:** own converter, no library (D-109); Pagume/leap edges and every day 1900–2100 tested. Display wiring still to build |
 | Q14 | Data-protection / personal-data law and hosting rules | before launch | **Not researched.** Get local legal advice |
 | Q15 | Print formats/legal invoice layout requirements | Phase 4 | |
 | Q16 | ~~Walk-in customer and default "Main" store as seeded defaults~~ | Phase 1 | **CLOSED 2026-11-23:** yes, both seeded (D-80) |

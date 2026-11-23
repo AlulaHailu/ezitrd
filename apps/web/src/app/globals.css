@@ -43,6 +43,7 @@ select.in { padding: 0 8px; }
 .in:focus, .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .btn { height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #8a94a0; background: #fff; font: inherit; font-weight: 500; cursor: pointer; color: var(--text); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.danger { border-color: #a32d2d; color: #a32d2d; }
 .btn:disabled { opacity: 0.6; cursor: default; }
 .btn.small { height: 32px; padding: 0 10px; font-size: 13px; }
 .row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }

@@ -558,3 +558,104 @@ describe('cost visibility (D-100) and payment permission', () => {
     expect(moves.some((m) => m.doc.type === 'transfer' && m.doc.number?.startsWith('TRF-'))).toBe(true);
   });
 });
+
+describe('cancelling posted documents (D-106...D-108)', () => {
+  const buyNow = async (qty: string, body: Record<string, unknown> = {}) => {
+    const p = (
+      await ok('POST', '/api/purchases', {
+        vendorId: ids.vendor,
+        storeId: ids.main,
+        purchaseDate: today,
+        lines: [{ itemId: ids.charger, qty, unitPrice: '100' }],
+      })
+    ).purchase;
+    return (await ok('POST', `/api/purchases/${p.id}/post`, body)).purchase;
+  };
+
+  it('purchase: reason required, storekeeper refused, Admin cancels; stock back, number kept, who/why shown', async () => {
+    const before = await onHand(ids.charger, ids.main);
+    const p = await buyNow('7');
+    expect((await api('POST', `/api/purchases/${p.id}/cancel`, {})).statusCode).toBe(400);
+    expect((await api('POST', `/api/purchases/${p.id}/cancel`, { reason: '  ' })).statusCode).toBe(400);
+    expect(
+      (await api('POST', `/api/purchases/${p.id}/cancel`, { reason: 'x' }, keeper.token)).statusCode,
+    ).toBe(403);
+    const res = (await ok('POST', `/api/purchases/${p.id}/cancel`, { reason: 'Typed the wrong quantity' }))
+      .purchase;
+    expect(res).toMatchObject({ status: 'cancelled', number: p.number });
+    expect(res.cancellation).toMatchObject({ reason: 'Typed the wrong quantity' });
+    expect(res.cancellation.by).not.toBe('');
+    expect(await onHand(ids.charger, ids.main)).toBe(before);
+    const again = await api('POST', `/api/purchases/${p.id}/cancel`, { reason: 'again' });
+    expect(again.statusCode).toBe(409);
+  });
+
+  it('purchase with a payment -> 409 has_payment; used stock -> 409 stock_used; nothing changes', async () => {
+    const paid = await buyNow('2', { payment: { amount: '50', method: 'cash' } });
+    const r1 = await api('POST', `/api/purchases/${paid.id}/cancel`, { reason: 'x' });
+    expect(r1.statusCode).toBe(409);
+    expect(JSON.stringify(r1.json())).toContain('has_payment');
+
+    const p = await buyNow('3');
+    const before = await onHand(ids.charger, ids.branch);
+    const t = (
+      await ok('POST', '/api/transfers', {
+        fromStoreId: ids.main,
+        toStoreId: ids.branch,
+        transferDate: today,
+        lines: [{ itemId: ids.charger, qty: '1' }],
+      })
+    ).transfer;
+    await ok('POST', `/api/transfers/${t.id}/dispatch`);
+    // FIFO took the oldest charger batch, not necessarily this purchase: use the whole stock to be sure.
+    const left = await onHand(ids.charger, ids.main);
+    const a = (
+      await ok('POST', '/api/adjustments', {
+        storeId: ids.main,
+        adjustmentDate: today,
+        reason: 'loss',
+        lines: [{ itemId: ids.charger, qtyDelta: `-${left}` }],
+      })
+    ).adjustment;
+    await ok('POST', `/api/adjustments/${a.id}/post`);
+    const r2 = await api('POST', `/api/purchases/${p.id}/cancel`, { reason: 'x' });
+    expect(r2.statusCode).toBe(409);
+    expect(JSON.stringify(r2.json())).toContain('stock_used');
+    expect((await ok('GET', `/api/purchases/${p.id}`)).purchase.status).toBe('posted');
+
+    // cancelling the loss puts everything back; the storekeeper may do that (stock.adjust)
+    const back = (
+      await ok('POST', `/api/adjustments/${a.id}/cancel`, { reason: 'found in the back room' }, keeper.token)
+    ).adjustment;
+    expect(back).toMatchObject({ status: 'cancelled', cancellation: { reason: 'found in the back room' } });
+    expect(await onHand(ids.charger, ids.main)).toBe(left);
+    await ok('POST', `/api/transfers/${t.id}/cancel`);
+    expect(await onHand(ids.charger, ids.branch)).toBe(before);
+  });
+
+  it('purchase return: cancel puts goods back; a draft cannot be cancelled this way (only discarded)', async () => {
+    const p = await buyNow('4');
+    const r = (
+      await ok('POST', '/api/purchase-returns', {
+        vendorId: ids.vendor,
+        storeId: ids.main,
+        returnDate: today,
+        purchaseId: p.id,
+        lines: [{ itemId: ids.charger, qty: '4', purchaseLineId: p.lines[0].id }],
+      })
+    ).purchaseReturn;
+    expect((await api('POST', `/api/purchase-returns/${r.id}/cancel`, { reason: 'x' })).statusCode).toBe(409);
+    await ok('POST', `/api/purchase-returns/${r.id}/post`);
+    const before = await onHand(ids.charger, ids.main);
+    const c = (await ok('POST', `/api/purchase-returns/${r.id}/cancel`, { reason: 'vendor refused it' }))
+      .purchaseReturn;
+    expect(c.status).toBe('cancelled');
+    expect(Number(await onHand(ids.charger, ids.main)) - Number(before)).toBe(4);
+    // the movement ledger shows both the return and its reversal
+    const moves = (await ok('GET', `/api/stock/movements?itemId=${ids.charger}`)).movements as {
+      docId?: string;
+      doc?: { id: string };
+    }[];
+    expect(moves.filter((m) => (m.doc?.id ?? m.docId) === r.id)).toHaveLength(2);
+  });
+});

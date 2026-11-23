@@ -196,3 +196,9 @@ export type CreateTransferBody = z.infer<typeof createTransferBody>;
 export type CreateAdjustmentBody = z.infer<typeof createAdjustmentBody>;
 export type CreatePurchaseReturnBody = z.infer<typeof createPurchaseReturnBody>;
 export type CreatePurchaseOrderBody = z.infer<typeof createPurchaseOrderBody>;
+
+/** Cancelling a POSTED purchase / adjustment / purchase return: a reason is required (D-106). */
+export const cancelPostedBody = z
+  .object({ reason: z.string().trim().min(1, 'Give a reason').max(500) })
+  .strict();
+export type CancelPostedBody = z.infer<typeof cancelPostedBody>;

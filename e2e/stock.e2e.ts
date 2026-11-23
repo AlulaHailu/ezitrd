@@ -15,6 +15,7 @@ const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffe
 const row = (p: Page, text: string) => p.getByRole('row').filter({ hasText: text });
 
 let purchasePath = '';
+let returnPath = '';
 // One signed-in page for the whole story: signing in before every step would trip the login rate limit.
 let page: Page;
 
@@ -155,6 +156,7 @@ test('return 5 chargers to the vendor from the purchase', async () => {
   await page.getByRole('button', { name: 'Post return' }).click();
   await expect(notice(page)).toHaveText('Return posted. The stock is out and the vendor balance is reduced.');
   await expect(row(page, 'P3-CHG')).toContainText('5.000');
+  returnPath = new URL(page.url()).pathname;
 });
 
 test('stock page: quantities per store, batches, movements and valuation', async () => {
@@ -170,6 +172,32 @@ test('stock page: quantities per store, batches, movements and valuation', async
   await merkato.getByRole('button').click();
   await expect(page.getByRole('heading', { name: /Open batches/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Transfer in', exact: true })).toBeVisible();
+});
+
+test('cancel a posted return (reason required); a paid purchase cannot be cancelled', async () => {
+  await go(page, returnPath);
+  await page.getByRole('button', { name: 'Cancel return' }).click();
+  const confirm = page.getByRole('button', { name: 'Confirm cancel' });
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel('Reason (required)').fill('Vendor refused the goods');
+  await confirm.click();
+  await expect(page.getByRole('note')).toContainText('Vendor refused the goods');
+  await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancel return' })).toHaveCount(0);
+
+  // the 5 chargers are back in Main store: 15 + 5
+  await go(page, '/stock');
+  await page.getByLabel('Search stock').fill('P3-CHG');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(row(page, 'P3-CHG').filter({ hasText: 'Main store' })).toContainText('20.000');
+
+  // the purchase was paid at posting: refused with a clear message, still posted
+  await go(page, purchasePath);
+  await page.getByRole('button', { name: 'Cancel purchase' }).click();
+  await page.getByLabel('Reason (required)').fill('Test');
+  await page.getByRole('button', { name: 'Confirm cancel' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Void the payment first' })).toBeVisible();
+  await expect(page.getByText('Posted', { exact: true })).toBeVisible();
 });
 
 test('settings: stock backdating window', async () => {

@@ -306,6 +306,9 @@ export interface PlatformAdmin {
 
 export interface Purchase {
   additional_cost_total: Generated<Numeric>;
+  cancel_reason: string | null;
+  cancelled_at: Timestamp | null;
+  cancelled_by: string | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
   currency: Generated<string>;
@@ -392,6 +395,9 @@ export interface PurchaseOrderLine {
 }
 
 export interface PurchaseReturn {
+  cancel_reason: string | null;
+  cancelled_at: Timestamp | null;
+  cancelled_by: string | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
   credit_total: Generated<Numeric>;
@@ -448,6 +454,9 @@ export interface RolePermission {
 }
 
 export interface Sale {
+  cancel_reason: string | null;
+  cancelled_at: Timestamp | null;
+  cancelled_by: string | null;
   cogs_total: Generated<Numeric>;
   created_at: Generated<Timestamp>;
   created_by: string | null;
@@ -498,6 +507,9 @@ export interface SaleLineBatch {
 }
 
 export interface SalesReturn {
+  cancel_reason: string | null;
+  cancelled_at: Timestamp | null;
+  cancelled_by: string | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
   credit_total: Generated<Numeric>;
@@ -536,6 +548,9 @@ export interface SignupAttempt {
 
 export interface StockAdjustment {
   adjustment_date: string;
+  cancel_reason: string | null;
+  cancelled_at: Timestamp | null;
+  cancelled_by: string | null;
   created_at: Generated<Timestamp>;
   created_by: string | null;
   id: Generated<string>;

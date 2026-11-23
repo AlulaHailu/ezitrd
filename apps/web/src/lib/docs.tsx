@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api } from './api';
-import { Alerts, errorText, useAction } from './ui';
+import { Alerts, errorText, Field, useAction } from './ui';
 
 export interface Named {
   id: string;
@@ -478,4 +478,79 @@ export function useDocFlow<T extends { id: string; status: string }>(
     onSaved(doc);
   }
   return { busy, error, notice, run, setError };
+}
+
+// ---------------------------------------------------------------------------
+// Cancelling a POSTED document (D-106): the server writes reversing movements dated today and keeps the number.
+// ---------------------------------------------------------------------------
+export interface Cancellation {
+  at: string;
+  by: string;
+  reason: string;
+}
+
+/** "Cancel …" button that opens a reason box. `onDone` gets the response body (the updated document). */
+export function CancelPosted({
+  url,
+  label,
+  explain,
+  onDone,
+}: {
+  url: string;
+  label: string;
+  explain: string;
+  onDone(body: unknown): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const act = useAction();
+  if (!open)
+    return (
+      <button type="button" className="btn danger" onClick={() => setOpen(true)}>
+        {label}
+      </button>
+    );
+  return (
+    <div className="card stack" role="dialog" aria-label={label} style={{ flexBasis: '100%' }}>
+      <p style={{ margin: 0 }}>{explain}</p>
+      <Field label="Reason (required)">
+        <textarea
+          className="in"
+          value={reason}
+          maxLength={500}
+          rows={2}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Field>
+      <Alerts error={act.error} notice="" />
+      <div className="row">
+        <button
+          type="button"
+          className="btn danger"
+          disabled={act.busy || !reason.trim()}
+          onClick={() =>
+            void act.run(async () =>
+              onDone(await api(url, { method: 'POST', body: { reason: reason.trim() } })),
+            )
+          }
+        >
+          {act.busy ? 'Cancelling…' : 'Confirm cancel'}
+        </button>
+        <button type="button" className="btn" disabled={act.busy} onClick={() => setOpen(false)}>
+          Keep it
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Who cancelled a posted document, when and why. */
+export function CancelledNote({ c }: { c: Cancellation | null | undefined }) {
+  if (!c) return null;
+  return (
+    <div className="error" role="note">
+      Cancelled {new Date(c.at).toLocaleString()}
+      {c.by && ` by ${c.by}`}: {c.reason}. Its stock movements were reversed; the number is kept.
+    </div>
+  );
 }

@@ -119,3 +119,21 @@ export async function itemsOf(
     .execute();
   return new Map(rows.map((r) => [r.id, { sku: r.sku, name: r.name }]));
 }
+
+/** Who cancelled a POSTED document, when and why (D-106). null while not cancelled, and for discarded drafts. */
+export async function cancellationOf(
+  trx: TenantTx,
+  tenantId: string,
+  row: { cancelled_at: Date | null; cancelled_by: string | null; cancel_reason: string | null },
+): Promise<{ at: Date; by: string; reason: string } | null> {
+  if (!row.cancelled_at) return null;
+  const u = row.cancelled_by
+    ? await trx
+        .selectFrom('app_user')
+        .select('full_name')
+        .where('tenant_id', '=', tenantId)
+        .where('id', '=', row.cancelled_by)
+        .executeTakeFirst()
+    : undefined;
+  return { at: row.cancelled_at, by: u?.full_name ?? '', reason: row.cancel_reason ?? '' };
+}

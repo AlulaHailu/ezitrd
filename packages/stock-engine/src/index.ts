@@ -8,3 +8,4 @@ export { postSale, type PostedSale } from './sale';
 export { dispatchTransfer, receiveTransfer, cancelTransfer, inTransitValue } from './transfer';
 export { postAdjustment } from './adjustment';
 export { postPurchaseReturn } from './purchase-return';
+export { cancelPurchase, cancelAdjustment, cancelPurchaseReturn } from './cancel';

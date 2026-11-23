@@ -19,6 +19,7 @@ Spec, decisions, data model, mockups, hand-off package.
 **Build:** `packages/stock-engine` per `04-stock-engine.md`; purchase orders; purchases with additional costs and foreign currency; partial deliveries; transfers; adjustments incl. opening balances; purchase returns; stock on hand/valuation/movement ledger screens; idempotency-key table + middleware.
 **Accept when:** tests T1–T6, T9–T14 pass; property tests pass; `v_stock_balance_mismatch` is empty after randomized runs; concurrent-sale test passes on real Postgres.
 **Highest technical risk in the project. Do not shortcut tests.**
+**Status: built; acceptance criteria pass locally 2026-11-23** (sessions 6–9). Engine, API, web screens, cancelling posted purchases / adjustments / returns (D-106…D-108), 18 browser tests. CI green on PG16 up to 75431e8; session 9 not yet committed. Ethiopian date display (converter ready, D-109) is still to wire in. Report: `docs/reports/phase-3.md`.
 
 ## Phase 4 — Selling & money
 **Build:** sales (cash/credit, multi-line, price resolution, credit control); sales returns; payments + allocations; receivables/payables aging; customer/vendor statements; optional tax lines and withholding when enabled; printable invoice (sale) and PO; document numbering at posting.
