@@ -6,7 +6,8 @@ import { sql, type TenantTx } from '@ezitrd/db';
 import { changePasswordBody, forgotPasswordBody, loginBody, setPasswordBody } from '@ezitrd/shared';
 import { webUrl, type Config } from '../config';
 import { newOneTimeToken, sha256, signAccessToken } from '../auth/crypto';
-import { badRequest, unauthorized } from '../http/errors';
+import { endIdleSession, idleLimitSec, idleSecondsSql, revokeFamily } from '../auth/session';
+import { badRequest, sessionIdle, unauthorized } from '../http/errors';
 import { route, type Ctx, type RouteDef } from '../http/route';
 
 export const REFRESH_COOKIE = 'ezitrd_rt';
@@ -24,12 +25,12 @@ export function lockMinutes(failedAttempts: number): number {
 
 function setRefreshCookie(reply: FastifyReply, config: Config, token: string): void {
   // Host-only cookie (no Domain attribute): never shared across tenant subdomains (docs/05 §2.6).
+  // No maxAge/expires: a browser-session cookie, so closing the browser ends the session (D-83).
   reply.setCookie(REFRESH_COOKIE, token, {
     httpOnly: true,
     secure: config.cookieSecure,
     sameSite: 'lax',
     path: COOKIE_PATH,
-    maxAge: config.refreshTokenTtlDays * 24 * 3600,
   });
 }
 
@@ -42,7 +43,13 @@ function clearRefreshCookie(reply: FastifyReply, config: Config): void {
   });
 }
 
-async function startSession(ctx: Ctx, familyId: string, userId: string): Promise<string> {
+/** New refresh row. On rotation pass the old row's last activity: a refresh is not user activity (D-83). */
+async function startSession(
+  ctx: Ctx,
+  familyId: string,
+  userId: string,
+  lastActivityAt?: Date,
+): Promise<string> {
   const { token, hash } = newOneTimeToken();
   await ctx.trx
     .insertInto('user_session')
@@ -53,7 +60,8 @@ async function startSession(ctx: Ctx, familyId: string, userId: string): Promise
       family_id: familyId,
       ip: ctx.ip,
       user_agent: (ctx.req.headers['user-agent'] ?? '').slice(0, 300),
-      expires_at: sql<Date>`now() + make_interval(days => ${ctx.deps.config.refreshTokenTtlDays})`,
+      expires_at: sql<Date>`now() + make_interval(hours => ${ctx.deps.config.refreshBackstopHours})`,
+      ...(lastActivityAt ? { last_activity_at: lastActivityAt } : {}),
     })
     .execute();
   return token;
@@ -69,7 +77,7 @@ export async function revokeAllSessions(trx: TenantTx, tenantId: string, userId:
     .execute();
 }
 
-async function sessionPayload(ctx: Ctx, userId: string) {
+async function sessionPayload(ctx: Ctx, userId: string, sid: string, idleRemainingSec: number) {
   const u = await ctx.trx
     .selectFrom('app_user as u')
     .innerJoin('role as r', (j) => j.onRef('r.id', '=', 'u.role_id').onRef('r.tenant_id', '=', 'u.tenant_id'))
@@ -89,10 +97,13 @@ async function sessionPayload(ctx: Ctx, userId: string) {
     tid: ctx.tenant.id,
     rid: u.role_id,
     ver: u.token_version,
+    sid,
   });
   return {
     accessToken,
     expiresIn: ctx.deps.config.accessTokenTtlSec,
+    /** Seconds until idle sign-out unless the user does something (the browser times its warning from it). */
+    idleRemainingSec,
     user: {
       id: u.id,
       email: u.email,
@@ -237,10 +248,11 @@ export const authRoutes: RouteDef[] = [
         .where('tenant_id', '=', tenant.id)
         .where('id', '=', user.id)
         .execute();
-      const refresh = await startSession(ctx, randomUUID(), user.id);
+      const family = randomUUID();
+      const refresh = await startSession(ctx, family, user.id);
       await writeAs(ctx, user.id, 'auth.login');
       setRefreshCookie(ctx.reply, deps.config, refresh);
-      return sessionPayload(ctx, user.id);
+      return sessionPayload(ctx, user.id, family, idleLimitSec(deps.config));
     },
   }),
 
@@ -256,7 +268,15 @@ export const authRoutes: RouteDef[] = [
       if (!presented) throw unauthorized();
       const session = await trx
         .selectFrom('user_session')
-        .select(['id', 'user_id', 'family_id', 'revoked_at', 'expires_at'])
+        .select([
+          'id',
+          'user_id',
+          'family_id',
+          'revoked_at',
+          'expires_at',
+          'last_activity_at',
+          idleSecondsSql.as('idle_sec'),
+        ])
         .where('tenant_id', '=', tenant.id)
         .where('refresh_hash', '=', sha256(presented))
         .forUpdate()
@@ -267,13 +287,7 @@ export const authRoutes: RouteDef[] = [
       }
       if (session.revoked_at) {
         // An already-rotated token was used again: it may have been stolen. Kill the whole family.
-        await trx
-          .updateTable('user_session')
-          .set({ revoked_at: sql<Date>`now()` })
-          .where('tenant_id', '=', tenant.id)
-          .where('family_id', '=', session.family_id)
-          .where('revoked_at', 'is', null)
-          .execute();
+        await revokeFamily(trx, tenant.id, session.family_id);
         await writeAs(ctx, session.user_id, 'auth.refresh_reuse', { family_id: session.family_id });
         clearRefreshCookie(reply, deps.config);
         reply.code(401);
@@ -289,15 +303,32 @@ export const authRoutes: RouteDef[] = [
         clearRefreshCookie(reply, deps.config);
         throw unauthorized();
       }
+      if (session.idle_sec > idleLimitSec(deps.config)) {
+        // D-83: refreshing does not revive an idle session. Returned (not thrown) so the revocation commits.
+        await endIdleSession(
+          trx,
+          { tenantId: tenant.id, userId: session.user_id, ip: ctx.ip },
+          session.family_id,
+        );
+        clearRefreshCookie(reply, deps.config);
+        const e = sessionIdle(deps.config.idleTimeoutMin);
+        reply.code(401);
+        return { error: { code: e.code, message: e.message } };
+      }
       await trx
         .updateTable('user_session')
         .set({ revoked_at: sql<Date>`now()` })
         .where('tenant_id', '=', tenant.id)
         .where('id', '=', session.id)
         .execute();
-      const next = await startSession(ctx, session.family_id, session.user_id);
+      const next = await startSession(ctx, session.family_id, session.user_id, session.last_activity_at);
       setRefreshCookie(reply, deps.config, next);
-      return sessionPayload(ctx, session.user_id);
+      return sessionPayload(
+        ctx,
+        session.user_id,
+        session.family_id,
+        Math.floor(idleLimitSec(deps.config) - session.idle_sec),
+      );
     },
   }),
 
@@ -316,14 +347,10 @@ export const authRoutes: RouteDef[] = [
           .where('refresh_hash', '=', sha256(presented))
           .executeTakeFirst();
         if (s) {
-          await ctx.trx
-            .updateTable('user_session')
-            .set({ revoked_at: sql<Date>`now()` })
-            .where('tenant_id', '=', ctx.tenant.id)
-            .where('family_id', '=', s.family_id)
-            .where('revoked_at', 'is', null)
-            .execute();
-          await writeAs(ctx, s.user_id, 'auth.logout');
+          // Audit only a real sign-out (not a session that already ended, e.g. by the idle timeout).
+          if ((await revokeFamily(ctx.trx, ctx.tenant.id, s.family_id)) > 0) {
+            await writeAs(ctx, s.user_id, 'auth.logout');
+          }
         }
       }
       clearRefreshCookie(ctx.reply, ctx.deps.config);
@@ -432,9 +459,26 @@ export const authRoutes: RouteDef[] = [
       await revokeAllSessions(trx, tenant.id, user!.id);
       await ctx.audit({ action: 'auth.password_change', entityType: 'app_user', entityId: user!.id });
       // Other devices are signed out; this device gets a fresh session.
-      const refresh = await startSession(ctx, randomUUID(), user!.id);
+      const family = randomUUID();
+      const refresh = await startSession(ctx, family, user!.id);
       setRefreshCookie(ctx.reply, deps.config, refresh);
-      return sessionPayload(ctx, user!.id);
+      return sessionPayload(ctx, user!.id, family, idleLimitSec(deps.config));
+    },
+  }),
+
+  route({
+    // D-83 heartbeat. The web app calls this at most once a minute, and ONLY after real input (click, key,
+    // scroll, touch), so an unattended tab stops sending it. The wrapper does the work: it checks the
+    // session is live and not idle, and (heartbeat: true) always records activity.
+    method: 'POST',
+    url: '/api/auth/activity',
+    auth: 'user',
+    permission: 'signed-in',
+    allowWhenReadOnly: true,
+    heartbeat: true,
+    async handler(ctx) {
+      ctx.reply.code(204);
+      return undefined;
     },
   }),
 ];

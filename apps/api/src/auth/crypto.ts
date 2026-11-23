@@ -51,13 +51,15 @@ export interface AccessClaims {
   tid: string; // tenant id
   rid: string; // role id
   ver: number; // app_user.token_version
+  sid: string; // session = user_session.family_id (D-83 idle timeout is checked on every request)
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISSUER = 'ezitrd';
 const AUDIENCE = 'ezitrd-api';
 
 export async function signAccessToken(config: Config, c: AccessClaims): Promise<string> {
-  return new SignJWT({ tid: c.tid, rid: c.rid, ver: c.ver })
+  return new SignJWT({ tid: c.tid, rid: c.rid, ver: c.ver, sid: c.sid })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(c.sub)
     .setIssuer(ISSUER)
@@ -75,16 +77,18 @@ export async function verifyAccessToken(config: Config, token: string): Promise<
       issuer: ISSUER,
       audience: AUDIENCE,
     });
-    const { sub, tid, rid, ver } = payload as Record<string, unknown>;
+    const { sub, tid, rid, ver, sid } = payload as Record<string, unknown>;
     if (
       typeof sub !== 'string' ||
       typeof tid !== 'string' ||
       typeof rid !== 'string' ||
-      typeof ver !== 'number'
+      typeof ver !== 'number' ||
+      typeof sid !== 'string' ||
+      !UUID.test(sid)
     ) {
       return null;
     }
-    return { sub, tid, rid, ver };
+    return { sub, tid, rid, ver, sid };
   } catch {
     return null;
   }

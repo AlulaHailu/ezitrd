@@ -35,7 +35,9 @@ export type Config = {
   cookieSecure: boolean;
   argon2: { memoryCost: number; timeCost: number };
   accessTokenTtlSec: number;
-  refreshTokenTtlDays: number;
+  idleTimeoutMin: number;
+  activityThrottleSec: number;
+  refreshBackstopHours: number;
   resetTokenTtlMin: number;
   inviteTokenTtlHours: number;
 };
@@ -58,7 +60,11 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === 'true' : e.NODE_ENV === 'production',
     argon2: { memoryCost: e.ARGON2_MEMORY_KIB, timeCost: e.ARGON2_TIME_COST },
     accessTokenTtlSec: 15 * 60, // docs/05 §2: ≈15 min
-    refreshTokenTtlDays: 14, // PROPOSED (not in the docs)
+    idleTimeoutMin: 15, // D-83 DECIDED: no user activity for 15 min -> signed out (no daily limit)
+    activityThrottleSec: 60, // record activity from ordinary requests at most once a minute per session
+    // Technical backstop only: one refresh token row is rotated well within 15 min while the user is active,
+    // so this never ends a session that is in use. PROPOSED.
+    refreshBackstopHours: 24,
     resetTokenTtlMin: 30, // docs/05 §2
     inviteTokenTtlHours: 72, // PROPOSED
   };

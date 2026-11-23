@@ -14,6 +14,7 @@ PostgreSQL 16 (15 is the minimum: the reconciliation view uses `security_invoker
 | `0007_grants.sql` | migrator | least-privilege grants, append-only enforcement, column-level grants on `tenant` |
 | `0008_provision_defaults.sql` | migrator | `provision_tenant_defaults(tenant_id)`: roles, permissions, sequences, units, main store, reminder rules |
 | `0009_auth_tokens.sql` | migrator | `apply_tenant_rls(table)` helper (gap #4); `app_user.token_version` (JWT `ver`, bumped to revoke access tokens); `auth_token` (hashed reset/invite tokens); app role can no longer change `tenant.allow_negative_stock` (D-35) |
+| `0010_session_idle.sql` | migrator | `user_session.last_activity_at` + live-family index for the 15-min idle timeout (D-83) |
 | `../seed/reserved_subdomains.sql` | platform | subdomains tenants cannot claim |
 | `../tests/rls_smoke.sql` | superuser | database-level isolation smoke test (fresh DB only) |
 

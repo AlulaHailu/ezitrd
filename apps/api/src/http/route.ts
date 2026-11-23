@@ -3,7 +3,8 @@
 //   2. tenant status: read_only blocks writes             -> 403 TENANT_READ_ONLY
 //   3. (signed-in routes) verify access token; token's tenant must equal the Host tenant -> else 404
 //   4. ONE transaction: withTenant(tenant.id) -> load user + permissions (active? token_version?) -> 401
-//      -> permission check -> 403 -> validate params / query / body with zod -> 400 -> handler
+//      -> session live and not idle (D-83; an idle session is revoked, committed, then 401 SESSION_IDLE)
+//      -> record activity -> permission check -> 403 -> validate params / query / body with zod -> 400 -> handler
 //   6. after COMMIT: side effects queued with ctx.afterCommit (emails)
 // Routes are plain data (RouteDef), so tests can be generated from the same table (docs/05 §8 items 3 and 11).
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -12,10 +13,11 @@ import type { PermissionKey } from '@ezitrd/shared';
 import { z, type ZodType } from 'zod';
 import type { Config } from '../config';
 import { verifyAccessToken, type Passwords } from '../auth/crypto';
+import { checkAndTouchSession } from '../auth/session';
 import { writeAudit, type AuditEntry } from '../services/audit';
 import type { Mailer } from '../services/mail';
 import type { Storage } from '../services/storage';
-import { badRequest, forbidden, HttpError, notFound, unauthorized } from './errors';
+import { badRequest, forbidden, HttpError, notFound, sessionIdle, unauthorized } from './errors';
 import type { ResolvedTenant } from './tenant';
 
 export interface Deps {
@@ -75,6 +77,8 @@ export type RouteDef<P = any, Q = any, B = any> = Access & {
   /** Accept one multipart file field named "file" up to maxBytes. */
   upload?: { maxBytes: number };
   rateLimit?: { max: number; timeWindow: string };
+  /** Always record activity (the heartbeat route). Other signed-in routes record it at most once a minute. */
+  heartbeat?: boolean;
   /** For generated cross-tenant tests: the :id param refers to a row of this tenant table. */
   idOf?: 'app_user' | 'role';
   /** Return the response body. Set status/headers on ctx.reply, but never call reply.send(): the wrapper
@@ -147,6 +151,9 @@ async function loadUser(
   };
 }
 
+/** Returned from the transaction instead of throwing, so the idle session's revocation is committed. */
+const IDLE = Symbol('session-idle');
+
 function bearer(req: FastifyRequest): string | null {
   const h = req.headers.authorization;
   return h && h.startsWith('Bearer ') ? h.slice(7).trim() : null;
@@ -186,6 +193,16 @@ export function registerRoutes(app: FastifyInstance, deps: Deps, routes: RouteDe
             const u = await loadUser(trx, tenant.id, claims.sub);
             if (!u || !u.isActive || u.tokenVersion !== claims.ver)
               throw unauthorized('Your session has ended. Please sign in again.');
+            const s = await checkAndTouchSession(
+              trx,
+              deps.config,
+              { tenantId: tenant.id, userId: u.id, sid: claims.sid, ip: req.ip },
+              def.heartbeat === true,
+            );
+            if (s.status === 'gone') throw unauthorized('Your session has ended. Please sign in again.');
+            if (s.status === 'idle') return IDLE;
+            // The browser uses this to time its warning and sign-out exactly like the server.
+            reply.header('x-session-idle-remaining', String(s.idleRemainingSec));
             if (def.permission !== 'signed-in' && !u.permissions.has(def.permission)) throw forbidden();
             user = u;
           }
@@ -214,6 +231,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps, routes: RouteDe
           return def.handler(ctx);
         });
 
+        if (result === IDLE) throw sessionIdle(deps.config.idleTimeoutMin);
         for (const fn of afterCommit) {
           fn().catch((e: unknown) => req.log.error({ err: e }, 'after-commit task failed'));
         }

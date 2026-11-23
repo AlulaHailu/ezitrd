@@ -63,3 +63,7 @@ select.in { padding: 0 8px; }
   .content, .topbar { padding: 16px; }
   .split-brand, .split-form { padding: 32px 16px; }
 }
+
+/* D-83 idle warning: fixed, above everything, readable on a phone. */
+.idle-warn { position: fixed; z-index: 50; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); background: #fff; color: var(--text); border: 1px solid #8a94a0; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.18); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.idle-warn p { margin: 0; font-weight: 500; }

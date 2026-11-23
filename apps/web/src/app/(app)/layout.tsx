@@ -3,7 +3,10 @@
 // Hiding nav items is cosmetic; the API refuses anything the user may not do.
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { IdleGuard } from '@/components/IdleGuard';
+import { setIdleHandler } from '@/lib/api';
 import { useBranding } from '@/lib/branding';
+import { safeNext, signOutIdle } from '@/lib/idle';
 import { useSession } from '@/lib/session';
 
 const NAV: { href: string; label: string; permission?: string }[] = [
@@ -18,8 +21,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const path = usePathname();
 
+  // Registered before the first refresh runs (child effects run before the provider's), so an idle session
+  // found on page load also lands on "signed out after 15 minutes of inactivity".
+  useEffect(() => setIdleHandler(signOutIdle), []);
+
   useEffect(() => {
-    if (!loading && !session) router.replace('/login');
+    if (loading || session) return;
+    const next = safeNext(window.location.pathname + window.location.search);
+    router.replace(next ? `/login?next=${encodeURIComponent(next)}` : '/login');
   }, [loading, session, router]);
 
   if (loading || !session) return <div className="content muted">Loading…</div>;
@@ -60,6 +69,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="content">{children}</main>
+        <IdleGuard />
       </div>
     </div>
   );

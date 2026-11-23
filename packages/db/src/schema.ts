@@ -667,6 +667,7 @@ export interface UserSession {
   family_id: string;
   id: Generated<string>;
   ip: string | null;
+  last_activity_at: Generated<Timestamp>;
   refresh_hash: string;
   revoked_at: Timestamp | null;
   tenant_id: string;

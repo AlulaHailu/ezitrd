@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '@/lib/api';
+import { safeNext } from '@/lib/idle';
 import { useSession } from '@/lib/session';
 import { AuthFrame, TenantNote } from '../AuthFrame';
 
@@ -12,10 +13,19 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Read from the URL after mount (window is not available during the server render).
+  const [after, setAfter] = useState('/dashboard');
+  const [idle, setIdle] = useState(false);
 
   useEffect(() => {
-    if (!loading && session) router.replace('/dashboard');
-  }, [loading, session, router]);
+    const q = new URLSearchParams(window.location.search);
+    setAfter(safeNext(q.get('next')) ?? '/dashboard');
+    setIdle(q.get('reason') === 'idle');
+  }, []);
+
+  useEffect(() => {
+    if (!loading && session) router.replace(after);
+  }, [loading, session, router, after]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -23,7 +33,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await signIn(email, password);
-      router.replace('/dashboard');
+      router.replace(after);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not sign in. Try again.');
     } finally {
@@ -35,6 +45,11 @@ export default function LoginPage() {
     <AuthFrame>
       <form onSubmit={submit}>
         <h1 style={{ fontSize: 28 }}>Sign in to your workspace</h1>
+        {idle && !error && (
+          <div className="notice" role="status">
+            You were signed out after 15 minutes of inactivity.
+          </div>
+        )}
         {error && (
           <div className="error" role="alert">
             {error}

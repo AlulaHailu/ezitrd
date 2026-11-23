@@ -10,6 +10,8 @@ export interface SessionUser {
 export interface SessionPayload {
   accessToken: string;
   expiresIn: number;
+  /** Seconds until the server signs this session out for inactivity (D-83). */
+  idleRemainingSec: number;
   user: SessionUser;
   permissions: string[];
 }
@@ -36,8 +38,61 @@ export function onSession(fn: (s: SessionPayload | null) => void): () => void {
 
 export function setSession(s: SessionPayload | null): void {
   accessToken = s?.accessToken ?? null;
+  if (s) noteIdleRemaining(s.idleRemainingSec);
   listeners.forEach((fn) => fn(s));
 }
+
+// ---------------------------------------------------------------------------
+// D-83 idle timeout, browser side. The SERVER decides (15 min without activity); the browser keeps a copy
+// of the deadline only to warn first and to leave cleanly. Every signed-in response says how many seconds
+// are left (header x-session-idle-remaining); login and refresh say it in the body.
+// ---------------------------------------------------------------------------
+const IDLE_MARGIN_MS = 2000; // leave a little before the server would, never after
+let idleDeadline = 0; // ms since epoch, this browser's clock
+const deadlineListeners = new Set<(at: number) => void>();
+let idleHandler: (() => void) | null = null;
+
+export function getIdleDeadline(): number {
+  return idleDeadline;
+}
+
+/** Deadlines only move later: activity extends the session, nothing shortens it. */
+export function extendIdleDeadline(at: number): void {
+  if (at <= idleDeadline) return;
+  idleDeadline = at;
+  deadlineListeners.forEach((fn) => fn(at));
+}
+
+export function onIdleDeadline(fn: (at: number) => void): () => void {
+  deadlineListeners.add(fn);
+  return () => deadlineListeners.delete(fn);
+}
+
+function noteIdleRemaining(sec: number | null | undefined): void {
+  if (typeof sec === 'number' && Number.isFinite(sec))
+    extendIdleDeadline(Date.now() + sec * 1000 - IDLE_MARGIN_MS);
+}
+
+/** Signed-in pages register what to do when the server says SESSION_IDLE. Public pages register nothing. */
+export function setIdleHandler(fn: () => void): () => void {
+  idleHandler = fn;
+  return () => {
+    if (idleHandler === fn) idleHandler = null;
+  };
+}
+
+/** Drop the in-memory access token without telling listeners (used just before a full-page redirect). */
+export function forgetAccessToken(): void {
+  accessToken = null;
+}
+
+function sessionIdle(): void {
+  accessToken = null;
+  if (idleHandler) idleHandler();
+  else setSession(null);
+}
+
+const errorCode = (body: unknown) => (body as { error?: { code?: string } } | null)?.error?.code;
 
 async function parse(res: Response): Promise<unknown> {
   const text = await res.text();
@@ -54,6 +109,10 @@ export function refreshSession(): Promise<SessionPayload | null> {
   refreshing ??= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
     .then(async (res) => {
       const body = await parse(res);
+      if (!res.ok && errorCode(body) === 'SESSION_IDLE') {
+        sessionIdle();
+        return null;
+      }
       const s = res.ok ? (body as SessionPayload) : null;
       setSession(s);
       return s;
@@ -70,7 +129,7 @@ export function refreshSession(): Promise<SessionPayload | null> {
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; form?: FormData } = {},
+  init: { method?: string; body?: unknown; form?: FormData; keepalive?: boolean } = {},
 ): Promise<T> {
   const send = () =>
     fetch(path, {
@@ -81,14 +140,33 @@ export async function api<T>(
         ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
       },
       body: init.form ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
+      keepalive: init.keepalive ?? false,
     });
   let res = await send();
-  if (res.status === 401 && accessToken && !path.startsWith('/api/auth/')) {
-    if (await refreshSession()) res = await send();
+  const retryable = !path.startsWith('/api/auth/') || path === HEARTBEAT;
+  if (res.status === 401 && accessToken && retryable) {
+    // An expired access token is refreshed once; an idle session is not (refreshing would be refused anyway).
+    if (errorCode(await parse(res.clone())) !== 'SESSION_IDLE' && (await refreshSession()))
+      res = await send();
   }
+  const remaining = res.headers.get('x-session-idle-remaining');
+  if (remaining !== null) noteIdleRemaining(Number(remaining));
   const body = await parse(res);
-  if (!res.ok) throw toError(res.status, body);
+  if (!res.ok) {
+    const err = toError(res.status, body);
+    if (err.code === 'SESSION_IDLE') sessionIdle();
+    throw err;
+  }
   return body as T;
+}
+
+const HEARTBEAT = '/api/auth/activity';
+
+/** Tell the server the user is here. Call ONLY after real input (click, key, scroll, touch), at most once a minute. */
+export async function sendHeartbeat(): Promise<void> {
+  if (!accessToken) return;
+  // keepalive: a click on a link still records the activity while the page unloads.
+  await api(HEARTBEAT, { method: 'POST', keepalive: true }).catch(() => undefined);
 }
 
 export interface Branding {

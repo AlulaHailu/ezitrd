@@ -15,5 +15,8 @@ export const notFound = (what = 'Not found') => new HttpError(404, 'NOT_FOUND', 
 export const forbidden = (msg = 'You do not have permission to do this') =>
   new HttpError(403, 'FORBIDDEN', msg);
 export const unauthorized = (msg = 'Please sign in') => new HttpError(401, 'UNAUTHORIZED', msg);
+/** D-83: the web app recognises this code and shows "signed out after 15 minutes of inactivity". */
+export const sessionIdle = (minutes: number) =>
+  new HttpError(401, 'SESSION_IDLE', `You were signed out after ${minutes} minutes of inactivity.`);
 export const badRequest = (msg: string, details?: unknown) => new HttpError(400, 'BAD_REQUEST', msg, details);
 export const conflict = (msg: string) => new HttpError(409, 'CONFLICT', msg);

@@ -47,8 +47,8 @@ Rules: no tenant query outside `withTenant`; works with PgBouncer in *transactio
    *Host trust rule (Phase 1):* the API reads the host from Fastify's `request.hostname`. It honours `X-Forwarded-Host` **only** when the TCP peer is listed in `TRUSTED_PROXIES` (Fastify `trustProxy`; default `127.0.0.1,::1`, i.e. the Next.js dev server or a local reverse proxy). A client that connects to the API directly cannot choose its tenant with that header. In production `TRUSTED_PROXIES` must list exactly the reverse proxy's address, and the API must not be reachable from outside except through that proxy.
 2. API calls `resolve_tenant(subdomain)` (SECURITY DEFINER; returns id, company name, logo, brand colour, status only). Unknown or `closed` → generic 404 page (same response/timing as unknown).
 3. Login page renders the tenant's name/logo/colour. User posts email + password to `/auth/login`; the API looks the user up **inside** `withTenant(tenantId)`. Same email can exist in different tenants.
-4. Success → access token (≈15 min, JWT with `sub`, `tid`, `rid`, `ver`) + rotating refresh token (stored hashed in `user_session`, httpOnly, Secure, SameSite=Lax cookie, scoped to the tenant host). Reuse of an old refresh token revokes the whole `family_id`.
-5. Every request: verify token → check `tid` equals the tenant resolved from the **host header** (mismatch = 404) → load role permissions (cache per request) → open `withTenant(tid)`.
+4. Success → access token (≈15 min, JWT with `sub`, `tid`, `rid`, `ver`, `sid` = session id = refresh `family_id`) + rotating refresh token (stored hashed in `user_session`, httpOnly, Secure, SameSite=Lax cookie, scoped to the tenant host). Reuse of an old refresh token revokes the whole `family_id`.
+5. Every request: verify token → check `tid` equals the tenant resolved from the **host header** (mismatch = 404) → open `withTenant(tid)` → load user and role permissions (`ver` must match) → session `sid` must have a live row in this tenant and not be idle (D-83, below) → permission check.
 6. Never accept a tenant id from body, query, path, or custom header. Never use a shared auth cookie across subdomains (cookie is host-only, no `Domain=` attribute).
 
 Lockout and abuse: Argon2id (tune to ≈100–250 ms on prod hardware; parameters ESTIMATED until measured); generic error messages; optional TOTP for Admin (recommended before public launch).
@@ -58,13 +58,19 @@ Auth parameters (**DECIDED** 2026-11-23, D-83; constants in `apps/api/src/config
 | Setting | Value |
 |---|---|
 | Access token | 15 min (JWT, HS256) |
-| Idle timeout | **15 min** without user activity → session ends on the server, browser shows the sign-in page (warning 1 min before). No daily/absolute limit. **Not built yet** |
-| Refresh token | rotated on every use; reuse of an old one revokes the whole family; browser-session cookie (no Max-Age), so closing the browser ends the session. *Currently built as 14 days: to be replaced* |
+| Idle timeout | **15 min** without user activity → session ends on the server, browser shows the sign-in page (warning 1 min before). No daily/absolute limit. Built 2026-11-23, details below |
+| Refresh token | rotated on every use; reuse of an old one revokes the whole family; browser-session cookie (no Max-Age), so closing the browser ends the session. Each row also has a server-side `expires_at` of 24 h as a technical backstop only (PROPOSED; an active session rotates its row every ≤15 min, so this never ends a session in use) |
 | Password reset token | 30 min, single use, stored hashed (`auth_token`) |
 | Invite token | 72 h, single use, stored hashed (`auth_token`) |
 | Account lockout | after 5 failed logins: locked 1 min, then 2, 4, 8 … capped at 60 min per further failure; reset on success |
 | Password length | 10–128 characters |
-| Rate limits (per IP, in-process memory) | login 10/min; refresh 60/min; forgot-password 5 per 15 min; reset-password 10 per 15 min |
+| Rate limits (per IP, in-process memory) | login 10/min; refresh 60/min; forgot-password 5 per 15 min; reset-password 10 per 15 min. The heartbeat has no per-IP limit on purpose (an office of many users shares one IP); it needs a valid live session |
+
+How the idle timeout works (D-83; code in `apps/api/src/auth/session.ts`, `apps/web/src/components/IdleGuard.tsx`):
+- A session is one refresh family. Its live `user_session` row holds `last_activity_at` (migration 0010). Refresh rotation copies it to the new row, so **refreshing is not activity**: a tab left open cannot keep itself signed in.
+- **Activity** = any signed-in API request (written at most once a minute per session) or `POST /api/auth/activity`, the heartbeat the web app sends at most once a minute and **only after real input** (click/tap, key, scroll/wheel, touch; mouse movement alone does not count). The heartbeat always writes.
+- Every signed-in request checks the live row with the **database clock**. Over 15 min → the session is revoked (committed), audited as `auth.idle_timeout`, and the request gets 401 `SESSION_IDLE`. Refresh on an idle session is refused the same way. No live row (logged out, revoked, expired, other tenant) → 401. Logout therefore ends access tokens at once, not after up to 15 min.
+- Signed-in responses carry `x-session-idle-remaining` (seconds); login/refresh return `idleRemainingSec`. The browser times its 1-minute warning ("You will be signed out in 60 seconds. [Stay signed in]") and its sign-out from these, shares the deadline across tabs (`BroadcastChannel`), and on timeout or any `SESSION_IDLE` logs out and goes to `/login?reason=idle&next=<page>`. After sign-in it returns to `next` (same-origin paths only).
 
 The rate-limit store is in-process memory. That is fine for one API instance; with more than one instance it needs a shared store (e.g. Redis). Per-account protection is the lockout above, not a rate limit.
 
