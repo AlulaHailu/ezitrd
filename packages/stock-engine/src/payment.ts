@@ -11,6 +11,8 @@ import { lockDocMoney, refreshDocMoney, type MoneyDoc } from './settle';
 
 export type PaymentMethod = 'cash' | 'bank_transfer' | 'mobile_money' | 'cheque' | 'other';
 export type PaymentDirection = 'in' | 'out';
+/** Stored methods: 'withholding' is written only by recordWithholding (D-123). */
+export type StoredPaymentMethod = PaymentMethod | 'withholding';
 
 export interface AllocationInput {
   docId: string; // sale id (in) or purchase id (out)
@@ -41,7 +43,7 @@ const docOf = (direction: PaymentDirection): MoneyDoc => (direction === 'in' ? '
 /** Insert the payment row only (no allocations). Used by recordPayment and by payment at sale / purchase. */
 export async function insertPayment(
   ctx: EngineCtx,
-  p: Omit<PaymentInput, 'allocations'>,
+  p: Omit<PaymentInput, 'allocations' | 'method'> & { method: StoredPaymentMethod },
 ): Promise<{ id: string; number: string }> {
   const number = await nextNumber(ctx, 'PAY');
   const row = await ctx.trx
@@ -131,6 +133,7 @@ async function allocatedSoFar(ctx: EngineCtx, paymentId: string): Promise<Dec> {
 export async function recordPayment(ctx: EngineCtx, input: PaymentInput): Promise<RecordedPayment> {
   const amount = dec(input.amount);
   if (!amount.greaterThan(0) || !amount.equals(amount.toDecimalPlaces(2))) throw validation('Payment amount must be more than zero (2 decimals)');
+  if ((input.method as string) === 'withholding') throw validation('Record a withholding receipt from its sale or purchase');
   await checkPostingDate(ctx, input.date);
   await checkParty(ctx, input.direction, input.partyId);
   const pay = await insertPayment(ctx, input);

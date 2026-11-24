@@ -88,3 +88,14 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 /* D-83 idle warning: fixed, above everything, readable on a phone. */
 .idle-warn { position: fixed; z-index: 50; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); background: #fff; color: var(--text); border: 1px solid #8a94a0; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.18); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .idle-warn p { margin: 0; font-weight: 500; }
+
+/* Printable documents (invoice, purchase order): only the document prints. */
+.printdoc { max-width: 800px; background: #fff; padding: 24px; }
+.printdoc table { width: 100%; border-collapse: collapse; }
+.printdoc th, .printdoc td { border-bottom: 1px solid #ccc; padding: 6px 4px; text-align: left; }
+.printdoc .num { text-align: right; }
+@media print {
+  .no-print, .crumbs, .banner { display: none !important; }
+  .app, .main, .content { display: block; padding: 0; margin: 0; }
+  .printdoc { padding: 0; max-width: none; }
+}

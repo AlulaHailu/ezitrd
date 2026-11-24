@@ -26,8 +26,14 @@ const userRoutes = ALL_ROUTES.filter((r) => r.auth === 'user');
 const label = (r: RouteDef) => `${r.method} ${r.url}`;
 
 /** Fill :id with a value; everything else in the URL is static in Phase 1. */
-const urlWith = (r: RouteDef, id: string) => r.url.replace(':id', id);
 const RANDOM_ID = '00000000-0000-4000-8000-00000000abcd';
+/** Routes that need query parameters get valid ones, so the id check (not validation) decides the answer. */
+const SAMPLE_QUERY: Record<string, string> = {
+  '/api/customers/:id/statement': '?from=2026-01-01&to=2026-12-31',
+  '/api/vendors/:id/statement': '?from=2026-01-01&to=2026-12-31',
+  '/api/customers/:id/prices': `?itemIds=${RANDOM_ID}`,
+};
+const urlWith = (r: RouteDef, id: string) => r.url.replace(':id', id) + (SAMPLE_QUERY[r.url] ?? '');
 
 /** A body that passes validation where possible, so "allowed" requests reach the handler. */
 function sampleBody(r: RouteDef): unknown {
@@ -36,6 +42,8 @@ function sampleBody(r: RouteDef): unknown {
   if (r.url === '/api/settings/branding') return { companyName: undefined };
   if (r.url === '/api/categories/:id/attributes') return { name: 'Probe', dataType: 'text' };
   if (r.url === '/api/transfers/:id/receive') return { receivedDate: '2026-01-01' };
+  if (r.url === '/api/payments/:id/void') return { reason: 'Probe' };
+  if (r.url === '/api/payments/:id/allocate') return { allocations: [{ docId: RANDOM_ID, amount: '1' }] };
   if (
     r.url.endsWith('/:id/cancel') &&
     r.url !== '/api/purchase-orders/:id/cancel' &&
@@ -83,6 +91,14 @@ const TENANT_TABLES = [
   'payment',
   'payment_allocation',
   'idempotency_key',
+  // Phase 4
+  'sale',
+  'sale_line',
+  'sale_line_batch',
+  'sales_return',
+  'sales_return_line',
+  'sales_return_line_batch',
+  'document_tax_line',
 ] as const;
 const NO_ID_COLUMN = [
   'role_permission',
@@ -163,7 +179,12 @@ type Refs = Record<
   | 'batch'
   | 'transfer'
   | 'adjustment'
-  | 'purchaseReturn',
+  | 'purchaseReturn'
+  | 'customer'
+  | 'sale'
+  | 'saleLine'
+  | 'salesReturn'
+  | 'payment',
   string
 >;
 /** Catalog data in tenant B, named like tenant A's so that searches overlap on purpose. */
@@ -204,7 +225,9 @@ async function seedCatalog(t: TestTenant): Promise<Refs> {
     })
   ).item;
   const vendor = (await post('/api/vendors', { name: 'Shenzhen Parts Ltd' })).vendor;
-  await post('/api/customers', { name: 'Kebede Hardware', groupId: group.id });
+  const customer = (
+    await post('/api/customers', { name: 'Kebede Hardware', groupId: group.id, creditLimit: '100000' })
+  ).customer;
 
   // Phase 3 documents: a sent PO, a posted purchase from it (so a batch, balance and movement exist),
   // and one draft of each other document.
@@ -271,7 +294,53 @@ async function seedCatalog(t: TestTenant): Promise<Refs> {
       lines: [{ itemId: item.id, qty: '1', purchaseLineId: purchase.lines[0].id }],
     })
   ).purchaseReturn;
+  // Phase 4: a posted credit sale (with VAT), a posted return of it, a draft return, a payment on account.
+  const run = async (url: string, body?: unknown) => {
+    const res = await call(env.app, { method: 'POST', url, host: t.host, token: t.admin.token, body });
+    if (res.statusCode !== 200) throw new Error(`${url}: ${res.statusCode} ${res.body}`);
+    return res.json();
+  };
+  const draftSale = (
+    await post('/api/sales', {
+      customerId: customer.id,
+      storeId: stores[0].id,
+      saleDate: today,
+      paymentType: 'credit',
+      lines: [{ itemId: item.id, qty: '3' }],
+    })
+  ).sale;
+  const sale = (await run(`/api/sales/${draftSale.id}/post`, {})).sale;
+  const ret = (
+    await post('/api/sales-returns', {
+      saleId: sale.id,
+      returnDate: today,
+      lines: [{ saleLineId: sale.lines[0].id, qty: '1' }],
+    })
+  ).salesReturn;
+  await run(`/api/sales-returns/${ret.id}/post`);
+  const salesReturn = (
+    await post('/api/sales-returns', {
+      saleId: sale.id,
+      returnDate: today,
+      lines: [{ saleLineId: sale.lines[0].id, qty: '1', restock: false }],
+    })
+  ).salesReturn;
+  const payment = (
+    await post('/api/payments', {
+      direction: 'in',
+      partyId: customer.id,
+      date: today,
+      amount: '500',
+      method: 'cash',
+      allocations: [{ docId: sale.id, amount: '100' }],
+    })
+  ).payment;
   return {
+    customer: customer.id,
+    sale: sale.id,
+    saleLine: sale.lines[0].id,
+    salesReturn: salesReturn.id,
+    payment: payment.id,
     store2: store2.id,
     vendor: vendor.id,
     order: order.id,
@@ -447,6 +516,41 @@ describe('§8.4 list endpoints never include tenant B data', () => {
     );
     expect(risky.map(label)).toEqual([]);
   });
+
+  it('receivables and payables count only tenant A parties and amounts', async () => {
+    for (const [url, kind] of [
+      ['/api/receivables', 'customer'],
+      ['/api/payables', 'vendor'],
+    ] as const) {
+      const res = (await call(env.app, { url, host: A.host, token: A.admin.token })).json();
+      const aParties = new Set(
+        (await env.platform.selectFrom(kind).select('id').where('tenant_id', '=', A.id).execute()).map(
+          (r) => r.id,
+        ),
+      );
+      expect(res.rows.length, url).toBeGreaterThan(0);
+      for (const row of res.rows) expect(aParties.has(row.partyId), url).toBe(true);
+    }
+    const r = (await call(env.app, { url: '/api/receivables', host: A.host, token: A.admin.token })).json();
+    const { rows } = await sql<{ b: string }>`
+      SELECT ((SELECT coalesce(sum(grand_total), 0) FROM sale WHERE tenant_id = ${A.id} AND status = 'posted')
+            - (SELECT coalesce(sum(credit_total), 0) FROM sales_return WHERE tenant_id = ${A.id} AND status = 'posted')
+            - (SELECT coalesce(sum(amount), 0) FROM payment
+                WHERE tenant_id = ${A.id} AND direction = 'in' AND status = 'posted'))::numeric(18,2)::text AS b`.execute(
+      env.platform,
+    );
+    expect(r.totals.total).toBe(rows[0]!.b);
+  });
+
+  it('customer prices for tenant B items return nothing', async () => {
+    const res = await call(env.app, {
+      url: `/api/customers/${aRefs.customer}/prices?itemIds=${bRefs.item}`,
+      host: A.host,
+      token: A.admin.token,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ prices: [] });
+  });
 });
 
 describe('§8.3 references to tenant B rows inside request bodies are refused', () => {
@@ -493,6 +597,28 @@ describe('§8.3 references to tenant B rows inside request bodies are refused', 
     storeId: aRefs.store,
     returnDate: day,
     lines: [{ itemId: aRefs.item, qty: '1', batchId: aRefs.batch }],
+    ...extra,
+  });
+  const sal = (extra: object) => ({
+    customerId: aRefs.customer,
+    storeId: aRefs.store,
+    saleDate: day,
+    paymentType: 'cash',
+    lines: [{ itemId: aRefs.item, qty: '1' }],
+    ...extra,
+  });
+  const srt = (extra: object) => ({
+    saleId: aRefs.sale,
+    returnDate: day,
+    lines: [{ saleLineId: aRefs.saleLine, qty: '1' }],
+    ...extra,
+  });
+  const pay = (extra: object) => ({
+    direction: 'in',
+    partyId: aRefs.customer,
+    date: day,
+    amount: '1',
+    method: 'cash',
     ...extra,
   });
   const item = (extra: object) => ({
@@ -581,7 +707,46 @@ describe('§8.3 references to tenant B rows inside request bodies are refused', 
       '/api/purchase-returns',
       () => ret({ lines: [{ itemId: aRefs.item, qty: '1', batchId: bRefs.batch }] }),
     ],
-  ])('%s -> 400, B unchanged', async (_l, url, body) => {
+    // Phase 4
+    ['sale to a B customer', '/api/sales', () => sal({ customerId: bRefs.customer })],
+    ['sale from a B store', '/api/sales', () => sal({ storeId: bRefs.store })],
+    ['sale of a B item', '/api/sales', () => sal({ lines: [{ itemId: bRefs.item, qty: '1' }] })],
+    [
+      'sale line with a B tax rate',
+      '/api/sales',
+      () => sal({ lines: [{ itemId: aRefs.item, qty: '1', taxRateId: bRefs.tax }] }),
+    ],
+    ['return of a B sale', '/api/sales-returns', () => srt({ saleId: bRefs.sale })],
+    [
+      'return of an A sale naming a B sale line',
+      '/api/sales-returns',
+      () => srt({ lines: [{ saleLineId: bRefs.saleLine, qty: '1' }] }),
+    ],
+    ['sales return into a B store', '/api/sales-returns', () => srt({ storeId: bRefs.store })],
+    ['payment from a B customer', '/api/payments', () => pay({ partyId: bRefs.customer })],
+    ['payment to a B vendor', '/api/payments', () => pay({ direction: 'out', partyId: bRefs.vendor })],
+    [
+      'payment allocated to a B sale',
+      '/api/payments',
+      () => pay({ allocations: [{ docId: bRefs.sale, amount: '1' }] }),
+    ],
+    [
+      'vendor payment allocated to a B purchase',
+      '/api/payments',
+      () =>
+        pay({
+          direction: 'out',
+          partyId: aRefs.vendor,
+          allocations: [{ docId: bRefs.purchase, amount: '1' }],
+        }),
+    ],
+    [
+      'A payment allocated to a B sale',
+      '/api/payments/:payment/allocate',
+      () => ({ allocations: [{ docId: bRefs.sale, amount: '1' }] }),
+    ],
+  ])('%s -> 400, B unchanged', async (_l, rawUrl, body) => {
+    const url = rawUrl.replace(':payment', aRefs.payment);
     const before = await snapshotB();
     const res = await send(url, body());
     expect(res.statusCode, res.body).toBe(400);

@@ -140,6 +140,14 @@ export default function VendorsPage() {
                   <td>
                     {v.name}
                     {!v.isActive && <span className="pill mute"> inactive</span>}
+                    {can('reports.view') && (
+                      <>
+                        {' '}
+                        <a className="link small" href={`/statement?kind=vendor&id=${v.id}`}>
+                          Statement
+                        </a>
+                      </>
+                    )}
                     {v.specialty && <div className="muted">{v.specialty}</div>}
                   </td>
                   <td>{v.contactPerson ?? '—'}</td>

@@ -7,6 +7,7 @@ import { NoAccess } from '@/components/NoAccess';
 import { api, ApiError, type Branding } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { PreferencesSection } from './PreferencesSection';
+import { SalesSection } from './SalesSection';
 import { StockSection } from './StockSection';
 import { TaxSection } from './TaxSection';
 
@@ -159,6 +160,7 @@ export default function SettingsPage() {
       <PreferencesSection />
       <TaxSection />
       <StockSection />
+      <SalesSection />
     </>
   );
 }

@@ -7,7 +7,11 @@ import { itemRoutes } from './items';
 import { partyRoutes } from './parties';
 import { purchaseOrderRoutes } from './purchase-orders';
 import { purchaseReturnRoutes } from './purchase-returns';
+import { paymentRoutes } from './payments';
 import { purchaseRoutes } from './purchases';
+import { receivableRoutes } from './receivables';
+import { saleRoutes } from './sales';
+import { salesReturnRoutes } from './sales-returns';
 import { settingsRoutes } from './settings';
 import { stockRoutes } from './stock';
 import { storeRoutes } from './stores';
@@ -32,4 +36,8 @@ export const ALL_ROUTES: RouteDef[] = [
   ...adjustmentRoutes,
   ...purchaseReturnRoutes,
   ...stockRoutes,
+  ...saleRoutes,
+  ...salesReturnRoutes,
+  ...paymentRoutes,
+  ...receivableRoutes,
 ];

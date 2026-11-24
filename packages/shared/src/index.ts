@@ -5,3 +5,4 @@ export * from './catalog';
 export * from './csv';
 export * from './stock';
 export * from './ethiopic';
+export * from './sales';

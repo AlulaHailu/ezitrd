@@ -64,7 +64,7 @@ Auth parameters (**DECIDED** 2026-11-23, D-83; constants in `apps/api/src/config
 | Invite token | 72 h, single use, stored hashed (`auth_token`) |
 | Account lockout | after 5 failed logins: locked 1 min, then 2, 4, 8 … capped at 60 min per further failure; reset on success |
 | Password length | 10–128 characters |
-| Rate limits (per IP, in-process memory) | login 10/min; refresh 60/min; forgot-password 5 per 15 min; reset-password 10 per 15 min. The heartbeat has no per-IP limit on purpose (an office of many users shares one IP); it needs a valid live session |
+| Rate limits (per IP, in-process memory) | login 10/min; refresh 300/min (D-122: every full page load refreshes and an office shares one IP; a 429 on refresh makes the browser wait and retry once, it never signs the user out); forgot-password 5 per 15 min; reset-password 10 per 15 min. The heartbeat has no per-IP limit on purpose (an office of many users shares one IP); it needs a valid live session |
 
 How the idle timeout works (D-83; code in `apps/api/src/auth/session.ts`, `apps/web/src/components/IdleGuard.tsx`):
 - A session is one refresh family. Its live `user_session` row holds `last_activity_at` (migration 0010). Refresh rotation copies it to the new row, so **refreshing is not activity**: a tab left open cannot keep itself signed in.

@@ -13,6 +13,11 @@ import { useSession } from '@/lib/session';
 const NAV: { href: string; label: string; anyOf: string[] }[] = [
   { href: '/dashboard', label: 'Dashboard', anyOf: ['dashboard.view'] },
   { href: '/items', label: 'Items', anyOf: ['items.view'] },
+  { href: '/sales', label: 'Sales', anyOf: ['sales.view'] },
+  { href: '/sales-returns', label: 'Customer returns', anyOf: ['sales.view'] },
+  { href: '/payments', label: 'Payments', anyOf: ['payments.view'] },
+  { href: '/receivables', label: 'Receivables', anyOf: ['reports.view'] },
+  { href: '/payables', label: 'Payables', anyOf: ['reports.view'] },
   { href: '/purchase-orders', label: 'Orders', anyOf: ['orders.view'] },
   { href: '/purchases', label: 'Purchases', anyOf: ['purchases.view'] },
   { href: '/stock', label: 'Stock', anyOf: ['stock.view'] },
@@ -48,7 +53,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const name = branding?.companyName ?? '';
   return (
     <div className="app">
-      <aside className="side">
+      <aside className="side no-print">
         <div className="brandrow">
           <div className="logo">
             {branding?.logoUrl ? <img src={branding.logoUrl} alt="" /> : name.charAt(0)}
@@ -57,7 +62,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
         <nav className="nav">
           {NAV.filter((n) => n.anyOf.some((p) => can(p))).map((n) => (
-            <a key={n.href} href={n.href} className={path.startsWith(n.href) ? 'active' : ''}>
+            <a
+              key={n.href}
+              href={n.href}
+              className={path === n.href || path.startsWith(`${n.href}/`) ? 'active' : ''}
+            >
               {n.label}
             </a>
           ))}
@@ -71,7 +80,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         {branding?.status === 'grace' && (
           <div className="banner">Your subscription has ended. Renew soon to keep making changes.</div>
         )}
-        <header className="topbar">
+        <header className="topbar no-print">
           <span className="muted">{session.user.fullName}</span>
           <div className="row" style={{ alignItems: 'center' }}>
             <span className="pill mute">{session.user.role.name}</span>

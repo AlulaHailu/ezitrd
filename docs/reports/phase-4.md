@@ -1,0 +1,82 @@
+# Phase 4 — Selling & money: report
+
+Sessions 11–12 (2026-11-24). Session 11 built the engine part (committed as 29c7445). Session 12 built the API, the
+web screens and the browser tests. No new migration in session 12.
+
+## What was built
+
+**API (session 12)**
+- `apps/api/src/routes/sales.ts`: sales list / get / create / edit / post / discard; customer price lookup
+  (`GET /api/customers/:id/prices`). Price rules D-118; credit control via the engine (`confirmOverLimit`,
+  override from `sales.override_credit_limit`); payment at posting; COGS and margin only with `reports.cost_margin`.
+- `apps/api/src/routes/sales-returns.ts`: customer returns against one posted sale (create from the sale, edit,
+  post, discard); shows what can still be returned per line.
+- `apps/api/src/routes/payments.ts`: list (filter in/out), get, record with allocations, allocate later, void with
+  a reason.
+- `apps/api/src/routes/receivables.ts`: `/api/receivables`, `/api/payables` (aging as of a date, with totals),
+  statements per customer / vendor, open items for the payment form, Settings → Sales (credit-limit mode).
+- Shared zod: `packages/shared/src/sales.ts`.
+
+**Web (session 12)**
+- `/sales` (list), `/sales/new` and `/sales/<id>`: form with the customer's prices (read-only without
+  `sales.override_price`), tax column only when tax is on, payment at posting, credit-limit warning dialog;
+  posted view with totals, tax per rate, paid / credited / still owed, cost and margin (only with
+  `reports.cost_margin`), payments and returns, buttons "Print invoice", "Return goods", "Record payment".
+- `/sales/<id>/print` invoice and `/purchase-orders/<id>/print`, both marked "Layout not verified" (Q15).
+- `/sales-returns` and `/sales-returns/<id>` (started from a sale; back on the shelf or damaged).
+- `/payments`, `/payments/new` (allocation prefilled oldest first, rest on account), `/payments/<id>` (allocate
+  what is on account, void).
+- `/receivables`, `/payables` (aging), `/statement?kind=&id=` (printable). "Statement" links on the customer and
+  vendor lists; "Record payment" on posted purchases that are not paid.
+- Settings → Sales (warn / block). Nav: Sales, Customer returns, Payments, Receivables, Payables.
+
+## Acceptance criteria (docs/07)
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| T7, T8 pass | Pass | `packages/stock-engine/test/engine.int.test.ts`, `money.int.test.ts` (session 11) |
+| Aging buckets correct against hand-computed fixtures | Pass | `money.int.test.ts` (session 11); API: `apps/api/test/sales.int.test.ts` (current vs 1–30 days at +45 days, totals = balance) |
+| Credit-limit warn and block modes work | Pass | engine tests; API test (warn → confirm; block → seller refused, admin overrides); browser test (warning dialog → Post anyway; Settings → Sales) |
+| Tax-off tenants show no tax UI and no tax rows | Pass | API test (tax rate on a line refused, no `document_tax_line` rows); browser test (no Tax column); tax on: VAT 15 % → 45.00 on 300.00 |
+| Margin hidden without `reports.cost_margin` (API omits fields) | Pass | API test (sales role: no `cogsTotal`, `margin`, line `cogs`); browser test (admin sees cost and margin) |
+
+## Tests
+
+- New: `apps/api/test/sales.int.test.ts` (26 tests), `e2e/sales.e2e.ts` (9 browser steps).
+- Tenancy suite (`api.tenancy.test.ts`): every new route is covered by the generated suites (token from A on B's
+  host, B ids in URLs, list leaks with search, role matrix); 12 new body-reference cases (B customer, store, item,
+  tax rate, sale, sale line, vendor, purchase, allocation of an A payment to a B sale); receivables / payables
+  count only A; customer prices for B items return nothing. Phase 4 tables added to the B snapshot.
+- Property test: random sales returns (restock / damaged, over-returns refused), customer payments (record with
+  allocation, over-allocation refused, void) and credit sales added; new invariants: sale paid / credited totals
+  equal their sources, no payment allocates more than its amount, no return applies more than its credit.
+- Totals at the end of session 12: lint, typecheck and 1141 unit/integration tests pass locally (PG18); `e2e/sales.e2e.ts` 9/9. The full browser run followed in session 13 (below).
+
+## Session 13 (2026-11-24): full browser run and fixes
+
+- First full run of all 34 browser tests after session 12: 31 passed, 1 failed, 2 not run. Cause: the test was signed
+  out because `POST /api/auth/refresh` returned **429** (limit 60/min per IP; every full page load refreshes, and
+  the suite makes more than 60 loads a minute from one IP). The same would happen to a busy shop whose staff share one
+  internet connection. Fixed (D-122): limit 300/min per IP; the browser waits for `Retry-After` (max 10 s) and
+  retries once instead of signing the user out. API test added (`auth.int.test.ts`: 300 pass, the 301st is 429).
+- Cosmetic: tax rates, exchange rates and purchase / order unit prices no longer show every stored decimal
+  (`15.0000%` → `15%`, `8.5000` → `8.50`, `8.5050` stays `8.505`). New helpers `trimDec` / `fmtDec` in
+  `apps/web/src/lib/ui.tsx` (string operations only, no rounding), unit test `ui.test.ts`. The PO print page cut
+  4-decimal unit prices to 2 (8.5050 showed as 8.50); it now shows them in full. Unit costs keep 4 decimals on purpose.
+- After the fixes: **all 34 browser tests pass**, 1145 unit/integration tests, lint and typecheck pass locally (PG18).
+
+## Decisions made by Claude (owner may overrule)
+
+D-118 (sale prices), D-119 (Phase 4 API shape and permissions), D-120 (Phase 4 screens), D-121 (print pages), D-122 (refresh rate limit).
+
+## Open — needs the owner or a local accountant
+
+1. **Q12** withholding tax mechanics (withholding rates are refused on lines until then).
+2. **D-114** whether VAT per rate on the summed base (rounded half-up) and input-VAT recovery match Ethiopian rules.
+3. **Q15** legal invoice layout (TIN lines, wording, numbering text, e-invoice IRN / QR).
+
+## Known limits (not bugs)
+
+- Prices on a sale are the default or customer-group price; dated price lists come later (D-23).
+- No refunds to customers in R1: return credit stays on account (D-115).
+- Aging "as of" a past date uses today's allocations (D-117).

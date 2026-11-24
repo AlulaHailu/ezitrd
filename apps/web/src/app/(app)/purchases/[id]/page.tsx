@@ -29,7 +29,7 @@ import {
   type Named,
 } from '@/lib/docs';
 import { useSession } from '@/lib/session';
-import { Alerts, errorText, Field, fmtMoney } from '@/lib/ui';
+import { Alerts, errorText, Field, fmtDec, fmtMoney, trimDec } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 
 interface Purchase {
@@ -156,13 +156,13 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
   const [dueDate, setDueDate] = useState(purchase?.dueDate ?? '');
   const [invoiceNo, setInvoiceNo] = useState(purchase?.vendorInvoiceNo ?? '');
   const [currency, setCurrency] = useState(purchase?.currency ?? 'ETB');
-  const [rate, setRate] = useState(purchase?.exchangeRate ?? '1');
+  const [rate, setRate] = useState(purchase ? trimDec(purchase.exchangeRate) : '1');
   const [note, setNote] = useState(purchase?.note ?? '');
   const [lines, setLines] = useState<Line[]>(
     purchase?.lines.map((l) => ({
       itemId: l.item.id,
-      qty: l.qty,
-      unitPrice: l.unitPrice,
+      qty: trimDec(l.qty),
+      unitPrice: trimDec(l.unitPrice, 2),
       orderLineId: l.orderLineId,
       current: l.item,
     })) ?? [blankLine()],
@@ -195,13 +195,13 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
         setVendorId(order.vendor.id);
         if (order.deliverToStore) setStoreId(order.deliverToStore.id);
         setCurrency(order.currency);
-        setRate(order.exchangeRate);
+        setRate(trimDec(order.exchangeRate));
         const open = order.lines.filter((l) => dec(l.qtyRemaining).gt(0));
         setLines(
           open.map((l) => ({
             itemId: l.item.id,
-            qty: l.qtyRemaining,
-            unitPrice: l.unitPrice,
+            qty: trimDec(l.qtyRemaining),
+            unitPrice: trimDec(l.unitPrice, 2),
             orderLineId: l.id,
             current: l.item,
           })),
@@ -625,6 +625,11 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
         title={`Purchase ${docNo(p.number)}`}
         status={p.status}
       >
+        {posted && p.paymentStatus !== 'paid' && can('payments.record') && (
+          <a className="btn" href={`/payments/new?direction=out&partyId=${p.vendor.id}`}>
+            Record payment
+          </a>
+        )}
         {posted && can('returns.create') && (
           <a className="btn" href={`/purchase-returns/new?purchaseId=${p.id}`}>
             Return goods
@@ -644,7 +649,7 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
         <p style={{ margin: 0 }}>
           {p.vendor.name} · into {p.store.name} · <DateText value={p.purchaseDate} />
           {p.vendorInvoiceNo && ` · vendor invoice ${p.vendorInvoiceNo}`}
-          {p.currency !== 'ETB' && ` · ${p.currency} at ${p.exchangeRate}`}
+          {p.currency !== 'ETB' && ` · ${p.currency} at ${fmtDec(p.exchangeRate)}`}
           {p.order && (
             <>
               {' · from order '}
@@ -676,7 +681,7 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
                   {l.item.sku} — {l.item.name}
                 </td>
                 <td className="num">{l.qty}</td>
-                <td className="num">{l.unitPrice}</td>
+                <td className="num">{fmtDec(l.unitPrice, 2)}</td>
                 <td className="num">{fmtMoney(l.lineTotalBase)}</td>
                 {cost && <td className="num">{fmtMoney(l.allocatedAdditionalCost)}</td>}
                 {cost && <td className="num">{l.landedUnitCost ?? '—'}</td>}

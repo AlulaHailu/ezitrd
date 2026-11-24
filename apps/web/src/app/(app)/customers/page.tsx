@@ -156,6 +156,14 @@ export default function CustomersPage() {
                   <td>
                     {c.name}
                     {!c.isActive && <span className="pill mute"> inactive</span>}
+                    {can('reports.view') && (
+                      <>
+                        {' '}
+                        <a className="link small" href={`/statement?kind=customer&id=${c.id}`}>
+                          Statement
+                        </a>
+                      </>
+                    )}
                   </td>
                   <td>{TYPE_LABEL[c.customerType]}</td>
                   <td>{c.group?.name ?? '—'}</td>

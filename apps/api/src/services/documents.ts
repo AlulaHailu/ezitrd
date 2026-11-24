@@ -1,4 +1,4 @@
-// Helpers shared by the Phase 3 document routes (purchase orders, purchases, transfers, adjustments, returns).
+// Helpers shared by the document routes (Phase 3 purchasing and stock, Phase 4 sales and payments).
 import { sql, type TenantTx } from '@ezitrd/db';
 import type { EngineCtx } from '@ezitrd/stock-engine';
 import { badRequest, conflict, notFound } from '../http/errors';
@@ -14,9 +14,13 @@ export function canSeeCost(user: CurrentUser | null): boolean {
   return user?.permissions.has('reports.cost_margin') ?? false;
 }
 
-type RefTable = 'vendor' | 'store' | 'item' | 'purchase_order' | 'purchase' | 'batch';
+type RefTable =
+  'vendor' | 'store' | 'item' | 'purchase_order' | 'purchase' | 'batch' | 'customer' | 'tax_rate' | 'sale';
 const REF_LABEL: Record<RefTable, string> = {
   vendor: 'vendor',
+  customer: 'customer',
+  tax_rate: 'tax rate',
+  sale: 'sale',
   store: 'store',
   item: 'item',
   purchase_order: 'purchase order',
@@ -42,7 +46,14 @@ export async function assertRefs(
     .select('id')
     .where('tenant_id', '=', tenantId) // defence in depth: RLS already limits to this tenant
     .where('id', 'in', want);
-  if (opts.activeOnly && (table === 'vendor' || table === 'store' || table === 'item'))
+  if (
+    opts.activeOnly &&
+    (table === 'vendor' ||
+      table === 'store' ||
+      table === 'item' ||
+      table === 'customer' ||
+      table === 'tax_rate')
+  )
     q = q.where('is_active', '=', true);
   const found = new Set((await q.execute()).map((r) => r.id));
   const missing = want.filter((id) => !found.has(id));
@@ -53,7 +64,14 @@ export async function assertRefs(
 /** Lock a document row and check it is still a draft. 404 when it is not this tenant's. */
 export async function lockDraft(
   trx: TenantTx,
-  table: 'purchase_order' | 'purchase' | 'transfer' | 'stock_adjustment' | 'purchase_return',
+  table:
+    | 'purchase_order'
+    | 'purchase'
+    | 'transfer'
+    | 'stock_adjustment'
+    | 'purchase_return'
+    | 'sale'
+    | 'sales_return',
   tenantId: string,
   id: string,
   editable: readonly string[] = ['draft'],
@@ -90,7 +108,7 @@ export async function tenantToday(trx: TenantTx, tenantId: string): Promise<stri
 export async function namesOf(
   trx: TenantTx,
   tenantId: string,
-  table: 'vendor' | 'store',
+  table: 'vendor' | 'store' | 'customer',
   ids: (string | null)[],
 ): Promise<Map<string, string>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))];

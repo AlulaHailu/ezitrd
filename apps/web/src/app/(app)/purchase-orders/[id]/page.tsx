@@ -23,7 +23,7 @@ import {
   type Named,
 } from '@/lib/docs';
 import { useSession } from '@/lib/session';
-import { Alerts, Field, fmtMoney, useAction } from '@/lib/ui';
+import { Alerts, Field, fmtDec, fmtMoney, trimDec, useAction } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 
 interface Order {
@@ -87,13 +87,13 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
   const [expected, setExpected] = useState(order?.expectedDeliveryDate ?? '');
   const [storeId, setStoreId] = useState(order?.deliverToStore?.id ?? '');
   const [currency, setCurrency] = useState(order?.currency ?? 'ETB');
-  const [rate, setRate] = useState(order?.exchangeRate ?? '1');
+  const [rate, setRate] = useState(order ? trimDec(order.exchangeRate) : '1');
   const [note, setNote] = useState(order?.note ?? '');
   const [lines, setLines] = useState<Line[]>(
     order?.lines.map((l) => ({
       itemId: l.item.id,
-      qty: l.qtyOrdered,
-      unitPrice: l.unitPrice,
+      qty: trimDec(l.qtyOrdered),
+      unitPrice: trimDec(l.unitPrice, 2),
       current: l.item,
     })) ?? [{ itemId: '', qty: '', unitPrice: '' }],
   );
@@ -150,6 +150,11 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
         title={order ? `Purchase order ${docNo(order.number)}` : 'New purchase order'}
         status={order?.status}
       >
+        {order && (
+          <a className="btn" href={`/purchase-orders/${order.id}/print`}>
+            Print
+          </a>
+        )}
         {order?.status === 'sent' && can('purchases.create') && (
           <a className="btn" href={`/purchases/new?orderId=${order.id}`}>
             Receive goods
@@ -336,6 +341,9 @@ function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): vo
         title={`Purchase order ${docNo(order.number)}`}
         status={order.status}
       >
+        <a className="btn" href={`/purchase-orders/${order.id}/print`}>
+          Print
+        </a>
         {open && can('purchases.create') && (
           <a className="btn" href={`/purchases/new?orderId=${order.id}`}>
             Receive goods
@@ -358,7 +366,7 @@ function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): vo
             </>
           )}
           {order.deliverToStore && ` · to ${order.deliverToStore.name}`} · {order.currency}
-          {order.currency !== 'ETB' && ` at ${order.exchangeRate}`}
+          {order.currency !== 'ETB' && ` at ${fmtDec(order.exchangeRate)}`}
         </p>
         {order.note && <p className="muted">{order.note}</p>}
       </div>
@@ -382,7 +390,7 @@ function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): vo
                 <td className="num">{l.qtyOrdered}</td>
                 <td className="num">{l.qtyReceived}</td>
                 <td className="num">{l.qtyRemaining}</td>
-                <td className="num">{l.unitPrice}</td>
+                <td className="num">{fmtDec(l.unitPrice, 2)}</td>
               </tr>
             ))}
           </tbody>

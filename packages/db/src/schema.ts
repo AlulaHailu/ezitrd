@@ -133,6 +133,7 @@ export interface Customer {
   phone: string | null;
   tenant_id: string;
   tin: string | null;
+  withholds_tax: Generated<boolean>;
 }
 
 export interface CustomerGroup {
@@ -257,6 +258,8 @@ export interface Payment {
   void_reason: string | null;
   voided_at: Timestamp | null;
   voided_by: string | null;
+  withholding_base: Numeric | null;
+  withholding_rate_pct: Numeric | null;
 }
 
 export interface PaymentAllocation {
@@ -677,6 +680,8 @@ export interface Tenant {
   timezone: Generated<string>;
   trial_ends_at: Timestamp | null;
   updated_at: Generated<Timestamp>;
+  withholding_agent: Generated<boolean>;
+  withholding_goods_threshold: Numeric | null;
 }
 
 export interface TenantSetting {

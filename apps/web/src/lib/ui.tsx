@@ -84,6 +84,27 @@ export function fmtMoney(s: string | null | undefined): string {
   return `${grouped}.${frac.padEnd(2, '0').slice(0, 2)}`;
 }
 
+/**
+ * A stored decimal ("8.5000", "100.000000") without the extra trailing zeros, keeping at least `minDp` decimals:
+ * trimDec("8.5000", 2) = "8.50", trimDec("8.5050", 2) = "8.505", trimDec("15.0000") = "15". String operations only,
+ * nothing is rounded or lost. Used to prefill inputs.
+ */
+export function trimDec(s: string, minDp = 0): string {
+  if (!s.includes('.')) return minDp > 0 ? `${s}.${'0'.repeat(minDp)}` : s;
+  const [int, frac = ''] = s.split('.');
+  let f = frac.replace(/0+$/, '');
+  if (f.length < minDp) f = f.padEnd(minDp, '0');
+  return f === '' ? int! : `${int}.${f}`;
+}
+
+/** Like trimDec, with thousands separators, for showing unit prices, rates and percentages. */
+export function fmtDec(s: string | null | undefined, minDp = 0): string {
+  if (s === null || s === undefined || s === '') return '—';
+  const [int, frac] = trimDec(s, minDp).split('.');
+  const grouped = int!.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === undefined ? grouped : `${grouped}.${frac}`;
+}
+
 /** "" -> undefined, so an empty optional number field is simply not sent. */
 export const orUndef = (s: string): string | undefined => (s.trim() === '' ? undefined : s.trim());
 

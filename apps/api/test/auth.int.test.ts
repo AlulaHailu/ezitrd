@@ -91,6 +91,15 @@ describe('login', () => {
     expect(codes[10]).toBe(429);
   });
 
+  it('refresh allows 300 per minute per IP (an office shares one IP), then 429 (D-122)', async () => {
+    const ip = '10.99.99.98';
+    const codes: number[] = [];
+    for (let i = 0; i < 301; i++)
+      codes.push((await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, ip })).statusCode);
+    expect(codes.slice(0, 300).every((c) => c === 401)).toBe(true); // no cookie: refused, but not throttled
+    expect(codes[300]).toBe(429);
+  });
+
   it('an invited user cannot sign in before accepting the invite', async () => {
     const roles = (await call(env.app, { url: '/api/roles', host: t1.host, token: t1.admin.token })).json()
       .roles;

@@ -82,7 +82,7 @@ test('purchase order -> partial receipt with freight and payment -> close short'
   // Receive part of it: 6 of 10 screens, all 20 chargers.
   await page.getByRole('link', { name: 'Receive goods' }).click();
   await expect(page.getByText(/Receiving goods from order/)).toBeVisible();
-  await expect(page.getByLabel('Quantity, line 1')).toHaveValue('10.000');
+  await expect(page.getByLabel('Quantity, line 1')).toHaveValue('10'); // prefilled without extra zeros (trimDec)
   await page.getByLabel('Receiving store').selectOption({ label: 'Main store' });
   await page.getByLabel('Quantity, line 1').fill('6');
   await page.getByLabel('Vendor invoice no.').fill('INV-77');

@@ -4,10 +4,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import { sql } from '@ezitrd/db';
+import { dec } from '@ezitrd/shared';
 import {
   aging, agingBucket, allocatePayment, cancelPurchase, cancelPurchaseReturn, partyBalance, postAdjustment,
-  postPurchase, postPurchaseReturn, postSale, postSalesReturn, recordPayment, statement, StockError, voidPayment,
-  withStockRetry, type SaleOptions,
+  postPurchase, postPurchaseReturn, postSale, postSalesReturn, recordPayment, recordWithholding, statement, StockError,
+  vatSummary, voidPayment, withholdingSummary, withStockRetry, type SaleOptions,
 } from '../src';
 import {
   balanceOf, batchById, draftAdjustment, draftPurchase, draftPurchaseReturn, draftSale, draftSalesReturn,
@@ -289,7 +290,7 @@ describe('tax lines (only when the tenant turns tax on)', () => {
     expect(await taxLines(r.id)).toEqual([{ kind: 'vat', rate_pct: '15.0000', base_amount: '33.33', tax_amount: '5.00' }]);
   });
 
-  it('withholding rates are refused on lines until Q12 is answered', async () => {
+  it('withholding is not a line tax: refused on lines (it is recorded at payment, D-123)', async () => {
     await setTenant({ tax_enabled: true });
     const e = await expectStockError(sell({ storeId: fx.t.storeId, date: fx.today, lines: [{ itemId: item, qty: '1', price: '10', taxRateId: wht }] }), 'VALIDATION');
     expect(e.message).toMatch(/withholding/i);
@@ -306,6 +307,122 @@ describe('tax lines (only when the tenant turns tax on)', () => {
     expect(p).toMatchObject({ goodsTotal: '1000.00', taxTotal: '150.00', vendorPayableTotal: '1150.00' });
     expect(p.lines[0]!.landedUnitCost).toBe('100.0000');
     expect(await taxLines(p.id)).toEqual([{ kind: 'vat', rate_pct: '15.0000', base_amount: '1000.00', tax_amount: '150.00' }]);
+  });
+});
+
+describe('withholding receipts and the VAT summary (Q12, D-114, D-123)', () => {
+  let item: string;
+  let vat: string;
+  let wht3: string;
+  let wht30: string;
+  let cust: string;
+  beforeAll(async () => {
+    await setTenant({ tax_enabled: true });
+    item = await fx.item('WHT item');
+    await giveStock(item, '100', '1000');
+    cust = await fx.customer('Withholding Agent PLC', '1000000');
+    [vat, wht3, wht30] = await fx.run(async ({ trx }) => {
+      const ids: string[] = [];
+      for (const [kind, name, rate] of [['vat', 'W VAT', '15'], ['withholding', 'W 3', '3'], ['withholding', 'W 30', '30']] as const)
+        ids.push((await trx.insertInto('tax_rate').values({ tenant_id: fx.t.id, kind, name, rate_pct: rate }).returning('id').executeTakeFirstOrThrow()).id);
+      return ids as [string, string, string];
+    });
+  });
+  afterAll(() => setTenant({ tax_enabled: false }));
+
+  const creditSale = (price: string) =>
+    sell({ storeId: fx.t.storeId, date: fx.today, customerId: cust, paymentType: 'credit', dueDate: fx.days(30), lines: [{ itemId: item, qty: '1', price, taxRateId: vat }] });
+  const withhold = (docId: string, extra: { taxRateId?: string; receiptNo?: string; amount?: string; direction?: 'in' | 'out' } = {}) =>
+    fx.run((ctx) => recordWithholding(ctx, { direction: 'in', docId, date: fx.today, taxRateId: wht3, receiptNo: 'WH-0001', ...extra }));
+
+  it('the customer withheld 3% of the amount before VAT; the receipt and the cash settle the sale together', async () => {
+    const s = await creditSale('25000'); // 25,000 + 15% VAT = 28,750
+    const w = await withhold(s.id);
+    expect(w).toMatchObject({ base: '25000.00', ratePct: '3.0000', amount: '750.00' });
+    const pay = await fx.run(({ trx }) => trx.selectFrom('payment').select(['method', 'reference', 'amount', 'withholding_base', 'withholding_rate_pct']).where('id', '=', w.id).executeTakeFirstOrThrow());
+    expect(pay).toEqual({ method: 'withholding', reference: 'WH-0001', amount: '750.00', withholding_base: '25000.00', withholding_rate_pct: '3.0000' });
+    expect(await saleRow(s.id)).toMatchObject({ paid_total: '750.00', payment_status: 'partial' });
+    await fx.run((ctx) => recordPayment(ctx, { direction: 'in', partyId: cust, date: fx.today, amount: '28000', method: 'bank_transfer', allocations: [{ docId: s.id, amount: '28000' }] }));
+    expect(await saleRow(s.id)).toMatchObject({ paid_total: '28750.00', payment_status: 'paid' });
+  });
+
+  it('one withholding per document; after a void it can be recorded again', async () => {
+    const s = await creditSale('30000');
+    const w = await withhold(s.id);
+    await expectStockError(withhold(s.id, { receiptNo: 'WH-0002' }), 'INVALID_STATE');
+    await fx.run((ctx) => voidPayment(ctx, w.id, 'Wrong receipt number'));
+    expect(await saleRow(s.id)).toMatchObject({ paid_total: '0.00' });
+    const again = await withhold(s.id, { receiptNo: 'WH-0003' });
+    expect(again.amount).toBe('900.00');
+  });
+
+  it('the receipt is the fact: the amount may be typed, never more than owed; receipt number and a withholding rate are required', async () => {
+    const s = await creditSale('22000'); // owes 25,300
+    await expectStockError(withhold(s.id, { receiptNo: '  ' }), 'VALIDATION');
+    await expectStockError(withhold(s.id, { taxRateId: vat }), 'VALIDATION');
+    await expectStockError(withhold(s.id, { amount: '25300.01' }), 'VALIDATION');
+    await expectStockError(withhold(s.id, { amount: '0' }), 'VALIDATION');
+    const w = await withhold(s.id, { amount: '659.99' });
+    expect(w).toMatchObject({ amount: '659.99', base: '22000.00' });
+    // recordPayment cannot create a withholding (only recordWithholding can)
+    await expectStockError(
+      fx.run((ctx) => recordPayment(ctx, { direction: 'in', partyId: cust, date: fx.today, amount: '10', method: 'withholding' as never, allocations: [] })),
+      'VALIDATION',
+    );
+  });
+
+  it('tax off: refused', async () => {
+    const s = await creditSale('21000');
+    await setTenant({ tax_enabled: false });
+    try {
+      await expectStockError(withhold(s.id), 'VALIDATION');
+    } finally {
+      await setTenant({ tax_enabled: true });
+    }
+  });
+
+  it('the tenant withholds from a vendor (30%, no TIN) on the purchase amount before VAT', async () => {
+    const it2 = await fx.item('WHT purchase item');
+    const p = await fx.run(async (ctx) => {
+      const d = await draftPurchase(fx, ctx.trx, { storeId: fx.t.storeId, date: fx.today, lines: [{ itemId: it2, qty: '10', price: '3000' }] });
+      await ctx.trx.updateTable('purchase_line').set({ tax_rate_id: vat }).where('id', '=', d.lineIds[0]!).execute();
+      return postPurchase(ctx, d.id);
+    });
+    expect(p.vendorPayableTotal).toBe('34500.00');
+    const w = await withhold(p.id, { direction: 'out', taxRateId: wht30, receiptNo: 'OUR-001' });
+    expect(w).toMatchObject({ base: '30000.00', ratePct: '30.0000', amount: '9000.00' });
+    const row = await fx.run(({ trx }) => trx.selectFrom('purchase').select(['paid_total', 'payment_status']).where('id', '=', p.id).executeTakeFirstOrThrow());
+    expect(row).toEqual({ paid_total: '9000.00', payment_status: 'partial' });
+    // a sale id is not a purchase
+    const s = await creditSale('20000');
+    await expectStockError(withhold(s.id, { direction: 'out' }), 'VALIDATION');
+  });
+
+  it('summaries: withholding claimable (in) and owed (out), VAT output minus input; voids excluded', async () => {
+    const period = { from: fx.today, to: fx.today };
+    const w0 = await fx.run((ctx) => withholdingSummary(ctx, period));
+    const v0 = await fx.run((ctx) => vatSummary(ctx, period));
+    const s = await creditSale('40000'); // VAT 6,000
+    const w = await withhold(s.id, { receiptNo: 'SUM-1' }); // 1,200 claimable
+    const voided = await withhold((await creditSale('50000')).id, { receiptNo: 'SUM-2' }); // VAT 7,500
+    await fx.run((ctx) => voidPayment(ctx, voided.id, 'test'));
+    const it3 = await fx.item('VAT in item');
+    await fx.run(async (ctx) => {
+      const d = await draftPurchase(fx, ctx.trx, { storeId: fx.t.storeId, date: fx.today, lines: [{ itemId: it3, qty: '1', price: '10000' }] });
+      await ctx.trx.updateTable('purchase_line').set({ tax_rate_id: vat }).where('id', '=', d.lineIds[0]!).execute();
+      return postPurchase(ctx, d.id); // input VAT 1,500
+    });
+    const w1 = await fx.run((ctx) => withholdingSummary(ctx, period));
+    const v1 = await fx.run((ctx) => vatSummary(ctx, period));
+    const diff = (a: string, b: string) => dec(a).minus(dec(b)).toFixed(2);
+    expect(diff(w1.claimable, w0.claimable)).toBe('1200.00');
+    expect(diff(w1.owed, w0.owed)).toBe('0.00');
+    expect(w1.receipts.some((r) => r.id === w.id && r.receiptNo === 'SUM-1')).toBe(true);
+    expect(w1.receipts.some((r) => r.id === voided.id)).toBe(false);
+    expect(diff(v1.output, v0.output)).toBe('13500.00');
+    expect(diff(v1.input, v0.input)).toBe('1500.00');
+    expect(diff(v1.net, v0.net)).toBe('12000.00');
+    expect(v1.net).toBe(diff(v1.output, v1.input));
   });
 });
 

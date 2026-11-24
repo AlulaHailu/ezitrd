@@ -3,7 +3,7 @@
 // enters every rate itself. Turning tax off keeps the rates and the items' tax choices; they are ignored.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
-import { Alerts, errorText, Field, useAction } from '@/lib/ui';
+import { Alerts, errorText, Field, fmtDec, trimDec, useAction } from '@/lib/ui';
 
 interface Rate {
   id: string;
@@ -142,7 +142,7 @@ export function TaxSection() {
                     <tr key={r.id} className={r.isActive ? '' : 'dim'}>
                       <td>{KIND_LABEL[r.kind]}</td>
                       <td>{r.name}</td>
-                      <td className="num">{r.ratePct}</td>
+                      <td className="num">{fmtDec(r.ratePct)}</td>
                       <td>
                         <span className={`pill ${r.isActive ? 'ok' : 'mute'}`}>
                           {r.isActive ? 'active' : 'inactive'}
@@ -153,7 +153,7 @@ export function TaxSection() {
                           className="btn small"
                           onClick={() => {
                             setEditId(r.id);
-                            setEdit({ name: r.name, ratePct: r.ratePct });
+                            setEdit({ name: r.name, ratePct: trimDec(r.ratePct) });
                           }}
                         >
                           Edit

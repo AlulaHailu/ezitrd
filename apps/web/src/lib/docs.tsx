@@ -123,6 +123,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   unpaid: { label: 'Unpaid', cls: 'bad' },
   partial: { label: 'Partly paid', cls: 'warn' },
   paid: { label: 'Paid', cls: 'ok' },
+  void: { label: 'Void', cls: 'bad' },
 };
 
 export function StatusPill({ status }: { status: string }) {
@@ -441,6 +442,11 @@ function Flash({ quiet }: { quiet: boolean }) {
   );
 }
 
+/** Show a message on the next document screen (after a navigation or a switch from form to view). */
+export function carryMessage(kind: 'notice' | 'error', msg: string): void {
+  pending = { kind, msg };
+}
+
 export function useDocFlow<T extends { id: string; status: string }>(
   base: string,
   existing: T | null,
@@ -555,5 +561,79 @@ export function CancelledNote({ c }: { c: Cancellation | null | undefined }) {
       Cancelled <DateText value={c.at} time />
       {c.by && ` by ${c.by}`}: {c.reason}. Its stock movements were reversed; the number is kept.
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4 (sales and money)
+// ---------------------------------------------------------------------------
+export interface CustomerRef extends Named {
+  isActive: boolean;
+  creditLimit: string;
+  paymentTermsDays: number;
+}
+
+export const useCustomers = (enabled = true) =>
+  useList<CustomerRef>(
+    '/api/customers?limit=500',
+    (b) => (b as { customers: CustomerRef[] }).customers.filter((c) => c.isActive),
+    enabled,
+  );
+
+export interface TaxRateRef extends Named {
+  kind: string;
+  ratePct: string;
+  isActive: boolean;
+}
+
+/** Tax rates for document lines; empty (and taxEnabled false) while tax is off (D-90). */
+export function useTaxRates(enabled = true) {
+  const [state, setState] = useState<{ taxEnabled: boolean; rates: TaxRateRef[] }>({
+    taxEnabled: false,
+    rates: [],
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    api<{ taxEnabled: boolean; rates: TaxRateRef[] }>('/api/tax-rates')
+      .then((b) => setState({ taxEnabled: b.taxEnabled, rates: b.rates.filter((r) => r.isActive) }))
+      .catch(() => undefined);
+  }, [enabled]);
+  return state;
+}
+
+export const PAYMENT_METHOD_LABEL: Record<string, string> = {
+  cash: 'Cash',
+  bank_transfer: 'Bank transfer',
+  mobile_money: 'Mobile money',
+  cheque: 'Cheque',
+  other: 'Other',
+};
+
+export function MethodSelect({
+  value,
+  onChange,
+  label = 'Method',
+}: {
+  value: string;
+  onChange(v: string): void;
+  label?: string;
+}) {
+  return (
+    <select className="in" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      {Object.entries(PAYMENT_METHOD_LABEL).map(([k, v]) => (
+        <option key={k} value={k}>
+          {v}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Banner for printable documents until the owner has checked the layout against Ethiopian rules (Q15). */
+export function LayoutNotVerified() {
+  return (
+    <p className="no-print muted" role="note">
+      Layout not verified: the legal content of invoices (Q15) is still open. Use for internal checks only.
+    </p>
   );
 }

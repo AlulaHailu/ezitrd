@@ -106,9 +106,22 @@ function toError(status: number, body: unknown): ApiError {
   return new ApiError(status, e?.code ?? 'ERROR', e?.message ?? `Request failed (${status})`, e?.details);
 }
 
+/**
+ * POST /api/auth/refresh. A 429 (too many requests from this IP) is not "signed out": the token was not used, so we
+ * wait as long as the server asks (at most 10 s) and try once more (D-122).
+ */
+async function postRefresh(): Promise<Response> {
+  const send = () => fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' });
+  const res = await send();
+  if (res.status !== 429) return res;
+  const wait = Math.min(Math.max(Number.parseInt(res.headers.get('retry-after') ?? '1', 10) || 1, 1), 10);
+  await new Promise((r) => setTimeout(r, wait * 1000));
+  return send();
+}
+
 /** One refresh at a time, even if many requests hit 401 together (parallel refreshes would trip reuse detection). */
 export function refreshSession(): Promise<SessionPayload | null> {
-  refreshing ??= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+  refreshing ??= postRefresh()
     .then(async (res) => {
       const body = await parse(res);
       if (!res.ok && errorCode(body) === 'SESSION_IDLE') {

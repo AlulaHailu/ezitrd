@@ -1,5 +1,7 @@
-// Property tests (docs/04): random sequences of purchases, sales, transfers, returns and adjustments must keep
-// the invariants I1, I2 (v_stock_balance_mismatch empty), I4, I5, I10 and match an in-memory model of on-hand.
+// Property tests (docs/04): random sequences of purchases, sales (cash and credit), transfers, purchase and sales
+// returns, adjustments, cancels and customer payments (record / allocate / void) must keep the invariants I1, I2
+// (v_stock_balance_mismatch empty), I4, I5, I10 (purchases and sales: paid / credited recomputed from their
+// sources) and match an in-memory model of on-hand.
 // Seeded PRNG: a failure prints the seed and step, so it can be replayed exactly.
 import { afterAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
@@ -7,9 +9,9 @@ import { sql } from '@ezitrd/db';
 import { D, qty, type Dec } from '@ezitrd/shared';
 import {
   cancelAdjustment, cancelPurchase, cancelPurchaseReturn, cancelTransfer, dispatchTransfer, postAdjustment, postPurchase, postPurchaseReturn, postSale, receiveTransfer,
-  StockError, withStockRetry,
+  postSalesReturn, recordPayment, voidPayment, StockError, withStockRetry,
 } from '../src';
-import { draftAdjustment, draftPurchase, draftPurchaseReturn, draftSale, draftTransfer, makeFx, type Fx } from './fixtures';
+import { draftAdjustment, draftPurchase, draftPurchaseReturn, draftSale, draftSalesReturn, draftTransfer, makeFx, type Fx } from './fixtures';
 
 const db = inject('testDb');
 const STEPS = 120;
@@ -49,6 +51,16 @@ async function checkInvariants(fx: Fx, model: Map<string, Dec>, where: string) {
       i10: await q(sql`SELECT p.id FROM purchase p WHERE p.status = 'posted'
                       AND p.paid_total <> (SELECT coalesce(sum(amount),0) FROM payment_allocation WHERE purchase_id = p.id)`),
       // every movement is valued at its batch's cost; every balance sits in its batch's store
+      // I10 (sales): paid_total = Σ allocations of POSTED payments; credited_total = Σ applied credit of posted returns
+      i10s: await q(sql`SELECT s.id FROM sale s WHERE s.status = 'posted' AND (
+                       s.paid_total <> (SELECT coalesce(sum(a.amount),0) FROM payment_allocation a JOIN payment p ON p.id = a.payment_id
+                                         WHERE a.sale_id = s.id AND p.status = 'posted')
+                       OR s.credited_total <> (SELECT coalesce(sum(r.applied_total),0) FROM sales_return r
+                                                WHERE r.sale_id = s.id AND r.status = 'posted')
+                       OR s.paid_total + s.credited_total > s.grand_total)`),
+      // a payment never allocates more than its amount; a return never applies more than its credit
+      over: await q(sql`SELECT p.id FROM payment p WHERE p.amount < (SELECT coalesce(sum(amount),0) FROM payment_allocation WHERE payment_id = p.id)
+                        UNION ALL SELECT r.id FROM sales_return r WHERE r.applied_total > r.credit_total`),
       cost: await q(sql`SELECT m.id FROM stock_movement m JOIN batch b ON b.id = m.batch_id
                        WHERE m.unit_cost <> b.unit_cost OR m.store_id <> b.store_id`),
       // children keep FIFO age and never get cheaper than the parent
@@ -62,6 +74,8 @@ async function checkInvariants(fx: Fx, model: Map<string, Dec>, where: string) {
   expect({ ...ctx, v: r.i4 }).toEqual({ ...ctx, v: [] });
   expect({ ...ctx, v: r.i5 }).toEqual({ ...ctx, v: [] });
   expect({ ...ctx, v: r.i10 }).toEqual({ ...ctx, v: [] });
+  expect({ ...ctx, v: r.i10s }).toEqual({ ...ctx, v: [] });
+  expect({ ...ctx, v: r.over }).toEqual({ ...ctx, v: [] });
   expect({ ...ctx, v: r.cost }).toEqual({ ...ctx, v: [] });
   expect({ ...ctx, v: r.child }).toEqual({ ...ctx, v: [] });
   const db = new Map((r.onHand as { store_id: string; item_id: string; q: string }[]).map((x) => [`${x.store_id}|${x.item_id}`, qty(x.q)]));
@@ -101,7 +115,7 @@ describe('property: random stock sequences keep the invariants', () => {
       }
 
       for (let step = 0; step < STEPS; step++) {
-        const op = pick(['purchase', 'purchase', 'sale', 'sale', 'transfer', 'adjust', 'return', 'cancel']);
+        const op = pick(['purchase', 'purchase', 'sale', 'sale', 'transfer', 'adjust', 'adjust', 'return', 'cancel', 'sreturn', 'payment']);
         const date = fx.days(-int(0, 6));
         const where = `step ${step} ${op}`;
         const store = pick(stores);
@@ -122,7 +136,15 @@ describe('property: random stock sequences keep the invariants', () => {
           const need = new Map<string, Dec>();
           for (const l of lines) need.set(l.itemId, (need.get(l.itemId) ?? new D(0)).plus(l.qty));
           const ok = [...need].every(([i, q]) => get(store, i).greaterThanOrEqualTo(q));
-          const done = await attempt(ok, where, () => fx.run(async (ctx) => postSale(ctx, await draftSale(fx, ctx.trx, { storeId: store, date, lines }))));
+          // Credit sales go over the fixture customer's limit (0): warn mode, confirmed (D-112).
+          const credit = rnd() < 0.5;
+          const done = await attempt(ok, where, () =>
+            fx.run(async (ctx) =>
+              postSale(ctx, await draftSale(fx, ctx.trx, { storeId: store, date, lines, paymentType: credit ? 'credit' : 'cash', dueDate: credit ? date : undefined }), {
+                confirmOverLimit: true,
+              }),
+            ),
+          );
           if (done) for (const l of lines) add(store, l.itemId, new D(l.qty).negated());
         } else if (op === 'transfer') {
           const to = stores.find((s) => s !== store)!;
@@ -157,6 +179,65 @@ describe('property: random stock sequences keep the invariants', () => {
             ),
           );
           if (done) add(store, itemId, up ? q : new D(q).negated());
+        } else if (op === 'sreturn') {
+          // Return part of a posted sale line (sometimes more than is left: refused). Restocked goods go back to the
+          // return store (= the sale's store); damaged ones do not (D-113).
+          const lines = await fx.run(async ({ trx }) =>
+            (await sql<{ sale_id: string; store_id: string; item_id: string; pos: number; left: string }>`
+              SELECT s.id AS sale_id, s.store_id, sl.item_id,
+                     (row_number() OVER (PARTITION BY s.id ORDER BY sl.line_no, sl.id) - 1)::int AS pos,
+                     (sl.qty - coalesce((SELECT sum(rl.qty) FROM sales_return_line rl JOIN sales_return r ON r.id = rl.return_id
+                                          WHERE rl.sale_line_id = sl.id AND r.status = 'posted'), 0))::text AS left
+              FROM sale s JOIN sale_line sl ON sl.sale_id = s.id WHERE s.status = 'posted' ORDER BY s.id, sl.line_no, sl.id`.execute(trx)).rows,
+          );
+          const open = lines.filter((l) => new D(l.left).greaterThan(0));
+          if (open.length === 0) continue;
+          const l = pick(open);
+          const over = rnd() < 0.2;
+          const q = over ? qty(new D(l.left).plus('0.001')) : qty(new D(l.left).times(rnd()).toDecimalPlaces(3, D.ROUND_DOWN).plus('0.001').clampedTo('0.001', l.left));
+          const restock = rnd() < 0.7;
+          const done = await attempt(
+            !over,
+            where,
+            () =>
+              fx.run(async (ctx) =>
+                postSalesReturn(ctx, await draftSalesReturn(fx, ctx.trx, { saleId: l.sale_id, storeId: l.store_id, date: fx.today, lines: [{ saleLine: l.pos, qty: q, restock }] })),
+              ),
+            'VALIDATION',
+          );
+          if (done && restock) add(l.store_id, l.item_id, q);
+        } else if (op === 'payment') {
+          // Customer money: void a posted payment, or record one allocated to an open sale (sometimes over what it
+          // owes: refused) with the rest on account (D-115, D-116).
+          const pays = await fx.run(async ({ trx }) =>
+            (await sql<{ id: string }>`SELECT id FROM payment WHERE direction = 'in' AND status = 'posted' ORDER BY id`.execute(trx)).rows,
+          );
+          if (pays.length > 0 && rnd() < 0.3) {
+            const pId = pick(pays).id;
+            await attempt(true, `${where} void`, () => fx.run((ctx) => voidPayment(ctx, pId, `property ${step}`)));
+            continue;
+          }
+          const open = await fx.run(async ({ trx }) =>
+            (await sql<{ id: string; owed: string }>`
+              SELECT id, (grand_total - paid_total - credited_total)::text AS owed FROM sale
+              WHERE status = 'posted' AND grand_total - paid_total - credited_total > 0 ORDER BY id`.execute(trx)).rows,
+          );
+          const doc = open.length > 0 ? pick(open) : null;
+          const over = !!doc && rnd() < 0.2;
+          const alloc = doc ? (over ? new D(doc.owed).plus('0.01') : new D(doc.owed).times(rnd()).toDecimalPlaces(2, D.ROUND_DOWN).plus('0.01').clampedTo('0.01', doc.owed)) : null;
+          const total = (alloc ?? new D(0)).plus(amount(0, 50)).toFixed(2);
+          await attempt(
+            !over,
+            where,
+            () =>
+              fx.run((ctx) =>
+                recordPayment(ctx, {
+                  direction: 'in', partyId: fx.customerId, date, amount: total, method: 'cash',
+                  allocations: doc && alloc ? [{ docId: doc.id, amount: alloc.toFixed(2) }] : [],
+                }),
+              ),
+            'VALIDATION',
+          );
         } else if (op === 'cancel') {
           // Cancel a random posted purchase / adjustment / return. Predicted refusal: a payment on the purchase, or
           // a batch it created no longer holds the full quantity in that store (D-106, D-107).
@@ -202,6 +283,17 @@ describe('property: random stock sequences keep the invariants', () => {
       expect(kinds).toEqual(expect.arrayContaining(['adjustment_in', 'adjustment_out', 'purchase_in', 'purchase_return_out', 'sale_out', 'transfer_in', 'transfer_out']));
       const cancelled = await fx.run(async ({ trx }) => (await sql<{ n: string }>`SELECT count(DISTINCT doc_id)::text AS n FROM stock_movement WHERE reverses_movement_id IS NOT NULL AND doc_type <> 'transfer'`.execute(trx)).rows[0]!.n);
       expect(Number(cancelled), `seed ${seed}: posted documents cancelled`).toBeGreaterThan(0);
+      const money = await fx.run(async ({ trx }) =>
+        (await sql<{ ret: number; pays: number; voids: number; credit: number }>`
+          SELECT (SELECT count(*) FROM sales_return WHERE status = 'posted')::int AS ret,
+                 (SELECT count(*) FROM payment WHERE direction = 'in' AND status = 'posted')::int AS pays,
+                 (SELECT count(*) FROM payment WHERE status = 'void')::int AS voids,
+                 (SELECT count(*) FROM sale WHERE status = 'posted' AND payment_type = 'credit')::int AS credit`.execute(trx)).rows[0]!,
+      );
+      expect(money.ret, `seed ${seed}: sales returns`).toBeGreaterThan(0);
+      expect(money.pays, `seed ${seed}: payments`).toBeGreaterThan(0);
+      expect(money.voids, `seed ${seed}: voids`).toBeGreaterThan(0);
+      expect(money.credit, `seed ${seed}: credit sales`).toBeGreaterThan(0);
     });
   }
 });

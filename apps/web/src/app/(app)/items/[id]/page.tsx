@@ -9,7 +9,7 @@ import { NoAccess } from '@/components/NoAccess';
 import { api } from '@/lib/api';
 import { flattenTree, indent, type Attribute, type Category, type CategoryDetail } from '@/lib/categories';
 import { useSession } from '@/lib/session';
-import { Alerts, errorText, Field, useAction } from '@/lib/ui';
+import { Alerts, errorText, Field, fmtDec, useAction } from '@/lib/ui';
 import { DateInput } from '@/lib/dates';
 
 interface Unit {
@@ -278,7 +278,7 @@ export default function ItemPage() {
                       <option value="">None</option>
                       {usableRates.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {r.name} ({r.ratePct}%)
+                          {r.name} ({fmtDec(r.ratePct)}%)
                         </option>
                       ))}
                     </select>

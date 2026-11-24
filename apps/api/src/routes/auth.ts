@@ -264,7 +264,9 @@ export const authRoutes: RouteDef[] = [
     url: '/api/auth/refresh',
     auth: 'public',
     allowWhenReadOnly: true,
-    rateLimit: { max: 60, timeWindow: '1 minute' },
+    // Per IP. Every full page load refreshes once, and an office of many users shares one IP, so this only stops
+    // floods; guessing a 32-byte refresh token is not feasible anyway (D-122).
+    rateLimit: { max: 300, timeWindow: '1 minute' },
     async handler(ctx) {
       const { trx, tenant, deps, req, reply } = ctx;
       const presented = req.cookies[REFRESH_COOKIE];
