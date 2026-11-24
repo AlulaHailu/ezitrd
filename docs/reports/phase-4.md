@@ -65,9 +65,15 @@ web screens and the browser tests. No new migration in session 12.
   4-decimal unit prices to 2 (8.5050 showed as 8.50); it now shows them in full. Unit costs keep 4 decimals on purpose.
 - After the fixes: **all 34 browser tests pass**, 1145 unit/integration tests, lint and typecheck pass locally (PG18).
 
+## Session 13, continued: owner answered the tax questions
+
+- Q12 withholding resolved (D-123); input-VAT recovery D-114a; Q15 invoice printing deferred by the owner.
+- Engine built test first: migration 0015, `recordWithholding`, `withholdingSummary`, `vatSummary` (6 tests in `money.int.test.ts`). 1151 tests pass.
+- **Not built yet:** API routes, screens and browser test for withholding receipts and the tax summary (see CLAUDE.md "Next session").
+
 ## Decisions made by Claude (owner may overrule)
 
-D-118 (sale prices), D-119 (Phase 4 API shape and permissions), D-120 (Phase 4 screens), D-121 (print pages), D-122 (refresh rate limit).
+D-118 (sale prices), D-119 (Phase 4 API shape and permissions), D-120 (Phase 4 screens), D-121 (print pages), D-122 (refresh rate limit), D-123 (withholding receipts).
 
 ## Open — needs the owner or a local accountant
 

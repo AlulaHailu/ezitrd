@@ -120,4 +120,5 @@ Bank/cash accounts and a general ledger (EziTrd tracks receivables/payables, not
 - `sales_return_line_batch (return_line_id, source_batch_id, new_batch_id NULL when not restocked, qty, unit_cost)`: which sale slices a return matched (D-113). RLS on.
 - CHECK: a posted `sales_return` has a `sale_id`.
 - `payment.voided_at`, `voided_by`, `void_reason` (required when void, D-116).
+- `payment.method` may be `withholding` (0015, D-123): then `reference` (receipt number), `withholding_base` and `withholding_rate_pct` are required; written only by the engine's `recordWithholding`. `tenant.withholding_agent`, `tenant.withholding_goods_threshold`, `customer.withholds_tax`.
 - `purchase_line.tax_rate_id`, `tax_amount` (D-114).

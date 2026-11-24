@@ -43,7 +43,10 @@ const docOf = (direction: PaymentDirection): MoneyDoc => (direction === 'in' ? '
 /** Insert the payment row only (no allocations). Used by recordPayment and by payment at sale / purchase. */
 export async function insertPayment(
   ctx: EngineCtx,
-  p: Omit<PaymentInput, 'allocations' | 'method'> & { method: StoredPaymentMethod },
+  p: Omit<PaymentInput, 'allocations' | 'method'> & {
+    method: StoredPaymentMethod;
+    withholding?: { base: string; ratePct: string }; // required with method 'withholding' (DB CHECK)
+  },
 ): Promise<{ id: string; number: string }> {
   const number = await nextNumber(ctx, 'PAY');
   const row = await ctx.trx
@@ -59,6 +62,8 @@ export async function insertPayment(
       method: p.method,
       reference: p.reference ?? null,
       note: p.note ?? null,
+      withholding_base: p.withholding?.base ?? null,
+      withholding_rate_pct: p.withholding?.ratePct ?? null,
       created_by: ctx.userId,
     })
     .returning('id')

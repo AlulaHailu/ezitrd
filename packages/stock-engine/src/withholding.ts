@@ -99,13 +99,8 @@ export async function recordWithholding(ctx: EngineCtx, input: WithholdingInput)
     method: 'withholding',
     reference: receiptNo,
     note: input.note ?? null,
+    withholding: { base: money(base), ratePct: rate.rate_pct },
   });
-  await ctx.trx
-    .updateTable('payment')
-    .set({ withholding_base: money(base), withholding_rate_pct: rate.rate_pct })
-    .where('tenant_id', '=', ctx.tenantId)
-    .where('id', '=', pay.id)
-    .execute();
   await ctx.trx
     .insertInto('payment_allocation')
     .values({
