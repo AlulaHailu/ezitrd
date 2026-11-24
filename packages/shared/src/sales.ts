@@ -110,6 +110,29 @@ export const paymentListQuery = docListQuery.extend({
 });
 export type RecordPaymentBody = z.infer<typeof recordPaymentBody>;
 
+// ---- Withholding receipts (D-123) ----
+export const recordWithholdingBody = z
+  .object({
+    /** in: a customer withheld from our sale; out: we withheld from our vendor's purchase. */
+    direction: z.enum(PAYMENT_DIRECTIONS),
+    /** A posted sale (in) or purchase (out). */
+    docId: uuid,
+    date: dateStr,
+    /** A tax rate of kind 'withholding'. */
+    taxRateId: uuid,
+    receiptNo: z.string().trim().min(1, 'Enter the receipt number').max(100),
+    /** Omitted = amount before VAT x rate. */
+    amount: posMoneyStr.optional(),
+    note: optText(1000),
+  })
+  .strict();
+export type RecordWithholdingBody = z.infer<typeof recordWithholdingBody>;
+
+/** Tax summary period (D-114a, D-123). */
+export const taxReportQuery = z
+  .object({ from: dateStr, to: dateStr })
+  .refine((q) => q.from <= q.to, { message: '"From" must be on or before "to"', path: ['to'] });
+
 // ---- Receivables / payables ----
 export const agingQuery = z.object({ asOf: dateStr.optional() });
 export const statementQuery = z.object({ from: dateStr, to: dateStr });

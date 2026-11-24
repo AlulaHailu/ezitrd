@@ -2,15 +2,15 @@
 // Signed-in shell: left nav (only what this user may use), header with tenant and user, "Powered by EziTrd".
 // Hiding nav items is cosmetic; the API refuses anything the user may not do.
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { IdleGuard } from '@/components/IdleGuard';
-import { setIdleHandler } from '@/lib/api';
+import { api, setIdleHandler } from '@/lib/api';
 import { useBranding } from '@/lib/branding';
 import { safeNext, signOutIdle } from '@/lib/idle';
 import { useSession } from '@/lib/session';
 
-// An entry shows when the user has ANY of its permissions.
-const NAV: { href: string; label: string; anyOf: string[] }[] = [
+// An entry shows when the user has ANY of its permissions (and, for `tax` entries, only while tax is on, D-42).
+const NAV: { href: string; label: string; anyOf: string[]; tax?: boolean }[] = [
   { href: '/dashboard', label: 'Dashboard', anyOf: ['dashboard.view'] },
   { href: '/items', label: 'Items', anyOf: ['items.view'] },
   { href: '/sales', label: 'Sales', anyOf: ['sales.view'] },
@@ -18,6 +18,7 @@ const NAV: { href: string; label: string; anyOf: string[] }[] = [
   { href: '/payments', label: 'Payments', anyOf: ['payments.view'] },
   { href: '/receivables', label: 'Receivables', anyOf: ['reports.view'] },
   { href: '/payables', label: 'Payables', anyOf: ['reports.view'] },
+  { href: '/tax-summary', label: 'Tax summary', anyOf: ['reports.view'], tax: true },
   { href: '/purchase-orders', label: 'Orders', anyOf: ['orders.view'] },
   { href: '/purchases', label: 'Purchases', anyOf: ['purchases.view'] },
   { href: '/stock', label: 'Stock', anyOf: ['stock.view'] },
@@ -42,6 +43,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   // found on page load also lands on "signed out after 15 minutes of inactivity".
   useEffect(() => setIdleHandler(signOutIdle), []);
 
+  // Tax on/off decides whether tax entries show; read once per signed-in user (path change re-reads it, so
+  // turning tax on in Settings shows the entry on the next page).
+  const [taxOn, setTaxOn] = useState(false);
+  const signedIn = !!session;
+  useEffect(() => {
+    if (!signedIn) return;
+    api<{ taxEnabled: boolean }>('/api/me')
+      .then((m) => setTaxOn(m.taxEnabled))
+      .catch(() => undefined);
+  }, [signedIn, path]);
+
   useEffect(() => {
     if (loading || session) return;
     const next = safeNext(window.location.pathname + window.location.search);
@@ -61,7 +73,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <span>{name}</span>
         </div>
         <nav className="nav">
-          {NAV.filter((n) => n.anyOf.some((p) => can(p))).map((n) => (
+          {NAV.filter((n) => n.anyOf.some((p) => can(p)) && (!n.tax || taxOn)).map((n) => (
             <a
               key={n.href}
               href={n.href}

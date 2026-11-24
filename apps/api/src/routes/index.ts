@@ -18,6 +18,7 @@ import { storeRoutes } from './stores';
 import { taxRoutes } from './tax';
 import { transferRoutes } from './transfers';
 import { userRoutes } from './users';
+import { withholdingRoutes } from './withholding';
 
 /** Every API route. Tests are generated from this list (cross-tenant and role-matrix suites). */
 export const ALL_ROUTES: RouteDef[] = [
@@ -40,4 +41,5 @@ export const ALL_ROUTES: RouteDef[] = [
   ...salesReturnRoutes,
   ...paymentRoutes,
   ...receivableRoutes,
+  ...withholdingRoutes,
 ];

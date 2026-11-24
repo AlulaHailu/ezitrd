@@ -64,6 +64,11 @@ export async function recordWithholding(ctx: EngineCtx, input: WithholdingInput)
   const receiptNo = input.receiptNo.trim();
   if (receiptNo.length === 0 || receiptNo.length > 100) throw validation('The withholding receipt number is required');
   await checkPostingDate(ctx, input.date);
+  if (input.direction === 'out') {
+    // Only a withholding agent may keep tax back from its vendors (D-124).
+    const t = await ctx.trx.selectFrom('tenant').select('withholding_agent').where('id', '=', ctx.tenantId).executeTakeFirstOrThrow();
+    if (!t.withholding_agent) throw validation('Turn on "We withhold tax from vendors" in Settings → Tax first');
+  }
 
   const rate = await ctx.trx
     .selectFrom('tax_rate')

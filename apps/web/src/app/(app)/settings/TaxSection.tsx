@@ -22,12 +22,31 @@ export function TaxSection() {
   const [form, setForm] = useState({ kind: 'vat' as Rate['kind'], name: '', ratePct: '' });
   const [editId, setEditId] = useState<string | null>(null);
   const [edit, setEdit] = useState({ name: '', ratePct: '' });
+  // D-123: withholding settings (only shown while tax is on).
+  const [agent, setAgent] = useState(false);
+  const [threshold, setThreshold] = useState('');
 
   const load = useCallback(async () => {
-    const r = await api<{ taxEnabled: boolean; rates: Rate[] }>('/api/tax-rates');
+    const r = await api<{
+      taxEnabled: boolean;
+      rates: Rate[];
+      withholdingAgent?: boolean;
+      withholdingGoodsThreshold?: string | null;
+    }>('/api/tax-rates');
     setEnabled(r.taxEnabled);
     setRates(r.rates);
+    setAgent(r.withholdingAgent ?? false);
+    setThreshold(r.withholdingGoodsThreshold ? trimDec(r.withholdingGoodsThreshold) : '');
   }, []);
+
+  async function saveWithholding(e: FormEvent) {
+    e.preventDefault();
+    const body = { withholdingAgent: agent, withholdingGoodsThreshold: threshold.trim() || null };
+    if (
+      await act.run(() => api('/api/settings/tax', { method: 'PATCH', body }), 'Withholding settings saved.')
+    )
+      await load();
+  }
   useEffect(() => {
     load().catch((e) => setError(errorText(e)));
   }, [load, setError]);
@@ -214,6 +233,38 @@ export function TaxSection() {
               />
             </Field>
             <button className="btn">Add rate</button>
+          </form>
+          <form className="stack" onSubmit={saveWithholding} aria-label="Withholding settings">
+            <h3 className="h" style={{ margin: 0 }}>
+              Withholding
+            </h3>
+            <p className="muted" style={{ margin: 0 }}>
+              Withholding is recorded as a receipt on a posted sale or purchase, not as a line tax. Add the
+              withholding rates above (kind &quot;Withholding&quot;). Check rates and amounts with your
+              accountant.
+            </p>
+            <label className="row" style={{ alignItems: 'center', gap: 8 }}>
+              <input type="checkbox" checked={agent} onChange={(e) => setAgent(e.target.checked)} />
+              We withhold tax from vendors (we are a withholding agent)
+            </label>
+            <div className="row">
+              <Field
+                label="Suggest a receipt when the amount before VAT is above (ETB)"
+                grow={false}
+                width={360}
+              >
+                <input
+                  className="in"
+                  inputMode="decimal"
+                  placeholder="Empty = never suggest"
+                  value={threshold}
+                  onChange={(e) => setThreshold(e.target.value)}
+                />
+              </Field>
+              <button className="btn" disabled={act.busy}>
+                Save withholding settings
+              </button>
+            </div>
           </form>
         </>
       )}

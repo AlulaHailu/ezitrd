@@ -20,7 +20,7 @@ import {
   useVendors,
 } from '@/lib/docs';
 import { useSession } from '@/lib/session';
-import { Alerts, errorText, Field, fmtMoney, useAction } from '@/lib/ui';
+import { Alerts, errorText, Field, fmtDec, fmtMoney, useAction } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 
 interface Payment {
@@ -33,6 +33,7 @@ interface Payment {
   amount: string;
   method: string;
   reference: string | null;
+  withholding?: { base: string; ratePct: string } | null;
   note: string | null;
   allocated: string;
   unallocated: string;
@@ -372,7 +373,10 @@ function PaymentView({ p, onChanged }: { p: Payment; onChanged(p: Payment): void
         <p style={{ margin: 0 }}>
           {p.direction === 'in' ? 'Money in from ' : 'Money out to '}
           {p.party.name} · <DateText value={p.date} /> · {PAYMENT_METHOD_LABEL[p.method] ?? p.method}
-          {p.reference && ` · ref ${p.reference}`} · ETB <strong>{fmtMoney(p.amount)}</strong>
+          {p.reference && (p.withholding ? ` · receipt ${p.reference}` : ` · ref ${p.reference}`)} · ETB{' '}
+          <strong>{fmtMoney(p.amount)}</strong>
+          {p.withholding &&
+            ` · ${fmtDec(p.withholding.ratePct)}% of ETB ${fmtMoney(p.withholding.base)} before VAT`}
         </p>
         {p.note && <p className="muted">{p.note}</p>}
       </div>

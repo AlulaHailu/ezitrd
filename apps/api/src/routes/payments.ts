@@ -73,6 +73,9 @@ export async function getPayment(trx: TenantTx, tenantId: string, id: string) {
     method: p.method,
     reference: p.reference,
     note: p.note,
+    /** Withholding receipts only (D-123): the amount before VAT and the rate it was worked out with. */
+    withholding:
+      p.method === 'withholding' ? { base: p.withholding_base!, ratePct: p.withholding_rate_pct! } : null,
     allocated: money(allocated),
     // A void payment has nothing on account: its allocations stay as history only (D-116).
     unallocated: p.status === 'posted' ? money(dec(p.amount).minus(allocated)) : '0.00',

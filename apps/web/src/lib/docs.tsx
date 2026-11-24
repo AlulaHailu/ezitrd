@@ -607,7 +607,10 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   mobile_money: 'Mobile money',
   cheque: 'Cheque',
   other: 'Other',
+  withholding: 'Withholding receipt',
 };
+/** Methods a user can pick on the payment forms (withholding receipts have their own form on the document, D-123). */
+const PICKABLE_METHODS = Object.entries(PAYMENT_METHOD_LABEL).filter(([k]) => k !== 'withholding');
 
 export function MethodSelect({
   value,
@@ -620,7 +623,7 @@ export function MethodSelect({
 }) {
   return (
     <select className="in" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      {Object.entries(PAYMENT_METHOD_LABEL).map(([k, v]) => (
+      {PICKABLE_METHODS.map(([k, v]) => (
         <option key={k} value={k}>
           {v}
         </option>

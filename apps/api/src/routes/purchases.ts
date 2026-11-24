@@ -32,6 +32,8 @@ import {
   namesOf,
 } from '../services/documents';
 import { likePattern } from '../services/list';
+import { taxEnabled } from './items';
+import { withholdingInfo } from './withholding';
 
 const idParams = z.object({ id: uuid });
 
@@ -48,8 +50,11 @@ export async function getPurchase(trx: TenantTx, tenantId: string, id: string, u
     .leftJoin('batch as b', (j) =>
       j.onRef('b.tenant_id', '=', 'l.tenant_id').onRef('b.id', '=', 'l.batch_id'),
     )
+    .leftJoin('tax_rate as t', (j) =>
+      j.onRef('t.tenant_id', '=', 'l.tenant_id').onRef('t.id', '=', 'l.tax_rate_id'),
+    )
     .selectAll('l')
-    .select('b.batch_no')
+    .select(['b.batch_no', 't.name as tax_name', 't.rate_pct as tax_rate_pct'])
     .where('l.tenant_id', '=', tenantId)
     .where('l.purchase_id', '=', id)
     .orderBy('l.line_no')
@@ -89,6 +94,25 @@ export async function getPurchase(trx: TenantTx, tenantId: string, id: string, u
     tenantId,
     lines.map((l) => l.item_id),
   );
+  const taxLines = await trx
+    .selectFrom('document_tax_line')
+    .select(['kind', 'rate_pct', 'base_amount', 'tax_amount'])
+    .where('tenant_id', '=', tenantId)
+    .where('doc_type', '=', 'purchase')
+    .where('doc_id', '=', id)
+    .orderBy('rate_pct')
+    .execute();
+  const payments = await trx
+    .selectFrom('payment_allocation as a')
+    .innerJoin('payment as pm', (j) =>
+      j.onRef('pm.tenant_id', '=', 'a.tenant_id').onRef('pm.id', '=', 'a.payment_id'),
+    )
+    .select(['pm.id', 'pm.number', 'pm.payment_date', 'pm.method', 'pm.reference', 'pm.status', 'a.amount'])
+    .where('a.tenant_id', '=', tenantId)
+    .where('a.purchase_id', '=', id)
+    .orderBy('pm.payment_date')
+    .orderBy('pm.number')
+    .execute();
   const cost = canSeeCost(user);
   const isDraft = p.status === 'draft';
   const draftGoods = lines.reduce((s: Dec, l) => s.plus(l.line_total_base), new D(0));
@@ -109,9 +133,32 @@ export async function getPurchase(trx: TenantTx, tenantId: string, id: string, u
     // While a draft, totals are a preview from the saved lines; posting fixes them.
     goodsTotal: isDraft ? money(draftGoods) : p.goods_total,
     additionalCostTotal: isDraft ? money(draftCosts) : p.additional_cost_total,
+    taxTotal: p.tax_total,
     vendorPayableTotal: p.vendor_payable_total,
     paidTotal: p.paid_total,
+    creditedTotal: p.credited_total,
+    outstanding:
+      p.status === 'posted'
+        ? money(dec(p.vendor_payable_total).minus(p.paid_total).minus(p.credited_total))
+        : '0.00',
     paymentStatus: p.payment_status,
+    taxLines: taxLines.map((t) => ({
+      kind: t.kind,
+      ratePct: t.rate_pct,
+      base: t.base_amount,
+      tax: t.tax_amount,
+    })),
+    payments: payments.map((x) => ({
+      id: x.id,
+      number: x.number,
+      date: x.payment_date,
+      method: x.method,
+      reference: x.reference,
+      status: x.status,
+      amount: x.amount,
+    })),
+    /** D-123; null while tax is off or the purchase is not posted. */
+    withholding: await withholdingInfo(trx, tenantId, 'purchase', id),
     postedAt: p.posted_at,
     createdAt: p.created_at,
     cancellation: await cancellationOf(trx, tenantId, p),
@@ -123,6 +170,10 @@ export async function getPurchase(trx: TenantTx, tenantId: string, id: string, u
       unitPriceBase: l.unit_price_base,
       lineTotalBase: l.line_total_base,
       orderLineId: l.order_line_id,
+      taxRate: l.tax_rate_id
+        ? { id: l.tax_rate_id, name: l.tax_name ?? '', ratePct: l.tax_rate_pct ?? '0' }
+        : null,
+      taxAmount: l.tax_amount,
       batch: l.batch_id ? { id: l.batch_id, batchNo: l.batch_no } : null,
       ...(cost
         ? { allocatedAdditionalCost: l.allocated_additional_cost, landedUnitCost: l.landed_unit_cost }
@@ -191,6 +242,32 @@ async function writeContent(
     .where('purchase_id', '=', purchaseId)
     .execute();
 
+  // Tax on only (input VAT, D-114a): omitted = the item's tax rate, null = none. Tax off = never a rate.
+  const tax = await taxEnabled(trx, tenantId);
+  if (!tax && content.lines.some((l) => l.taxRateId))
+    throw badRequest('Taxes are turned off in Settings.', { field: 'lines' });
+  await assertRefs(
+    trx,
+    tenantId,
+    'tax_rate',
+    content.lines.map((l) => l.taxRateId),
+    { activeOnly: true },
+  );
+  const itemRates = new Map<string, string | null>();
+  if (tax && content.lines.length > 0) {
+    const rows = await trx
+      .selectFrom('item')
+      .select(['id', 'tax_rate_id'])
+      .where('tenant_id', '=', tenantId)
+      .where(
+        'id',
+        'in',
+        content.lines.map((l) => l.itemId),
+      )
+      .execute();
+    for (const r of rows) itemRates.set(r.id, r.tax_rate_id);
+  }
+
   const lineIds: string[] = [];
   for (const [i, l] of content.lines.entries()) {
     const r = await trx
@@ -205,6 +282,11 @@ async function writeContent(
         unit_price_base: unitCost(round4(dec(l.unitPrice).times(rate))),
         line_total_base: money(round2(dec(l.qty).times(l.unitPrice).times(rate))),
         order_line_id: l.orderLineId ?? null,
+        tax_rate_id: tax
+          ? l.taxRateId !== undefined
+            ? l.taxRateId
+            : (itemRates.get(l.itemId) ?? null)
+          : null,
         line_no: i + 1,
       })
       .returning('id')

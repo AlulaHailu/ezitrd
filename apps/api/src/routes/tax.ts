@@ -22,6 +22,16 @@ async function getRate(trx: TenantTx, tenantId: string, id: string) {
   return r ? { id: r.id, kind: r.kind, name: r.name, ratePct: r.rate_pct, isActive: r.is_active } : null;
 }
 
+/** D-123 settings: we withhold from vendors; suggest a receipt above this amount before VAT (null = never). */
+async function withholdingSettings(trx: TenantTx, tenantId: string) {
+  const t = await trx
+    .selectFrom('tenant')
+    .select(['withholding_agent', 'withholding_goods_threshold'])
+    .where('id', '=', tenantId)
+    .executeTakeFirstOrThrow();
+  return { withholdingAgent: t.withholding_agent, withholdingGoodsThreshold: t.withholding_goods_threshold };
+}
+
 async function requireTaxOn(trx: TenantTx, tenantId: string) {
   if (!(await taxEnabled(trx, tenantId))) throw badRequest('Taxes are turned off in Settings.');
 }
@@ -42,8 +52,10 @@ export const taxRoutes: RouteDef[] = [
         .orderBy('kind')
         .orderBy('name')
         .execute();
+      const w = await withholdingSettings(trx, tenant.id);
       return {
         taxEnabled: true,
+        ...w,
         rates: rows.map((r) => ({
           id: r.id,
           kind: r.kind,
@@ -128,21 +140,29 @@ export const taxRoutes: RouteDef[] = [
     body: updateTaxSettingsBody,
     async handler(ctx) {
       const { trx, tenant, body } = ctx;
-      const before = await taxEnabled(trx, tenant.id);
+      const before = {
+        taxEnabled: await taxEnabled(trx, tenant.id),
+        ...(await withholdingSettings(trx, tenant.id)),
+      };
       // Turning tax off keeps the rates and each item's tax rate; they are simply ignored until it is on again.
-      await trx
-        .updateTable('tenant')
-        .set({ tax_enabled: body.taxEnabled })
-        .where('id', '=', tenant.id)
-        .execute();
+      const set = defined({
+        tax_enabled: body.taxEnabled,
+        withholding_agent: body.withholdingAgent,
+        withholding_goods_threshold: body.withholdingGoodsThreshold,
+      });
+      await trx.updateTable('tenant').set(set).where('id', '=', tenant.id).execute();
+      const after = {
+        taxEnabled: await taxEnabled(trx, tenant.id),
+        ...(await withholdingSettings(trx, tenant.id)),
+      };
       await ctx.audit({
         action: 'settings.tax_update',
         entityType: 'tenant',
         entityId: tenant.id,
-        before: { tax_enabled: before },
-        after: { tax_enabled: body.taxEnabled },
+        before,
+        after,
       });
-      return { taxEnabled: body.taxEnabled };
+      return after;
     },
   }),
 ];

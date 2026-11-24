@@ -71,15 +71,56 @@ web screens and the browser tests. No new migration in session 12.
 - Engine built test first: migration 0015, `recordWithholding`, `withholdingSummary`, `vatSummary` (6 tests in `money.int.test.ts`). 1151 tests pass.
 - **Not built yet:** API routes, screens and browser test for withholding receipts and the tax summary (see CLAUDE.md "Next session").
 
+## Session 14 (2026-11-24): withholding receipts and the tax summary on screens — Phase 4 closed
+
+**API**
+- `apps/api/src/routes/withholding.ts` (new): `POST /api/withholdings` (`payments.record`; direction, docId, date,
+  taxRateId, receiptNo, optional amount; ids checked against the tenant, B ids → 400), `GET /api/reports/tax?from&to`
+  (`reports.view`; VAT output / input / net and withholding claimable / owed with the receipts), and
+  `withholdingInfo()` used by the sale and purchase views (live receipt, may record, suggested, base × rate per rate).
+- `PATCH /api/settings/tax` now also takes `withholdingAgent` and `withholdingGoodsThreshold` (all fields optional,
+  audited before/after); `GET /api/tax-rates` returns them. Customers: `withholdsTax`.
+- Purchases: lines take `taxRateId` (omitted = item's rate); the purchase view now returns tax per line, `taxLines`,
+  `taxTotal`, `creditedTotal`, `outstanding`, `payments` and `withholding`. Sale view: `withholding`, payment
+  `reference`. Payment detail: `withholding: { base, ratePct }`.
+- Engine: a vendor receipt (`out`) is refused unless `withholding_agent` is on (D-124, test first).
+
+**Web**
+- Posted sale and purchase: "Withholding" card (suggestion text above the threshold, "Record withholding receipt"
+  with rate, amount prefilled from the server, receipt number, date; afterwards the receipt with a link to the
+  payment). Purchase view: VAT per rate, credited, still owed, payments list.
+- Purchase form: Tax column while tax is on (Item's tax / No tax / rate).
+- Settings → Tax: "We withhold tax from vendors", suggestion threshold. Customer form: "Withholds tax from us"
+  (only while tax is on). Payment page: receipt number, rate and base. Payment forms no longer list "Withholding".
+- `/tax-summary` (new; menu entry only while tax is on): period, VAT (sales, returns, output; purchases, returns,
+  input; to pay or carried forward), withholding totals and receipts, Print.
+
+**Tests**
+- `apps/api/test/withholding.int.test.ts` (9): settings + audit + permission, customer flag, purchase line tax,
+  suggestion above / at the threshold and for a customer that does not withhold, recording in (sales user) and out
+  (agent only), one live receipt (409), payment form refuses the method, typed amount and validation, tax off, tax
+  summary checked against the database, permissions.
+- Tenancy suite: 4 new body cases (B tax rate on a purchase line; withholding on a B sale, a B purchase, with a B
+  tax rate); the tax summary of A does not move when B records a receipt; the "no report endpoints" guard now lists
+  covered report routes explicitly.
+- `e2e/withholding.e2e.ts` (6 browser steps): settings, customer, sale 25,000 + VAT → receipt 750 → still owed
+  28,000, payment page, purchase 30,000 + VAT 4,500 → our receipt 900 → still owed 33,600, Tax summary (output 3,750,
+  input 4,500, input higher by 750; 750 to claim, 900 to pay over), tax off hides card and menu entry.
+- Totals: lint, typecheck, **1178 unit/integration tests**, **40/40 browser tests** pass locally (PG18).
+
+**Phase 4 acceptance:** all criteria in the table above pass, and the remaining Phase 4 item from the roadmap
+("optional tax lines and withholding when enabled") is now built. **Phase 4 is closed**, with the open items below.
+
 ## Decisions made by Claude (owner may overrule)
 
-D-118 (sale prices), D-119 (Phase 4 API shape and permissions), D-120 (Phase 4 screens), D-121 (print pages), D-122 (refresh rate limit), D-123 (withholding receipts).
+D-118 (sale prices), D-119 (Phase 4 API shape and permissions), D-120 (Phase 4 screens), D-121 (print pages), D-122 (refresh rate limit), D-123 (withholding receipts), D-124 (withholding and tax summary wiring).
 
 ## Open — needs the owner or a local accountant
 
-1. **Q12** withholding tax mechanics (withholding rates are refused on lines until then).
-2. **D-114** whether VAT per rate on the summed base (rounded half-up) and input-VAT recovery match Ethiopian rules.
+1. **D-123** per-invoice vs per-contract threshold, and VAT withholding, still to confirm with an accountant.
+2. **D-114 / D-114a** whether VAT per rate on the summed base (rounded half-up) matches Ethiopian rules.
 3. **Q15** legal invoice layout (TIN lines, wording, numbering text, e-invoice IRN / QR).
+4. **D-125** returns to vendors carry no VAT yet (build next; see decisions).
 
 ## Known limits (not bugs)
 

@@ -109,7 +109,16 @@ export const updateTaxRateBody = createTaxRateBody
   .partial()
   .extend({ isActive: z.boolean().optional() })
   .strict();
-export const updateTaxSettingsBody = z.object({ taxEnabled: z.boolean() }).strict();
+export const updateTaxSettingsBody = z
+  .object({
+    taxEnabled: z.boolean().optional(),
+    /** D-123: we are a withholding agent (we withhold from vendors). */
+    withholdingAgent: z.boolean().optional(),
+    /** D-123: screens suggest a withholding receipt above this amount before VAT (goods). null = never. */
+    withholdingGoodsThreshold: moneyStr.nullable().optional(),
+  })
+  .strict()
+  .refine((b) => Object.values(b).some((v) => v !== undefined), 'Nothing to change');
 
 // ---- Items ----
 /** Attribute values keyed by attribute id. Numbers and dates are strings; null removes the value. */
@@ -179,6 +188,8 @@ export const createCustomerBody = z
     notes: optText(2000),
     creditLimit: moneyStr.optional(),
     paymentTermsDays: termsDays.optional(),
+    /** D-123: the customer withholds tax from us (screens suggest a withholding receipt). */
+    withholdsTax: z.boolean().optional(),
   })
   .strict();
 export const updateCustomerBody = createCustomerBody

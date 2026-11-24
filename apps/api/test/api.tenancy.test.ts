@@ -32,6 +32,7 @@ const SAMPLE_QUERY: Record<string, string> = {
   '/api/customers/:id/statement': '?from=2026-01-01&to=2026-12-31',
   '/api/vendors/:id/statement': '?from=2026-01-01&to=2026-12-31',
   '/api/customers/:id/prices': `?itemIds=${RANDOM_ID}`,
+  '/api/reports/tax': '?from=2026-01-01&to=2026-12-31',
 };
 const urlWith = (r: RouteDef, id: string) => r.url.replace(':id', id) + (SAMPLE_QUERY[r.url] ?? '');
 
@@ -510,9 +511,11 @@ describe('§8.4 list endpoints never include tenant B data', () => {
     expect(b.json().vendor.id).not.toBe(a.json().vendor.id);
   });
 
-  it('no search / export / report / autocomplete / dashboard endpoints exist yet (add tests when they do)', () => {
-    const risky = ALL_ROUTES.filter((r) =>
-      /search|export|report|autocomplete|dashboard|suggest/i.test(r.url),
+  it('no search / export / report / autocomplete / dashboard endpoints without a leak test here', () => {
+    // Covered: GET /api/reports/tax ("the tax summary counts only tenant A ..." below).
+    const covered = new Set(['GET /api/reports/tax']);
+    const risky = ALL_ROUTES.filter(
+      (r) => /search|export|report|autocomplete|dashboard|suggest/i.test(r.url) && !covered.has(label(r)),
     );
     expect(risky.map(label)).toEqual([]);
   });
@@ -542,6 +545,31 @@ describe('§8.4 list endpoints never include tenant B data', () => {
     expect(r.totals.total).toBe(rows[0]!.b);
   });
 
+  it('the tax summary counts only tenant A documents and receipts', async () => {
+    const asB = (method: 'GET' | 'POST', url: string, body?: unknown) =>
+      call(env.app, { method, url, host: B.host, token: B.admin.token, body });
+    const url = '/api/reports/tax?from=2000-01-01&to=2100-12-31';
+    const aBefore = (await call(env.app, { url, host: A.host, token: A.admin.token })).json();
+    // B records a withholding receipt and has VAT of its own; A's numbers must not move.
+    const bWht = (
+      await asB('POST', '/api/tax-rates', { kind: 'withholding', name: 'B WHT', ratePct: '2' })
+    ).json().rate.id;
+    const today = (await asB('GET', `/api/sales/${bRefs.sale}`)).json().sale.saleDate;
+    const rec = await asB('POST', '/api/withholdings', {
+      direction: 'in',
+      docId: bRefs.sale,
+      date: today,
+      taxRateId: bWht,
+      receiptNo: 'B-ONLY',
+    });
+    expect(rec.statusCode, rec.body).toBe(201);
+    const aAfter = (await call(env.app, { url, host: A.host, token: A.admin.token })).json();
+    expect(aAfter).toEqual(aBefore);
+    const bView = (await asB('GET', url)).json();
+    expect(bView.withholding.receipts.map((r: { receiptNo: string }) => r.receiptNo)).toContain('B-ONLY');
+    expect(JSON.stringify(aAfter)).not.toContain('B-ONLY');
+  });
+
   it('customer prices for tenant B items return nothing', async () => {
     const res = await call(env.app, {
       url: `/api/customers/${aRefs.customer}/prices?itemIds=${bRefs.item}`,
@@ -558,9 +586,12 @@ describe('§8.3 references to tenant B rows inside request bodies are refused', 
     call(env.app, { method, url, host: A.host, token: A.admin.token, body });
   let aCat: string;
   let aUnit: string;
+  let aWht: string;
   let n = 0;
   beforeAll(async () => {
     aCat = (await send('/api/categories', { name: 'Ref probe' })).json().category.id;
+    aWht = (await send('/api/tax-rates', { kind: 'withholding', name: 'WHT probe', ratePct: '3' })).json()
+      .rate.id;
     aUnit = (await call(env.app, { url: '/api/units', host: A.host, token: A.admin.token })).json().units[0]
       .id;
   });
@@ -613,6 +644,7 @@ describe('§8.3 references to tenant B rows inside request bodies are refused', 
     lines: [{ saleLineId: aRefs.saleLine, qty: '1' }],
     ...extra,
   });
+  const wht = (extra: object) => ({ direction: 'in', date: day, receiptNo: 'WH-PROBE', ...extra });
   const pay = (extra: object) => ({
     direction: 'in',
     partyId: aRefs.customer,
@@ -744,6 +776,27 @@ describe('§8.3 references to tenant B rows inside request bodies are refused', 
       'A payment allocated to a B sale',
       '/api/payments/:payment/allocate',
       () => ({ allocations: [{ docId: bRefs.sale, amount: '1' }] }),
+    ],
+    // D-123 / D-114a
+    [
+      'purchase line with a B tax rate',
+      '/api/purchases',
+      () => pur({ lines: [{ itemId: aRefs.item, qty: '1', unitPrice: '1', taxRateId: bRefs.tax }] }),
+    ],
+    [
+      'withholding receipt on a B sale',
+      '/api/withholdings',
+      () => wht({ docId: bRefs.sale, taxRateId: aWht }),
+    ],
+    [
+      'withholding receipt on a B purchase',
+      '/api/withholdings',
+      () => wht({ direction: 'out', docId: bRefs.purchase, taxRateId: aWht }),
+    ],
+    [
+      'withholding receipt with a B tax rate',
+      '/api/withholdings',
+      () => wht({ docId: aRefs.sale, taxRateId: bRefs.tax }),
     ],
   ])('%s -> 400, B unchanged', async (_l, rawUrl, body) => {
     const url = rawUrl.replace(':payment', aRefs.payment);

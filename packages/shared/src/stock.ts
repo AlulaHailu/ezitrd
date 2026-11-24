@@ -71,7 +71,14 @@ export const ALLOCATION_METHODS = ['by_value', 'by_qty', 'manual'] as const;
 export const PAYMENT_METHODS = ['cash', 'bank_transfer', 'mobile_money', 'cheque', 'other'] as const;
 
 const purchaseLine = z
-  .object({ itemId: uuid, qty: posQtyStr, unitPrice: unitPriceStr, orderLineId: uuid.nullable().optional() })
+  .object({
+    itemId: uuid,
+    qty: posQtyStr,
+    unitPrice: unitPriceStr,
+    orderLineId: uuid.nullable().optional(),
+    /** Tax on only (input VAT, D-114a). Omitted = the item's tax rate; null = no tax on this line. */
+    taxRateId: uuid.nullable().optional(),
+  })
   .strict();
 const additionalCost = z
   .object({

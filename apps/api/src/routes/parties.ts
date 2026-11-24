@@ -89,6 +89,7 @@ const presentCustomer = (c: NonNullable<Awaited<ReturnType<typeof getCustomer>>>
   notes: c.notes,
   creditLimit: c.credit_limit,
   paymentTermsDays: c.payment_terms_days,
+  withholdsTax: c.withholds_tax,
   isActive: c.is_active,
   createdAt: c.created_at,
 });
@@ -105,6 +106,7 @@ export const customerColumns = (b: CustomerInput) =>
     notes: b.notes,
     credit_limit: b.creditLimit,
     payment_terms_days: b.paymentTermsDays,
+    withholds_tax: b.withholdsTax,
     is_active: b.isActive,
   });
 

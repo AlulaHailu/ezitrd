@@ -32,6 +32,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { WithholdingCard, type WithholdingInfo } from '@/lib/withholding';
 
 interface SaleLine {
   id: string;
@@ -65,7 +66,16 @@ export interface Sale {
   cogsTotal?: string;
   margin?: string | null;
   taxLines: { kind: string; ratePct: string; base: string; tax: string }[];
-  payments: { id: string; number: string; date: string; method: string; status: string; amount: string }[];
+  payments: {
+    id: string;
+    number: string;
+    date: string;
+    method: string;
+    reference: string | null;
+    status: string;
+    amount: string;
+  }[];
+  withholding?: WithholdingInfo | null;
   returns: { id: string; number: string; date: string; creditTotal: string; appliedTotal: string }[];
   lines: SaleLine[];
 }
@@ -97,7 +107,7 @@ export default function SalePage({ params }: { params: Promise<{ id: string }> }
   const isNew = id === 'new';
   const { can } = useSession();
   const create = can('sales.create');
-  const { doc, setDoc, loadError } = useDoc<Sale>(
+  const { doc, setDoc, reload, loadError } = useDoc<Sale>(
     isNew ? null : `/api/sales/${id}`,
     (b) => (b as { sale: Sale }).sale,
   );
@@ -106,7 +116,11 @@ export default function SalePage({ params }: { params: Promise<{ id: string }> }
   if (!isNew && !doc) return <div className="muted">Loading…</div>;
   if (isNew && !create) return <NoAccess />;
   const showForm = create && (doc ? doc.status === 'draft' : isNew);
-  return showForm ? <SaleForm sale={doc} onDone={setDoc} /> : <SaleView s={doc!} />;
+  return showForm ? (
+    <SaleForm sale={doc} onDone={setDoc} />
+  ) : (
+    <SaleView s={doc!} onChanged={() => void reload()} />
+  );
 }
 
 const blank = (): Line => ({ itemId: '', qty: '', unitPrice: '', discountPct: '', taxRateId: '' });
@@ -519,7 +533,7 @@ function netPreview(qty: string, price: string, discount: string): string {
   }
 }
 
-function SaleView({ s }: { s: Sale }) {
+function SaleView({ s, onChanged }: { s: Sale; onChanged(): void }) {
   const { can } = useSession();
   const posted = s.status === 'posted';
   const owed = s.outstanding !== '0.00';
@@ -616,6 +630,7 @@ function SaleView({ s }: { s: Sale }) {
           </tbody>
         </table>
       </div>
+      <WithholdingCard info={s.withholding} direction="in" docId={s.id} onRecorded={onChanged} />
       {(s.payments.length > 0 || s.returns.length > 0) && (
         <div className="card stack">
           <h2 className="h">Payments and returns</h2>
@@ -625,8 +640,8 @@ function SaleView({ s }: { s: Sale }) {
                 <a className="link" href={`/payments/${p.id}`}>
                   {p.number}
                 </a>{' '}
-                · <DateText value={p.date} /> · {PAYMENT_METHOD_LABEL[p.method] ?? p.method} · ETB{' '}
-                {fmtMoney(p.amount)}
+                · <DateText value={p.date} /> · {PAYMENT_METHOD_LABEL[p.method] ?? p.method}
+                {p.method === 'withholding' && p.reference && ` ${p.reference}`} · ETB {fmtMoney(p.amount)}
                 {p.status === 'void' && <span className="pill bad"> void</span>}
               </li>
             ))}

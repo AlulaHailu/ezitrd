@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api } from '@/lib/api';
+import { useTaxRates } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, days, errorText, Field, fmtMoney, orUndef, useAction } from '@/lib/ui';
 
@@ -24,6 +25,7 @@ interface Customer {
   notes: string | null;
   creditLimit: string;
   paymentTermsDays: number;
+  withholdsTax: boolean;
   isActive: boolean;
 }
 
@@ -39,6 +41,7 @@ const EMPTY = {
   creditLimit: '',
   paymentTermsDays: '',
   notes: '',
+  withholdsTax: false,
   isActive: true,
 };
 type Form = typeof EMPTY;
@@ -55,6 +58,7 @@ const toForm = (c: Customer): Form => ({
   creditLimit: c.creditLimit,
   paymentTermsDays: String(c.paymentTermsDays),
   notes: c.notes ?? '',
+  withholdsTax: c.withholdsTax,
   isActive: c.isActive,
 });
 
@@ -211,6 +215,7 @@ function CustomerForm({
   onCancel(): void;
 }) {
   const [f, setF] = useState<Form>(customer ? toForm(customer) : EMPTY);
+  const tax = useTaxRates();
   const bind = (
     k: 'name' | 'phone' | 'email' | 'tin' | 'address' | 'creditLimit' | 'paymentTermsDays' | 'notes',
   ) => ({
@@ -225,6 +230,8 @@ function CustomerForm({
       groupId: f.groupId || null,
       creditLimit: orUndef(f.creditLimit),
       paymentTermsDays: days(f.paymentTermsDays),
+      // D-123: only while tax is on (otherwise the flag is not shown and stays as it is).
+      withholdsTax: tax.taxEnabled ? f.withholdsTax : undefined,
       isActive: customer ? f.isActive : undefined,
     };
     const ok = customer
@@ -288,6 +295,16 @@ function CustomerForm({
         <Field label="Payment terms (days)" grow={false} width={170}>
           <input className="in" inputMode="numeric" placeholder="0" {...bind('paymentTermsDays')} />
         </Field>
+        {tax.taxEnabled && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={f.withholdsTax}
+              onChange={(e) => setF({ ...f, withholdsTax: e.target.checked })}
+            />
+            Withholds tax from us
+          </label>
+        )}
         {customer && (
           <label className="check">
             <input

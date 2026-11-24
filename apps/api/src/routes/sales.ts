@@ -28,6 +28,7 @@ import { route, type CurrentUser, type RouteDef } from '../http/route';
 import { assertRefs, canSeeCost, engineCtx, itemsOf, lockDraft, namesOf } from '../services/documents';
 import { likePattern } from '../services/list';
 import { taxEnabled } from './items';
+import { withholdingInfo } from './withholding';
 
 const idParams = z.object({ id: uuid });
 
@@ -122,7 +123,7 @@ export async function getSale(trx: TenantTx, tenantId: string, id: string, user:
     .innerJoin('payment as p', (j) =>
       j.onRef('p.tenant_id', '=', 'a.tenant_id').onRef('p.id', '=', 'a.payment_id'),
     )
-    .select(['p.id', 'p.number', 'p.payment_date', 'p.method', 'p.status', 'a.amount'])
+    .select(['p.id', 'p.number', 'p.payment_date', 'p.method', 'p.reference', 'p.status', 'a.amount'])
     .where('a.tenant_id', '=', tenantId)
     .where('a.sale_id', '=', id)
     .orderBy('p.payment_date')
@@ -183,9 +184,12 @@ export async function getSale(trx: TenantTx, tenantId: string, id: string, user:
       number: p.number,
       date: p.payment_date,
       method: p.method,
+      reference: p.reference,
       status: p.status,
       amount: p.amount,
     })),
+    /** D-123; null while tax is off or the sale is not posted. */
+    withholding: await withholdingInfo(trx, tenantId, 'sale', id),
     returns: returns.map((r) => ({
       id: r.id,
       number: r.number,

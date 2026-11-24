@@ -24,6 +24,8 @@ import {
   useDocFlow,
   useItems,
   useStores,
+  useTaxRates,
+  PAYMENT_METHOD_LABEL,
   useVendors,
   type ItemRef,
   type Named,
@@ -31,6 +33,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney, trimDec } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { WithholdingCard, type WithholdingInfo } from '@/lib/withholding';
 
 interface Purchase {
   id: string;
@@ -51,11 +54,27 @@ interface Purchase {
   vendorPayableTotal: string;
   paidTotal: string;
   paymentStatus: string;
+  taxTotal: string;
+  creditedTotal: string;
+  outstanding: string;
+  taxLines: { kind: string; ratePct: string; base: string; tax: string }[];
+  payments: {
+    id: string;
+    number: string;
+    date: string;
+    method: string;
+    reference: string | null;
+    status: string;
+    amount: string;
+  }[];
+  withholding?: WithholdingInfo | null;
   lines: {
     id: string;
     item: ItemRef;
     qty: string;
     unitPrice: string;
+    taxRate: { id: string; name: string; ratePct: string } | null;
+    taxAmount: string;
     lineTotalBase: string;
     orderLineId: string | null;
     batch: { id: string; batchNo: string } | null;
@@ -88,6 +107,8 @@ interface Line {
   qty: string;
   unitPrice: string;
   orderLineId: string | null;
+  /** Tax on only: '' = the item's rate (decided by the server), 'none' = no tax, else a tax rate id. */
+  taxRateId: string;
   current?: ItemRef;
 }
 interface Cost {
@@ -124,7 +145,7 @@ export default function PurchasePage({ params }: { params: Promise<{ id: string 
   const isNew = id === 'new';
   const { can } = useSession();
   const create = can('purchases.create');
-  const { doc, setDoc, loadError } = useDoc<Purchase>(
+  const { doc, setDoc, reload, loadError } = useDoc<Purchase>(
     isNew ? null : `/api/purchases/${id}`,
     (b) => (b as { purchase: Purchase }).purchase,
   );
@@ -135,11 +156,11 @@ export default function PurchasePage({ params }: { params: Promise<{ id: string 
   return create && (isNew || doc!.status === 'draft') ? (
     <PurchaseForm key={doc?.id ?? 'new'} purchase={doc} onSaved={setDoc} />
   ) : (
-    <PurchaseView p={doc!} onChanged={setDoc} />
+    <PurchaseView p={doc!} onChanged={setDoc} onReload={() => void reload()} />
   );
 }
 
-const blankLine = (): Line => ({ itemId: '', qty: '', unitPrice: '', orderLineId: null });
+const blankLine = (): Line => ({ itemId: '', qty: '', unitPrice: '', orderLineId: null, taxRateId: '' });
 
 function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSaved(p: Purchase): void }) {
   const { can } = useSession();
@@ -148,6 +169,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
   const vendors = useVendors();
   const stores = useStores();
   const { items, error: itemsError } = useItems();
+  const tax = useTaxRates();
   const [orderId, setOrderId] = useState<string | null>(purchase?.order?.id ?? null);
   const [orderNo, setOrderNo] = useState<string | null>(purchase?.order?.number ?? null);
   const [vendorId, setVendorId] = useState(purchase?.vendor.id ?? '');
@@ -164,6 +186,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
       qty: trimDec(l.qty),
       unitPrice: trimDec(l.unitPrice, 2),
       orderLineId: l.orderLineId,
+      taxRateId: l.taxRate?.id ?? 'none',
       current: l.item,
     })) ?? [blankLine()],
   );
@@ -203,6 +226,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
             qty: trimDec(l.qtyRemaining),
             unitPrice: trimDec(l.unitPrice, 2),
             orderLineId: l.id,
+            taxRateId: '',
             current: l.item,
           })),
         );
@@ -241,6 +265,9 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
       qty: l.qty.trim(),
       unitPrice: l.unitPrice.trim(),
       orderLineId: l.orderLineId,
+      ...(tax.taxEnabled && l.taxRateId !== ''
+        ? { taxRateId: l.taxRateId === 'none' ? null : l.taxRateId }
+        : {}),
     })),
     costs: costs.map((c) => ({
       kind: c.kind,
@@ -371,6 +398,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                 <th className="num">Quantity</th>
                 <th className="num">Unit price ({currency || '—'})</th>
                 <th className="num">Value (ETB)</th>
+                {tax.taxEnabled && <th>Tax</th>}
                 <th />
               </tr>
             </thead>
@@ -407,6 +435,26 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                     />
                   </td>
                   <td className="num">{fmtMoney(preview(l.qty, l.unitPrice, rateNow))}</td>
+                  {tax.taxEnabled && (
+                    <td style={{ minWidth: 140 }}>
+                      <select
+                        className="in"
+                        aria-label={`Tax, line ${i + 1}`}
+                        value={l.taxRateId}
+                        onChange={(e) => setLines(setAt(lines, i, { taxRateId: e.target.value }))}
+                      >
+                        <option value="">Item&apos;s tax</option>
+                        <option value="none">No tax</option>
+                        {tax.rates
+                          .filter((r) => r.kind !== 'withholding')
+                          .map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name} ({fmtDec(r.ratePct)}%)
+                            </option>
+                          ))}
+                      </select>
+                    </td>
+                  )}
                   <td>
                     {lines.length > 1 && (
                       <button type="button" className="btn small" onClick={() => removeLine(i)}>
@@ -613,7 +661,15 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
   );
 }
 
-function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): void }) {
+function PurchaseView({
+  p,
+  onChanged,
+  onReload,
+}: {
+  p: Purchase;
+  onChanged(p: Purchase): void;
+  onReload(): void;
+}) {
   const { can } = useSession();
   const cost = p.lines.some((l) => l.landedUnitCost !== undefined);
   const posted = p.status === 'posted';
@@ -669,6 +725,7 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
               <th className="num">Quantity</th>
               <th className="num">Unit price ({p.currency})</th>
               <th className="num">Value (ETB)</th>
+              {p.taxLines.length > 0 && <th>Tax</th>}
               {cost && <th className="num">Added costs (ETB)</th>}
               {cost && <th className="num">Landed cost each (ETB)</th>}
               <th>Batch</th>
@@ -683,6 +740,9 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
                 <td className="num">{l.qty}</td>
                 <td className="num">{fmtDec(l.unitPrice, 2)}</td>
                 <td className="num">{fmtMoney(l.lineTotalBase)}</td>
+                {p.taxLines.length > 0 && (
+                  <td>{l.taxRate ? `${l.taxRate.name} · ${fmtMoney(l.taxAmount)}` : '—'}</td>
+                )}
                 {cost && <td className="num">{fmtMoney(l.allocatedAdditionalCost)}</td>}
                 {cost && <td className="num">{l.landedUnitCost ?? '—'}</td>}
                 <td>{l.batch?.batchNo ?? '—'}</td>
@@ -730,6 +790,15 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
               <td>Additional costs</td>
               <td className="num">ETB {fmtMoney(p.additionalCostTotal)}</td>
             </tr>
+            {posted &&
+              p.taxLines.map((t) => (
+                <tr key={`${t.kind}${t.ratePct}`}>
+                  <td>
+                    {t.kind.toUpperCase()} {fmtDec(t.ratePct)}% on {fmtMoney(t.base)}
+                  </td>
+                  <td className="num">ETB {fmtMoney(t.tax)}</td>
+                </tr>
+              ))}
             {posted && (
               <>
                 <tr>
@@ -739,6 +808,20 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
                 <tr>
                   <td>Paid</td>
                   <td className="num">ETB {fmtMoney(p.paidTotal)}</td>
+                </tr>
+                {p.creditedTotal !== '0.00' && (
+                  <tr>
+                    <td>Credited by returns</td>
+                    <td className="num">ETB {fmtMoney(p.creditedTotal)}</td>
+                  </tr>
+                )}
+                <tr>
+                  <td>
+                    <strong>Still owed</strong>
+                  </td>
+                  <td className="num">
+                    <strong>ETB {fmtMoney(p.outstanding)}</strong>
+                  </td>
                 </tr>
                 <tr>
                   <td>Payment</td>
@@ -751,6 +834,24 @@ function PurchaseView({ p, onChanged }: { p: Purchase; onChanged(p: Purchase): v
           </tbody>
         </table>
       </div>
+      <WithholdingCard info={p.withholding} direction="out" docId={p.id} onRecorded={onReload} />
+      {p.payments.length > 0 && (
+        <div className="card stack">
+          <h2 className="h">Payments</h2>
+          <ul style={{ margin: 0 }}>
+            {p.payments.map((x) => (
+              <li key={x.id}>
+                <a className="link" href={`/payments/${x.id}`}>
+                  {x.number}
+                </a>{' '}
+                · <DateText value={x.date} /> · {PAYMENT_METHOD_LABEL[x.method] ?? x.method}
+                {x.method === 'withholding' && x.reference && ` ${x.reference}`} · ETB {fmtMoney(x.amount)}
+                {x.status === 'void' && <span className="pill bad"> void</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

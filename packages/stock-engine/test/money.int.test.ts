@@ -51,7 +51,7 @@ const saleRow = (id: string) =>
     trx.selectFrom('sale').select(['grand_total', 'paid_total', 'credited_total', 'payment_status', 'tax_total']).where('id', '=', id).executeTakeFirstOrThrow(),
   );
 
-const setTenant = (v: { tax_enabled?: boolean; block_over_credit_limit?: boolean }) =>
+const setTenant = (v: { tax_enabled?: boolean; block_over_credit_limit?: boolean; withholding_agent?: boolean }) =>
   fx.run(({ trx }) => trx.updateTable('tenant').set(v).where('id', '=', fx.t.id).execute());
 
 describe('T8: sales return, last-consumed-first, child batch at original cost', () => {
@@ -328,7 +328,7 @@ describe('withholding receipts and the VAT summary (Q12, D-114, D-123)', () => {
       return ids as [string, string, string];
     });
   });
-  afterAll(() => setTenant({ tax_enabled: false }));
+  afterAll(() => setTenant({ tax_enabled: false, withholding_agent: false }));
 
   const creditSale = (price: string) =>
     sell({ storeId: fx.t.storeId, date: fx.today, customerId: cust, paymentType: 'credit', dueDate: fx.days(30), lines: [{ itemId: item, qty: '1', price, taxRateId: vat }] });
@@ -389,6 +389,9 @@ describe('withholding receipts and the VAT summary (Q12, D-114, D-123)', () => {
       return postPurchase(ctx, d.id);
     });
     expect(p.vendorPayableTotal).toBe('34500.00');
+    // only a withholding agent may withhold from vendors (D-124)
+    await expectStockError(withhold(p.id, { direction: 'out', taxRateId: wht30, receiptNo: 'OUR-001' }), 'VALIDATION');
+    await setTenant({ withholding_agent: true });
     const w = await withhold(p.id, { direction: 'out', taxRateId: wht30, receiptNo: 'OUR-001' });
     expect(w).toMatchObject({ base: '30000.00', ratePct: '30.0000', amount: '9000.00' });
     const row = await fx.run(({ trx }) => trx.selectFrom('purchase').select(['paid_total', 'payment_status']).where('id', '=', p.id).executeTakeFirstOrThrow());
