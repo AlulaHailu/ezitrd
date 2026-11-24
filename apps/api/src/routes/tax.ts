@@ -1,6 +1,7 @@
 // Tax rates and the tax on/off switch (Phase 2, step 5; D-42). Tax is OFF by default. When off, the API returns
-// no rates and refuses new ones, so the UI shows nothing about tax. Rates are ALWAYS entered by the tenant;
-// nothing here knows any real rate. Rates are deactivated, not deleted (items and, later, documents refer to them).
+// no rates and refuses new ones, so the UI shows nothing about tax. Rates are the tenant's own rows; this code
+// knows no real rate. D-126: turning tax on copies the platform defaults (table platform_tax_default, data, not
+// code) for each kind the tenant has no rate of yet. Rates are deactivated, not deleted (documents refer to them).
 import type { TenantTx } from '@ezitrd/db';
 import { createTaxRateBody, updateTaxRateBody, updateTaxSettingsBody, uuid } from '@ezitrd/shared';
 import { z } from 'zod';
@@ -30,6 +31,37 @@ async function withholdingSettings(trx: TenantTx, tenantId: string) {
     .where('id', '=', tenantId)
     .executeTakeFirstOrThrow();
   return { withholdingAgent: t.withholding_agent, withholdingGoodsThreshold: t.withholding_goods_threshold };
+}
+
+/**
+ * D-126: copy each platform default (VAT, withholding) into the tenant's tax_rate rows when the tenant owns no
+ * rate of that kind (active or not, so a deactivated default is never put back). A name already taken by another
+ * of the tenant's rates is skipped, not an error. Returns what was added; each one is audited by the caller.
+ */
+async function copyDefaultRates(trx: TenantTx, tenantId: string) {
+  const defaults = await trx
+    .selectFrom('platform_tax_default')
+    .select(['kind', 'name', 'rate_pct'])
+    .orderBy('kind')
+    .execute();
+  const added: { id: string; kind: string; name: string; ratePct: string }[] = [];
+  for (const d of defaults) {
+    const has = await trx
+      .selectFrom('tax_rate')
+      .select('id')
+      .where('tenant_id', '=', tenantId)
+      .where('kind', '=', d.kind)
+      .executeTakeFirst();
+    if (has) continue;
+    const row = await trx
+      .insertInto('tax_rate')
+      .values({ tenant_id: tenantId, kind: d.kind, name: d.name, rate_pct: d.rate_pct })
+      .onConflict((oc) => oc.columns(['tenant_id', 'name']).doNothing())
+      .returning(['id', 'rate_pct'])
+      .executeTakeFirst();
+    if (row) added.push({ id: row.id, kind: d.kind, name: d.name, ratePct: row.rate_pct });
+  }
+  return added;
 }
 
 async function requireTaxOn(trx: TenantTx, tenantId: string) {
@@ -151,6 +183,14 @@ export const taxRoutes: RouteDef[] = [
         withholding_goods_threshold: body.withholdingGoodsThreshold,
       });
       await trx.updateTable('tenant').set(set).where('id', '=', tenant.id).execute();
+      const added = body.taxEnabled === true ? await copyDefaultRates(trx, tenant.id) : [];
+      for (const r of added)
+        await ctx.audit({
+          action: 'tax_rate.create_default',
+          entityType: 'tax_rate',
+          entityId: r.id,
+          after: { ...r, isActive: true },
+        });
       const after = {
         taxEnabled: await taxEnabled(trx, tenant.id),
         ...(await withholdingSettings(trx, tenant.id)),
@@ -162,7 +202,7 @@ export const taxRoutes: RouteDef[] = [
         before,
         after,
       });
-      return after;
+      return { ...after, addedRates: added.map(({ kind, name, ratePct }) => ({ kind, name, ratePct })) };
     },
   }),
 ];

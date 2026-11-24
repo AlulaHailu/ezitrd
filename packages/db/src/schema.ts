@@ -310,6 +310,12 @@ export interface PlatformAdmin {
   totp_secret: string | null;
 }
 
+export interface PlatformTaxDefault {
+  kind: string;
+  name: string;
+  rate_pct: Numeric;
+}
+
 export interface Purchase {
   additional_cost_total: Generated<Numeric>;
   cancel_reason: string | null;
@@ -418,6 +424,8 @@ export interface PurchaseReturn {
   return_date: string;
   status: Generated<string>;
   store_id: string;
+  subtotal: Generated<Numeric>;
+  tax_total: Generated<Numeric>;
   tenant_id: string;
   vendor_id: string;
 }
@@ -431,6 +439,8 @@ export interface PurchaseReturnLine {
   purchase_line_id: string | null;
   qty: Numeric;
   return_id: string;
+  tax_amount: Generated<Numeric>;
+  tax_rate_id: string | null;
   tenant_id: string;
   unit_cost: Numeric;
 }
@@ -803,6 +813,7 @@ export interface DB {
   pending_signup: PendingSignup;
   plan: Plan;
   platform_admin: PlatformAdmin;
+  platform_tax_default: PlatformTaxDefault;
   purchase: Purchase;
   purchase_additional_cost: PurchaseAdditionalCost;
   purchase_additional_cost_line: PurchaseAdditionalCostLine;

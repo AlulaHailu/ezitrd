@@ -35,23 +35,17 @@ test.afterAll(async () => {
   await page.close();
 });
 
-test('setup: tax on, VAT and withholding rates, withholding settings; Tax summary appears in the menu', async () => {
+test('setup: tax on gives the default rates (D-126), withholding settings; Tax summary appears in the menu', async () => {
   await go(page, '/dashboard');
   await expect(page.getByRole('link', { name: 'Tax summary' })).toHaveCount(0); // tax off (D-42)
 
   await go(page, '/settings');
   await page.getByRole('button', { name: 'Turn tax on' }).click();
   await expect(page.getByText('Tax turned on.')).toBeVisible();
-  for (const [kind, name, rate] of [
-    ['vat', 'WT VAT', '15'],
-    ['withholding', 'WT 3%', '3'],
-  ]) {
-    await page.getByLabel('Kind').selectOption(kind!);
-    await page.getByLabel('Name', { exact: true }).last().fill(name!);
-    await page.getByLabel('Rate %').fill(rate!);
-    await page.getByRole('button', { name: 'Add rate' }).click();
-    await expect(page.getByText(`Rate "${name}" added.`)).toBeVisible();
-  }
+  // Added now, or by an earlier file that turned tax on for tenant 0: never twice.
+  await expect(page.getByRole('row', { name: /VAT 15%/ })).toHaveCount(1);
+  await expect(page.getByRole('row', { name: /VAT 15%/ })).toContainText('15');
+  await expect(page.getByRole('row', { name: /Withholding 3%/ })).toHaveCount(1);
   await page.getByLabel('We withhold tax from vendors (we are a withholding agent)').check();
   await page.getByLabel('Suggest a receipt when the amount before VAT is above (ETB)').fill('20000');
   await page.getByRole('button', { name: 'Save withholding settings' }).click();
@@ -106,7 +100,7 @@ test('credit sale with VAT; the customer withheld 3%: suggested, recorded, settl
   await page.getByLabel('Payment type').selectOption('credit');
   await page.getByLabel('Item, line 1').selectOption({ label: 'WT-GEN — Generator' });
   await page.getByLabel('Quantity, line 1').fill('1');
-  await page.getByLabel('Tax, line 1').selectOption({ label: 'WT VAT (15%)' });
+  await page.getByLabel('Tax, line 1').selectOption({ label: 'VAT 15% (15%)' });
   await page.getByRole('button', { name: 'Post sale' }).click();
   await expect(notice(page)).toContainText(/Sale SAL-\d+ posted\./);
   await expect(page).toHaveURL(UUID_URL);
@@ -137,7 +131,7 @@ test('purchase with input VAT; we withheld 3% from the vendor', async () => {
   await page.getByLabel('Quantity, line 1').fill('1');
   await page.getByLabel('Unit price, line 1').fill('30000');
   await expect(page.getByLabel('Tax, line 1')).toHaveValue(''); // "Item's tax" (this item has none)
-  await page.getByLabel('Tax, line 1').selectOption({ label: 'WT VAT (15%)' });
+  await page.getByLabel('Tax, line 1').selectOption({ label: 'VAT 15% (15%)' });
   await page.getByRole('button', { name: 'Post purchase' }).click();
   await expect(notice(page)).toHaveText('Purchase posted. Stock is in.');
   await expect(page.getByRole('row', { name: /VAT 15% on 30,000\.00/ })).toContainText('4,500.00');
@@ -168,6 +162,39 @@ test('Tax summary: VAT output minus input, withholding to claim and to pay over'
   await expect(receipts).toContainText('Ethio Agency PLC');
   await expect(receipts).toContainText('OUR-0001');
   await page.screenshot({ path: 'test-results/tax-summary.png', fullPage: true });
+});
+
+test('return to the vendor carries the purchase VAT and reduces input VAT (D-125)', async () => {
+  // Purchase 2 x 1,000 + VAT 15% = 2,300; return 1: credit 1,000 + VAT 150 = 1,150.
+  await go(page, '/purchases/new');
+  await page.getByRole('combobox', { name: /^Vendor/ }).selectOption({ label: 'Addis Generators PLC' });
+  await page.getByLabel('Receiving store').selectOption({ label: 'Main store' });
+  await page.getByLabel('Item, line 1').selectOption({ label: 'WT-GEN — Generator' });
+  await page.getByLabel('Quantity, line 1').fill('2');
+  await page.getByLabel('Unit price, line 1').fill('1000');
+  await page.getByLabel('Tax, line 1').selectOption({ label: 'VAT 15% (15%)' });
+  await page.getByRole('button', { name: 'Post purchase' }).click();
+  await expect(notice(page)).toHaveText('Purchase posted. Stock is in.');
+  await expect(page.getByRole('row', { name: /Owed to vendor/ })).toContainText('2,300.00');
+
+  await page.getByRole('link', { name: 'Return goods' }).click();
+  await expect(page.getByLabel('Item, line 1')).toHaveValue(/.+/);
+  await page.getByLabel('Quantity, line 1').fill('1');
+  await page.getByRole('button', { name: 'Post return' }).click();
+  await expect(notice(page)).toHaveText('Return posted. The stock is out and the vendor balance is reduced.');
+  const credit = page.getByRole('table', { name: 'Credit with VAT' });
+  await expect(credit.getByRole('row', { name: /^Goods credit/ })).toContainText('1,000.00');
+  await expect(credit.getByRole('row', { name: /VAT 15% on 1,000\.00 \(as on the purchase\)/ })).toContainText(
+    '150.00',
+  );
+  await expect(credit.getByRole('row', { name: /Credit from vendor/ })).toContainText('1,150.00');
+
+  // Input VAT = 4,500 + 300 - 150 = 4,650; output 3,750 -> input higher by 900.
+  await page.getByRole('link', { name: 'Tax summary' }).click();
+  const vat = page.getByRole('table', { name: 'VAT' });
+  await expect(vat.getByRole('row', { name: /less VAT on returns to vendors/ })).toContainText('150.00');
+  await expect(vat.getByRole('row', { name: /^Input VAT ETB/ })).toContainText('4,650.00');
+  await expect(vat.getByRole('row', { name: /Input VAT is higher/ })).toContainText('900.00');
 });
 
 test('tax off: no withholding card, no Tax summary entry', async () => {

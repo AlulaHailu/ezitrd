@@ -1,7 +1,8 @@
 'use client';
 // One return to a vendor. Each line names the batch the goods come from (from the purchase line when the
 // return starts from a purchase). Credit per line: blank = the default credit (D-94). Posting takes the stock
-// out of that batch and reduces what is owed to the vendor.
+// out of that batch and reduces what is owed to the vendor. D-125: VAT is added on top at the rate copied on the
+// purchase the batch came from; the posted view shows it per rate.
 // /purchase-returns/new?purchaseId=<id> starts from a posted purchase.
 import { use, useEffect, useState, type FormEvent } from 'react';
 import { NoAccess } from '@/components/NoAccess';
@@ -26,7 +27,7 @@ import {
   type Named,
 } from '@/lib/docs';
 import { useSession } from '@/lib/session';
-import { Alerts, errorText, Field, fmtMoney } from '@/lib/ui';
+import { Alerts, errorText, Field, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 
 interface Return {
@@ -40,6 +41,10 @@ interface Return {
   returnDate: string;
   note: string | null;
   creditTotal: string | null;
+  subtotal: string;
+  taxTotal: string;
+  /** D-125: VAT copied from the purchase(s); empty on a draft or when nothing was taxed. */
+  taxLines: { kind: string; ratePct: string; base: string; tax: string }[];
   lines: {
     id: string;
     item: ItemRef;
@@ -47,6 +52,7 @@ interface Return {
     purchaseLineId: string | null;
     qty: string;
     creditAmount: string | null;
+    taxAmount: string;
     unitCost?: string;
   }[];
 }
@@ -382,6 +388,7 @@ function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void })
               <th className="num">Quantity</th>
               {cost && <th className="num">Cost each (ETB)</th>}
               <th className="num">Credit (ETB)</th>
+              {r.taxLines.length > 0 && <th className="num">VAT (ETB)</th>}
             </tr>
           </thead>
           <tbody>
@@ -394,11 +401,40 @@ function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void })
                 <td className="num">{l.qty}</td>
                 {cost && <td className="num">{l.unitCost}</td>}
                 <td className="num">{l.creditAmount ? fmtMoney(l.creditAmount) : 'Default'}</td>
+                {r.taxLines.length > 0 && <td className="num">{fmtMoney(l.taxAmount)}</td>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {r.taxLines.length > 0 && (
+        <div className="card tbl-wrap">
+          <table className="tbl" aria-label="Credit with VAT">
+            <tbody>
+              <tr>
+                <td>Goods credit</td>
+                <td className="num">ETB {fmtMoney(r.subtotal)}</td>
+              </tr>
+              {r.taxLines.map((t) => (
+                <tr key={`${t.kind}${t.ratePct}`}>
+                  <td>
+                    {t.kind.toUpperCase()} {fmtDec(t.ratePct)}% on {fmtMoney(t.base)} (as on the purchase)
+                  </td>
+                  <td className="num">ETB {fmtMoney(t.tax)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td>
+                  <strong>Credit from vendor</strong>
+                </td>
+                <td className="num">
+                  <strong>ETB {fmtMoney(r.creditTotal ?? '0')}</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

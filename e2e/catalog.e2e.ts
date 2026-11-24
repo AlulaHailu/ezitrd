@@ -113,7 +113,11 @@ test('tax fields appear only while tax is on', async ({ page }) => {
 
   await page.goto(url(alpha(), '/settings'));
   await page.getByRole('button', { name: 'Turn tax on' }).click();
-  await expect(page.getByText('Tax turned on.')).toBeVisible();
+  // First time tax is on for tenant 0 (this file runs before withholding.e2e.ts): the D-126 defaults are added.
+  await expect(page.getByRole('status')).toContainText(
+    'Tax turned on. Default rates added: VAT 15%, Withholding 3%.',
+  );
+  await expect(page.getByRole('row', { name: /VAT 15%/ })).toBeVisible();
   await page.getByLabel('Name', { exact: true }).last().fill('Test rate');
   await page.getByLabel('Rate %').fill('10');
   await page.getByRole('button', { name: 'Add rate' }).click();

@@ -67,6 +67,15 @@ export async function getPurchaseReturn(
     tenantId,
     lines.map((l) => l.item_id),
   );
+  // D-125: VAT copied from the purchase(s), written at posting. Empty on a draft and when nothing was taxed.
+  const taxLines = await trx
+    .selectFrom('document_tax_line')
+    .select(['kind', 'rate_pct', 'base_amount', 'tax_amount'])
+    .where('tenant_id', '=', tenantId)
+    .where('doc_type', '=', 'purchase_return')
+    .where('doc_id', '=', id)
+    .orderBy('rate_pct')
+    .execute();
   const cost = canSeeCost(user);
   return {
     id: r.id,
@@ -77,7 +86,15 @@ export async function getPurchaseReturn(
     purchase: purchase ? { id: purchase.id, number: purchase.number } : null,
     returnDate: r.return_date,
     note: r.note,
+    subtotal: r.subtotal,
+    taxTotal: r.tax_total,
     creditTotal: r.credit_total,
+    taxLines: taxLines.map((t) => ({
+      kind: t.kind,
+      ratePct: t.rate_pct,
+      base: t.base_amount,
+      tax: t.tax_amount,
+    })),
     createdAt: r.created_at,
     cancellation: await cancellationOf(trx, tenantId, r),
     lines: lines.map((l) => ({
@@ -87,6 +104,7 @@ export async function getPurchaseReturn(
       purchaseLineId: l.purchase_line_id,
       qty: l.qty,
       creditAmount: l.credit_amount, // null on a draft = default credit
+      taxAmount: l.tax_amount,
       ...(cost && r.status !== 'draft' ? { unitCost: l.unit_cost } : {}),
     })),
   };

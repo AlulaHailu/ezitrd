@@ -9,7 +9,7 @@ import { allocate, D, dec, money, round2, type Dec } from '@ezitrd/shared';
 import { validation } from './errors';
 import type { EngineCtx } from './ledger';
 
-export type TaxDocType = 'sale' | 'purchase' | 'sales_return';
+export type TaxDocType = 'sale' | 'purchase' | 'sales_return' | 'purchase_return';
 
 export interface TaxableLine {
   key: string; // line id

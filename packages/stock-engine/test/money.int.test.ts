@@ -308,6 +308,105 @@ describe('tax lines (only when the tenant turns tax on)', () => {
     expect(p.lines[0]!.landedUnitCost).toBe('100.0000');
     expect(await taxLines(p.id)).toEqual([{ kind: 'vat', rate_pct: '15.0000', base_amount: '1000.00', tax_amount: '150.00' }]);
   });
+
+  // D-125: a return to the vendor carries the VAT of the purchase it came from (debit note mirrors the purchase).
+  const taxedPurchase = async (name: string, qty: string, price: string) => {
+    const itemId = await fx.item(name);
+    const p = await fx.run(async (ctx) => {
+      const d = await draftPurchase(fx, ctx.trx, { storeId: fx.t.storeId, date: fx.today, lines: [{ itemId, qty, price }] });
+      await ctx.trx.updateTable('purchase_line').set({ tax_rate_id: vat }).where('id', '=', d.lineIds[0]!).execute();
+      return postPurchase(ctx, d.id);
+    });
+    return { itemId, p };
+  };
+  const returnToVendor = (d: Parameters<typeof draftPurchaseReturn>[2]) =>
+    withStockRetry(() => fx.run(async (ctx) => postPurchaseReturn(ctx, await draftPurchaseReturn(fx, ctx.trx, d))));
+  const setVatPct = (pct: string) =>
+    fx.run(({ trx }) => trx.updateTable('tax_rate').set({ rate_pct: pct }).where('id', '=', vat).execute());
+
+  it('D-125: return to vendor adds VAT at the rate copied on the purchase, settles it, counts in the VAT summary, undone on cancel', async () => {
+    await setTenant({ tax_enabled: true });
+    const { itemId, p } = await taxedPurchase('Returned taxed item', '10', '100'); // 1,000 + 150 VAT
+    const period = { from: fx.today, to: fx.today };
+    const v0 = await fx.run((ctx) => vatSummary(ctx, period));
+    // The tenant later changes the rate and turns tax off: the return still mirrors the purchase (15 %).
+    await setVatPct('20');
+    await setTenant({ tax_enabled: false });
+    try {
+      const r = await returnToVendor({ purchaseId: p.id, storeId: fx.t.storeId, date: fx.today, lines: [{ itemId, batchId: p.lines[0]!.batchId, qty: '2' }] });
+      expect(r).toMatchObject({ subtotal: '200.00', taxTotal: '30.00', creditTotal: '230.00', appliedTotal: '230.00' });
+      expect(await taxLines(r.id)).toEqual([{ kind: 'vat', rate_pct: '15.0000', base_amount: '200.00', tax_amount: '30.00' }]);
+      const line = await fx.run(({ trx }) => trx.selectFrom('purchase_return_line').select(['credit_amount', 'tax_rate_id', 'tax_amount']).where('return_id', '=', r.id).executeTakeFirstOrThrow());
+      expect(line).toEqual({ credit_amount: '200.00', tax_rate_id: vat, tax_amount: '30.00' });
+      const head = await fx.run(({ trx }) => trx.selectFrom('purchase_return').select(['subtotal', 'tax_total', 'credit_total']).where('id', '=', r.id).executeTakeFirstOrThrow());
+      expect(head).toEqual({ subtotal: '200.00', tax_total: '30.00', credit_total: '230.00' });
+      const purchase = () => fx.run(({ trx }) => trx.selectFrom('purchase').select(['credited_total', 'payment_status']).where('id', '=', p.id).executeTakeFirstOrThrow());
+      expect(await purchase()).toMatchObject({ credited_total: '230.00', payment_status: 'partial' });
+
+      const v1 = await fx.run((ctx) => vatSummary(ctx, period));
+      const diff = (a: string, b: string) => dec(a).minus(dec(b)).toFixed(2);
+      expect(diff(v1.purchaseReturnsVat, v0.purchaseReturnsVat)).toBe('30.00');
+      expect(diff(v1.input, v0.input)).toBe('-30.00');
+
+      await withStockRetry(() => fx.run((ctx) => cancelPurchaseReturn(ctx, r.id, 'vendor refused the goods')));
+      const v2 = await fx.run((ctx) => vatSummary(ctx, period));
+      expect(v2.purchaseReturnsVat).toBe(v0.purchaseReturnsVat);
+      expect(v2.input).toBe(v0.input);
+      expect(await purchase()).toMatchObject({ credited_total: '0.00', payment_status: 'unpaid' });
+    } finally {
+      await setVatPct('15');
+      await setTenant({ tax_enabled: true });
+    }
+  });
+
+  it('D-125: VAT on a typed credit; batches that no taxed purchase made carry none', async () => {
+    await setTenant({ tax_enabled: true });
+    const { itemId, p } = await taxedPurchase('Typed credit item', '10', '100');
+    const plain = await fx.item('Opening stock item');
+    await giveStock(plain, '5', '40', fx.today);
+    const plainBatch = await fx.run(async ({ trx }) => (await trx.selectFrom('batch').select('id').where('item_id', '=', plain).executeTakeFirstOrThrow()).id);
+    const r = await returnToVendor({
+      storeId: fx.t.storeId, date: fx.today,
+      lines: [
+        { itemId, batchId: p.lines[0]!.batchId, qty: '2', credit: '150' }, // agreed price 150 + 15 % = 22.50
+        { itemId: plain, batchId: plainBatch, qty: '1' }, // opening stock: credit = batch cost 40, no VAT
+      ],
+    });
+    expect(r).toMatchObject({ subtotal: '190.00', taxTotal: '22.50', creditTotal: '212.50', appliedTotal: '0.00' });
+    expect(await taxLines(r.id)).toEqual([{ kind: 'vat', rate_pct: '15.0000', base_amount: '150.00', tax_amount: '22.50' }]);
+  });
+
+  it('D-125: a purchase posted with tax off gives a return without VAT, even with tax on now', async () => {
+    await setTenant({ tax_enabled: false });
+    const { itemId, p } = await taxedPurchase('Untaxed purchase item', '4', '50');
+    expect(p.taxTotal).toBe('0.00');
+    await setTenant({ tax_enabled: true });
+    const r = await returnToVendor({ purchaseId: p.id, storeId: fx.t.storeId, date: fx.today, lines: [{ itemId, batchId: p.lines[0]!.batchId, qty: '1' }] });
+    expect(r).toMatchObject({ subtotal: '50.00', taxTotal: '0.00', creditTotal: '50.00' });
+    expect(await taxLines(r.id)).toEqual([]);
+  });
+
+  it('D-125: one return cannot mix purchases that copied different percentages for the same rate', async () => {
+    await setTenant({ tax_enabled: true });
+    const a = await taxedPurchase('Mixed rate A', '2', '100'); // 15 %
+    await setVatPct('20');
+    try {
+      const b = await taxedPurchase('Mixed rate B', '2', '100'); // 20 %
+      const e = await expectStockError(
+        returnToVendor({
+          storeId: fx.t.storeId, date: fx.today,
+          lines: [
+            { itemId: a.itemId, batchId: a.p.lines[0]!.batchId, qty: '1' },
+            { itemId: b.itemId, batchId: b.p.lines[0]!.batchId, qty: '1' },
+          ],
+        }),
+        'VALIDATION',
+      );
+      expect(e.message).toMatch(/separate returns/i);
+    } finally {
+      await setVatPct('15');
+    }
+  });
 });
 
 describe('withholding receipts and the VAT summary (Q12, D-114, D-123)', () => {

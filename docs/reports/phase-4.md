@@ -120,10 +120,36 @@ D-118 (sale prices), D-119 (Phase 4 API shape and permissions), D-120 (Phase 4 s
 1. **D-123** per-invoice vs per-contract threshold, and VAT withholding, still to confirm with an accountant.
 2. **D-114 / D-114a** whether VAT per rate on the summed base (rounded half-up) matches Ethiopian rules.
 3. **Q15** legal invoice layout (TIN lines, wording, numbering text, e-invoice IRN / QR).
-4. **D-125** returns to vendors carry no VAT yet (build next; see decisions).
+4. ~~D-125 returns to vendors carry no VAT yet.~~ Built in session 15 (see below).
 
 ## Known limits (not bugs)
 
 - Prices on a sale are the default or customer-group price; dated price lists come later (D-23).
 - No refunds to customers in R1: return credit stays on account (D-115).
 - Aging "as of" a past date uses today's allocations (D-117).
+
+## Session 15 (2026-11-24): the last two Phase 4 items
+
+**D-126 default tax rates (owner's decision), test first.** Migration 0016 adds `platform_tax_default` (VAT 15 %,
+Withholding 3 %; data, not code; the app role may only read it). Turning tax on (`PATCH /api/settings/tax`) copies a
+default into the tenant's own rates for each kind it has no rate of yet (active or not), audited as
+`tax_rate.create_default`; the reply lists `addedRates`. Off and on again adds nothing; a deactivated or edited
+default is never put back; other tenants are untouched; a name clash with an existing rate is skipped. Settings
+shows "Tax turned on. Default rates added: VAT 15%, Withholding 3%." and the help text now says the defaults exist.
+
+**D-125 VAT on returns to vendors, test first.** Migration 0017 (`purchase_return.subtotal/tax_total`,
+`purchase_return_line.tax_rate_id/tax_amount`, CHECK credit = subtotal + tax). `postPurchaseReturn` adds VAT on
+each line's goods credit at the percentage copied on the purchase that made the batch, writes `document_tax_line`
+(`purchase_return`), and the credit with VAT settles the purchase. The tax summary's "less VAT on returns to vendors"
+is now real; cancelling the return takes it out again. The posted return page shows goods credit, VAT per rate
+("as on the purchase") and the credit from the vendor.
+
+**Tests added:** API 4 (defaults: copy once + audit, edits kept + other tenant, existing kind / name clash, app role
+read-only) + 1 (return with VAT through the API; tax summary hand check now subtracts returns); engine 4 (copied
+rate after a rate edit and tax off, summary and cancel; typed credit + untaxed opening batch; purchase posted with
+tax off; mixed percentages refused); browser: defaults notice and rows, sale/purchase now use the default "VAT 15%",
+new step "return to the vendor carries the purchase VAT" (credit 1,150; input VAT 4,650; input higher by 900).
+
+**Totals (session 15):** lint, typecheck, **1187 unit/integration tests**, **41/41 browser tests** pass locally
+(PG18). D-125 DECIDED (Claude); D-126 built. Nothing from Phase 4 is left open except the accountant/legal items
+above (D-123 thresholds, D-114 rounding, Q15 invoice layout).

@@ -19,6 +19,9 @@ PostgreSQL 16 (15 is the minimum: the reconciliation view uses `security_invoker
 | `0012_discard_drafts.sql` | migrator | number required only once posted; a number can never change (D-101) |
 | `0013_cancel_posted.sql` | migrator | reversal rows may carry the opposite sign of their type; `cancelled_at/by`, `cancel_reason` (required once numbered) on purchase, purchase return, adjustment, sale, sales return (D-106) |
 | `0014_selling_and_money.sql` | migrator | return credit applied to sale/purchase (`credited_total`, `applied_total`), sales-return amounts + tax per line, `sales_return_line_batch`, posted sales return needs a sale, payment void columns, purchase line tax (D-111…D-117) |
+| `0015_withholding.sql` | migrator | payment method `withholding` (+ base/rate/receipt checks), `tenant.withholding_agent`, `tenant.withholding_goods_threshold`, `customer.withholds_tax` (D-123) |
+| `0016_default_tax_rates.sql` | migrator | `platform_tax_default` (VAT 15 %, Withholding 3 %; app read-only), added to the `assert_rls_coverage()` allow-list (D-126) |
+| `0017_purchase_return_tax.sql` | migrator | `purchase_return.subtotal/tax_total` (credit = subtotal + tax), `purchase_return_line.tax_rate_id/tax_amount`; backfill as `ezitrd_platform` (D-125) |
 | `../seed/reserved_subdomains.sql` | platform | subdomains tenants cannot claim |
 | `../tests/rls_smoke.sql` | superuser | database-level isolation smoke test (fresh DB only) |
 

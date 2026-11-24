@@ -50,7 +50,7 @@ erDiagram
 
 ## Tables by module
 
-**Platform (no tenant_id; app role has no or read-only access)**: `plan`, `platform_admin`, `reserved_subdomain`, `signup_attempt`, `pending_signup`.
+**Platform (no tenant_id; app role has no or read-only access)**: `plan`, `platform_admin`, `reserved_subdomain`, `signup_attempt`, `pending_signup`, `platform_tax_default` (D-126, read-only for the app).
 
 **Tenancy & access**: `tenant` (branding, status, trial, tax toggle, credit/backdating settings), `tenant_setting`, `subscription`, `subscription_payment`, `role`, `role_permission`, `app_user`, `user_session`, `store`, `user_store_access`, `audit_log` (append-only), `reminder_rule`, `notification`, `document_sequence`.
 
@@ -122,3 +122,7 @@ Bank/cash accounts and a general ledger (EziTrd tracks receivables/payables, not
 - `payment.voided_at`, `voided_by`, `void_reason` (required when void, D-116).
 - `payment.method` may be `withholding` (0015, D-123): then `reference` (receipt number), `withholding_base` and `withholding_rate_pct` are required; written only by the engine's `recordWithholding`. `tenant.withholding_agent`, `tenant.withholding_goods_threshold`, `customer.withholds_tax`.
 - `purchase_line.tax_rate_id`, `tax_amount` (D-114).
+
+## Phase 4 additions (migrations 0016, 0017)
+- `platform_tax_default (kind PK 'vat'|'withholding', name, rate_pct)`: seeded VAT 15 % and Withholding 3 %; no tenant data, no RLS (allow-listed); app role SELECT only. Copied into the tenant's `tax_rate` when it turns tax on and owns no rate of that kind (D-126).
+- `purchase_return.subtotal`, `tax_total` (CHECK `credit_total = subtotal + tax_total`); `purchase_return_line.tax_rate_id`, `tax_amount`, copied from the purchase at posting (D-125).

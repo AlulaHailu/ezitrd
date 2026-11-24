@@ -1,5 +1,6 @@
 // Phase 2 acceptance: the Electronics -> Mobile -> Screen example end to end, category moves per D-86,
 // and the catalog rules (units, reorder levels, group prices, stores, tax hidden unless enabled).
+import { withTenant } from '@ezitrd/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addUser, call, newTenant, startTestApp, type TestEnv, type TestTenant } from './helpers';
 
@@ -347,5 +348,101 @@ describe('tax (off by default, D-42)', () => {
   it('only settings.manage may switch tax or edit rates (Manager cannot)', async () => {
     const mgr = await addUser(env, T, 'manager');
     expect((await api('PATCH', '/api/settings/tax', { taxEnabled: true }, mgr.token)).statusCode).toBe(403);
+  });
+});
+
+describe('default tax rates (D-126: VAT 15 %, withholding 3 %, copied when tax is turned on)', () => {
+  type Rate = { id: string; kind: string; name: string; ratePct: string; isActive: boolean };
+  const as = (t: TestTenant) => async (method: 'GET' | 'POST' | 'PATCH', url: string, body?: unknown) => {
+    const res = await call(env.app, { method, url, host: t.host, token: t.admin.token, body });
+    if (res.statusCode >= 300) throw new Error(`${method} ${url} -> ${res.statusCode} ${res.body}`);
+    return res.json();
+  };
+  const brief = (rates: Rate[]) => rates.map((r) => [r.kind, r.name, r.ratePct, r.isActive]);
+
+  it('turning tax on copies both defaults into the tenant (audited); off/on again adds no duplicates', async () => {
+    const t = await newTenant(env);
+    const go = as(t);
+    const res = await go('PATCH', '/api/settings/tax', { taxEnabled: true });
+    expect(res.addedRates).toEqual([
+      { kind: 'vat', name: 'VAT 15%', ratePct: '15.0000' },
+      { kind: 'withholding', name: 'Withholding 3%', ratePct: '3.0000' },
+    ]);
+    expect(brief((await go('GET', '/api/tax-rates')).rates)).toEqual([
+      ['vat', 'VAT 15%', '15.0000', true],
+      ['withholding', 'Withholding 3%', '3.0000', true],
+    ]);
+    const audit = await env.platform
+      .selectFrom('audit_log')
+      .select(['action', 'entity_id'])
+      .where('tenant_id', '=', t.id)
+      .where('action', '=', 'tax_rate.create_default')
+      .execute();
+    expect(audit).toHaveLength(2);
+
+    await go('PATCH', '/api/settings/tax', { taxEnabled: false });
+    expect((await go('PATCH', '/api/settings/tax', { taxEnabled: true })).addedRates).toEqual([]);
+    // Saving other tax settings while on adds nothing either.
+    expect((await go('PATCH', '/api/settings/tax', { withholdingAgent: true })).addedRates).toEqual([]);
+    expect((await go('GET', '/api/tax-rates')).rates).toHaveLength(2);
+  });
+
+  it('the tenant may change or deactivate a default; it is not put back; other tenants are unaffected', async () => {
+    const a = await newTenant(env);
+    const b = await newTenant(env);
+    const goA = as(a);
+    const goB = as(b);
+    await goA('PATCH', '/api/settings/tax', { taxEnabled: true });
+    const [vat, wht] = (await goA('GET', '/api/tax-rates')).rates as Rate[];
+    await goA('PATCH', `/api/tax-rates/${vat!.id}`, { ratePct: '10', name: 'VAT 10%' });
+    await goA('PATCH', `/api/tax-rates/${wht!.id}`, { isActive: false });
+    await goA('PATCH', '/api/settings/tax', { taxEnabled: false });
+    expect((await goA('PATCH', '/api/settings/tax', { taxEnabled: true })).addedRates).toEqual([]);
+    expect(brief((await goA('GET', '/api/tax-rates')).rates)).toEqual([
+      ['vat', 'VAT 10%', '10.0000', true],
+      ['withholding', 'Withholding 3%', '3.0000', false],
+    ]);
+    // B has tax off: no rates at all. Turning it on gives B the platform defaults, not A's edits.
+    expect((await goB('GET', '/api/tax-rates')).rates).toEqual([]);
+    await goB('PATCH', '/api/settings/tax', { taxEnabled: true });
+    expect(brief((await goB('GET', '/api/tax-rates')).rates)).toEqual([
+      ['vat', 'VAT 15%', '15.0000', true],
+      ['withholding', 'Withholding 3%', '3.0000', true],
+    ]);
+  });
+
+  it('a kind the tenant already has is skipped; a name clash with another rate is not an error', async () => {
+    const t = await newTenant(env);
+    const go = as(t);
+    // Tax on before the defaults existed is simulated by a tenant that already owns rates of each kind.
+    await env.platform
+      .insertInto('tax_rate')
+      .values([
+        { tenant_id: t.id, kind: 'vat', name: 'Standard VAT', rate_pct: '15' },
+        { tenant_id: t.id, kind: 'other', name: 'Withholding 3%', rate_pct: '1' },
+      ])
+      .execute();
+    const res = await go('PATCH', '/api/settings/tax', { taxEnabled: true });
+    expect(res.addedRates).toEqual([]);
+    expect(brief((await go('GET', '/api/tax-rates')).rates)).toEqual([
+      ['other', 'Withholding 3%', '1.0000', true],
+      ['vat', 'Standard VAT', '15.0000', true],
+    ]);
+  });
+
+  it('the app role can read the platform defaults but never change them', async () => {
+    const t = await newTenant(env);
+    await expect(
+      withTenant(env.db, t.id, (trx) =>
+        trx.updateTable('platform_tax_default').set({ rate_pct: '99' }).where('kind', '=', 'vat').execute(),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    const rows = await withTenant(env.db, t.id, (trx) =>
+      trx.selectFrom('platform_tax_default').select(['kind', 'rate_pct']).orderBy('kind').execute(),
+    );
+    expect(rows).toEqual([
+      { kind: 'vat', rate_pct: '15.0000' },
+      { kind: 'withholding', rate_pct: '3.0000' },
+    ]);
   });
 });

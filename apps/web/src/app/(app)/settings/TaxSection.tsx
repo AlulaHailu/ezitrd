@@ -1,6 +1,7 @@
 'use client';
-// Settings → Tax (settings.manage). Tax is OFF by default (D-42). EziTrd never supplies a rate: the tenant
-// enters every rate itself. Turning tax off keeps the rates and the items' tax choices; they are ignored.
+// Settings → Tax (settings.manage). Tax is OFF by default (D-42). Turning it on adds the default rates
+// VAT 15% and Withholding 3% for each kind the business has no rate of yet (D-126); the business may change,
+// deactivate or add rates. Turning tax off keeps the rates and the items' tax choices; they are ignored.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { Alerts, errorText, Field, fmtDec, trimDec, useAction } from '@/lib/ui';
@@ -57,13 +58,23 @@ export function TaxSection() {
       ? 'Turn tax on? Tax fields will appear on items and, later, on sales and purchases.'
       : 'Turn tax off? Tax fields disappear everywhere. Rates and item settings are kept for later.';
     if (!window.confirm(msg)) return;
-    if (
-      await act.run(
-        () => api('/api/settings/tax', { method: 'PATCH', body: { taxEnabled: next } }),
-        next ? 'Tax turned on.' : 'Tax turned off.',
-      )
-    )
-      await load();
+    let added: { name: string }[] = [];
+    const done = await act.run(async () => {
+      const r = await api<{ addedRates: { name: string }[] }>('/api/settings/tax', {
+        method: 'PATCH',
+        body: { taxEnabled: next },
+      });
+      added = r.addedRates;
+    });
+    if (!done) return;
+    act.setNotice(
+      !next
+        ? 'Tax turned off.'
+        : added.length > 0
+          ? `Tax turned on. Default rates added: ${added.map((r) => r.name).join(', ')}. Change them below if they differ for your business.`
+          : 'Tax turned on.',
+    );
+    await load();
   }
 
   async function add(e: FormEvent) {
@@ -107,8 +118,8 @@ export function TaxSection() {
       ) : (
         <>
           <p className="muted" style={{ margin: 0 }}>
-            Enter the rates that apply to your business. EziTrd does not set or suggest rates; check them with
-            your accountant.
+            When tax is turned on, EziTrd adds its default VAT and withholding rates. Change, deactivate or
+            add rates so they match your business; check them with your accountant.
           </p>
           <div className="tbl-wrap">
             <table className="tbl">

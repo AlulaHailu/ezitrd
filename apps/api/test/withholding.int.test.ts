@@ -66,11 +66,11 @@ beforeAll(async () => {
     env.platform,
   );
   today = rows[0]!.today;
+  // D-126: turning tax on gives the tenant the defaults VAT 15% and Withholding 3%; 30% (no TIN) is added here.
   await ok('PATCH', '/api/settings/tax', { taxEnabled: true });
-  ids.vat = (await ok('POST', '/api/tax-rates', { kind: 'vat', name: 'VAT', ratePct: '15' })).rate.id;
-  ids.wht3 = (
-    await ok('POST', '/api/tax-rates', { kind: 'withholding', name: 'WHT 3%', ratePct: '3' })
-  ).rate.id;
+  const defaults = (await ok('GET', '/api/tax-rates')).rates as { id: string; name: string }[];
+  ids.vat = defaults.find((r) => r.name === 'VAT 15%')!.id;
+  ids.wht3 = defaults.find((r) => r.name === 'Withholding 3%')!.id;
   ids.wht30 = (
     await ok('POST', '/api/tax-rates', { kind: 'withholding', name: 'WHT 30%', ratePct: '30' })
   ).rate.id;
@@ -104,7 +104,12 @@ describe('settings and customer flag', () => {
       withholdingAgent: true,
       withholdingGoodsThreshold: '20000',
     });
-    expect(r).toEqual({ taxEnabled: true, withholdingAgent: true, withholdingGoodsThreshold: '20000.00' });
+    expect(r).toEqual({
+      taxEnabled: true,
+      withholdingAgent: true,
+      withholdingGoodsThreshold: '20000.00',
+      addedRates: [],
+    });
     const g = await ok('GET', '/api/tax-rates');
     expect(g).toMatchObject({ withholdingAgent: true, withholdingGoodsThreshold: '20000.00' });
     expect((await api('PATCH', '/api/settings/tax', {})).statusCode).toBe(400);
@@ -259,6 +264,28 @@ describe('withholding receipts (D-123, D-124)', () => {
   });
 });
 
+describe('return to vendor carries the purchase VAT (D-125)', () => {
+  it('posted return shows goods credit, VAT per rate and the credit with VAT; settles the purchase', async () => {
+    const p = await postedPurchase([{ itemId: ids.item, qty: '10', unitPrice: '200' }]); // 2,000 + VAT 300
+    const draft = (
+      await ok('POST', '/api/purchase-returns', {
+        purchaseId: p.id,
+        vendorId: ids.vendor,
+        storeId: ids.main,
+        returnDate: today,
+        lines: [{ itemId: ids.item, purchaseLineId: p.lines[0].id, qty: '3' }],
+      })
+    ).purchaseReturn;
+    expect(draft).toMatchObject({ subtotal: '0.00', taxTotal: '0.00', taxLines: [] });
+    const r = (await ok('POST', `/api/purchase-returns/${draft.id}/post`)).purchaseReturn;
+    expect(r).toMatchObject({ subtotal: '600.00', taxTotal: '90.00', creditTotal: '690.00' });
+    expect(r.taxLines).toEqual([{ kind: 'vat', ratePct: '15.0000', base: '600.00', tax: '90.00' }]);
+    expect(r.lines[0]).toMatchObject({ creditAmount: '600.00', taxAmount: '90.00' });
+    const after = (await ok('GET', `/api/purchases/${p.id}`)).purchase;
+    expect(after.outstanding).toBe('1610.00'); // 2,300 - 690
+  });
+});
+
 describe('tax summary (GET /api/reports/tax)', () => {
   it('VAT output minus input and withholding claimable / owed for the period; reports.view only', async () => {
     const url = `/api/reports/tax?from=${today}&to=${today}`;
@@ -267,14 +294,15 @@ describe('tax summary (GET /api/reports/tax)', () => {
     const { rows } = await sql<{ output: string; input: string; claim: string; owed: string }>`
       SELECT
         (SELECT coalesce(sum(tax_total), 0) FROM sale WHERE tenant_id = ${T.id} AND status = 'posted' AND sale_date = ${today})::numeric(18,2)::text AS output,
-        (SELECT coalesce(sum(tax_total), 0) FROM purchase WHERE tenant_id = ${T.id} AND status = 'posted' AND purchase_date = ${today})::numeric(18,2)::text AS input,
+        ((SELECT coalesce(sum(tax_total), 0) FROM purchase WHERE tenant_id = ${T.id} AND status = 'posted' AND purchase_date = ${today})
+         - (SELECT coalesce(sum(tax_total), 0) FROM purchase_return WHERE tenant_id = ${T.id} AND status = 'posted' AND return_date = ${today}))::numeric(18,2)::text AS input,
         (SELECT coalesce(sum(amount), 0) FROM payment WHERE tenant_id = ${T.id} AND method = 'withholding' AND status = 'posted' AND direction = 'in')::numeric(18,2)::text AS claim,
         (SELECT coalesce(sum(amount), 0) FROM payment WHERE tenant_id = ${T.id} AND method = 'withholding' AND status = 'posted' AND direction = 'out')::numeric(18,2)::text AS owed`.execute(
       env.platform,
     );
     const x = rows[0]!;
     expect(r.taxEnabled).toBe(true);
-    expect(r.vat).toMatchObject({ output: x.output, input: x.input });
+    expect(r.vat).toMatchObject({ output: x.output, input: x.input, purchaseReturnsVat: '90.00' });
     expect(Number(r.vat.output)).toBeGreaterThan(0);
     expect(r.withholding).toMatchObject({ claimable: x.claim, owed: x.owed });
     expect(r.withholding.receipts.map((w: { receiptNo: string }) => w.receiptNo).sort()).toEqual([
