@@ -9,8 +9,12 @@ export { postSale, type PostedSale, type SaleOptions, type CreditCheck } from '.
 export { postSalesReturn, type PostedSalesReturn } from './sales-return';
 export {
   recordPayment, allocatePayment, voidPayment, type PaymentInput, type AllocationInput, type RecordedPayment,
-  type PaymentMethod, type PaymentDirection,
+  type PaymentMethod, type PaymentDirection, type StoredPaymentMethod,
 } from './payment';
+export {
+  recordWithholding, liveWithholding, withholdingSummary, vatSummary, type WithholdingInput, type RecordedWithholding,
+  type WithholdingSummary, type WithholdingReceipt, type VatSummary, type Period,
+} from './withholding';
 export { partyBalance, aging, agingBucket, statement, type AgingRow, type AgingBucket, type PartyKind, type StatementLine } from './balances';
 export { paymentStatus } from './settle';
 export { dispatchTransfer, receiveTransfer, cancelTransfer, inTransitValue } from './transfer';

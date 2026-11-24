@@ -81,7 +81,7 @@ export async function recordWithholding(ctx: EngineCtx, input: WithholdingInput)
   });
   if (m.status !== 'posted') throw validation(`Only a posted ${doc} can have a withholding receipt`, { docId: input.docId });
   if (!m.partyId) throw validation('A sale without a customer cannot have a withholding receipt', { docId: input.docId });
-  if (await liveWithholding(ctx, doc, input.docId)) throw new StockError('INVALID_STATE', , { docId: input.docId });
+  if (await liveWithholding(ctx, doc, input.docId)) throw new StockError('INVALID_STATE', `This ${doc} already has a withholding receipt. Void it first to record another.`, { docId: input.docId });
 
   const base = await baseOf(ctx, doc, input.docId);
   const suggested = base.times(dec(rate.rate_pct)).dividedBy(100).toDecimalPlaces(2, D.ROUND_HALF_UP) as Dec;
