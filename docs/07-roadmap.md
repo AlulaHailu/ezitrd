@@ -29,7 +29,7 @@ Spec, decisions, data model, mockups, hand-off package.
 
 ## Beta readiness (owner decided the closed beta, D-70, 2026-11-24)
 Goal: 2–3 businesses the owner picks use EziTrd for their real daily work, accounts created with `tenant:create`, billed by hand. No self-signup, no online payment.
-Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain owned: the owner wrote **"eritra.com"**, to confirm whether that is `ezitrd.com` or a different domain; at least one business ready, more to come; **one-month managed trial**, then payment (price later).
+Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain: **`ezitrd.com`** (owned; owner confirmed 2026-11-25); at least one business ready, more to come; **one-month managed trial**, then payment (price later).
 
 | Step | What | Who decides / does it |
 |---|---|---|
