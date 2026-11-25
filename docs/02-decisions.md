@@ -63,7 +63,7 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 |---|---|---|
 | D-60 | TypeScript: Next.js + Node API + PostgreSQL | DECIDED |
 | D-61 | Monorepo (apps/web, apps/api, packages/db, packages/shared; stock-engine from Phase 3); pnpm; TypeScript 6 strict; Fastify 5; Kysely (withTenant gives a typed Kysely trx, same semantics as docs/05); Vitest on a REAL PostgreSQL (local PG18, CI PG16; Testcontainers later when Docker is available); Argon2id; decimal.js; Next.js 16; plain CSS from the mockups | DECIDED 2026-11-23 |
-| D-62 | Local Ethiopian data-centre hosting; backups 3-2-1, off-site, PITR, monthly restore drills | DECIDED (provider NOT researched) |
+| D-62 | Local Ethiopian data-centre hosting; backups 3-2-1, off-site, PITR, monthly restore drills. Provider for the beta: **Alet** (owner, 2026-11-25). Specs, price, backup tooling, wildcard TLS and outbound email not yet checked. | DECIDED (provider chosen by owner; details NOT verified) |
 | D-63 | Integrated online payment for subscriptions from day 1, manual activation as fallback | DECIDED (gateway NOT verified) |
 | D-64 | SMS through a local provider, metered | PROPOSED (provider NOT researched) |
 
@@ -134,7 +134,7 @@ Status: **DECIDED** = owner chose it. **PROPOSED** = Claude's recommendation, ow
 ## Process
 | ID | Decision | Status |
 |---|---|---|
-| D-70 | Closed beta after Phase 4 with manual billing before public self-signup | PROPOSED |
+| D-70 | Closed beta after Phase 4 with manual billing before public self-signup. Owner (2026-11-24): "Lets try it with Beta". Beta readiness steps B1–B9 in `docs/07-roadmap.md`; Phase 5 may be built alongside. Owner, 2026-11-25: each beta business gets a **one-month managed trial**, then pays (price decided later); the owner has at least one business and will add more. | DECIDED (owner); price OPEN |
 | D-71 | Gaps list accepted and included: returns, payments object, movement ledger, adjustments, units of measure, tax lines, FX, audit log | DECIDED |
 
 ## Worked-example facts used across docs and mockups

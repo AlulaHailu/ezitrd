@@ -25,6 +25,23 @@ Spec, decisions, data model, mockups, hand-off package.
 **Build:** sales (cash/credit, multi-line, price resolution, credit control); sales returns; payments + allocations; receivables/payables aging; customer/vendor statements; optional tax lines and withholding when enabled; printable invoice (sale) and PO; document numbering at posting.
 **Accept when:** T7, T8 pass; aging buckets correct against hand-computed fixtures; credit-limit warn and block modes work; tax-off tenants show no tax UI and no tax rows; margin hidden without `reports.cost_margin` (API omits fields).
 **→ Recommended milestone: closed beta with 2–3 friendly wholesalers, manual billing, before building Phase 6.**
+**Status: closed 2026-11-24** (sessions 11–15, last commit e68cd81). Report: `docs/reports/phase-4.md`.
+
+## Beta readiness (owner decided the closed beta, D-70, 2026-11-24)
+Goal: 2–3 businesses the owner picks use EziTrd for their real daily work, accounts created with `tenant:create`, billed by hand. No self-signup, no online payment.
+Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain owned: the owner wrote **"eritra.com"**, to confirm whether that is `ezitrd.com` or a different domain; at least one business ready, more to come; **one-month managed trial**, then payment (price later).
+
+| Step | What | Who decides / does it |
+|---|---|---|
+| B1 | **Hosting:** one server (or VM) + PostgreSQL 16, wildcard DNS `*.ezitrd.com`, wildcard HTTPS certificate, reverse proxy passing `Host`, `TRUSTED_PROXIES` set. D-62 says an Ethiopian data centre; provider not researched (Q1). | **Owner** (provider, money). Claude researches options and writes the setup. |
+| B2 | **Deploy:** production build of web + API, secrets in `.env` on the server, `db:bootstrap` / `db:migrate` as migrator, processes restart on crash and reboot, written deploy steps (later from CI). | Claude |
+| B3 | **Backups:** nightly `pg_dump` (+ WAL archiving for point-in-time restore if the host allows), copy kept off the server, **restore drill done and written down before the first beta business**. | Claude builds; owner chooses where the off-site copy lives |
+| B4 | **Email:** a real sending service for invites and password resets (SPF/DKIM on `ezitrd.com`), checked against Gmail and Ethiopian addresses. | **Owner** (account, money); Claude configures |
+| B5 | **Monitoring:** uptime check, API error log, disk and database size alert. | Claude |
+| B6 | **Load check:** measured, not promised: a few concurrent users per tenant on the beta server; numbers written down. | Claude |
+| B7 | **Fix before users:** the refresh-reuse race (two tabs refreshing at once can sign a user out); real users keep many tabs open. | Claude |
+| B8 | **Paperwork:** short beta agreement (their data, no warranty, how billing works, how to leave and get data out); accountant check of the open tax points (D-114, D-123) before a beta business turns tax on; invoice print layout stays "not verified" (Q15). | **Owner** (legal, prices) |
+| B9 | **Onboarding:** short user guide (first steps, CSV import of items/customers/vendors, opening stock), a way for beta users to report problems. | Claude writes; owner reviews wording |
 
 ## Phase 5 — Insight
 **Build:** dashboard widgets by permission; reminders engine (cash collection, payable due, min stock, out of stock, PO overdue) generating in-app notifications and emails (dedupe via `dedupe_key`); fast-mover velocity, ABC, slow/dead stock; scheduled jobs processing tenants through `withTenant`.
