@@ -1,10 +1,10 @@
 # Plan: move the backend from Fastify into Next.js
 
 Status: **APPROVED by the owner 2026-11-26** (he chose AletCloud's **free** app, 256 MiB, which two processes do not
-fit). Replaces the Fastify part of D-61 (D-127). **Step 1 done (session 17, 2026-11-26); step 2 next.**
+fit). Replaces the Fastify part of D-61 (D-127). **Steps 1–2 done (sessions 17–18, 2026-11-26); step 3 next.**
 
 ## Progress
-- **Step 1 (done):** D-128 and D-129 recorded. New framework-free modules, test first, in `apps/api/src/http/`
+- **Step 1 (done):** D-128 and D-129 recorded. New framework-free modules, test first, in `apps/api/src/http/` (now `packages/api/src/http/`)
   (they move with `git mv` in step 2): `router.ts`, `cookies.ts`, `body.ts` (`readBody`, `parseQuery`,
   `readUpload`), `rate-limit.ts`, `client.ts` (`requestHost`, `clientIp`), `headers.ts`; 59 unit tests. D-128 built
   (`config.ts` defaults 19 MiB / 2 passes, `auth/crypto.test.ts`). `apps/api/test/http.int.test.ts` (15 tests) pins
@@ -13,16 +13,28 @@ fit). Replaces the Fastify part of D-61 (D-127). **Step 1 done (session 17, 2026
   security headers, 429 with `Retry-After`); it passes on Fastify and must pass unchanged on `handle()`.
   `cache-control: no-store` added to the Fastify app already (the only new behaviour). Test helper `call()` gained
   `rawBody`.
-- **Notes for step 2:**
-  - Test config: replace `TRUSTED_PROXIES` with `TRUSTED_PROXY_HOPS=1`; `call()` sends `c.ip` as `X-Forwarded-For`.
-  - `api.tenancy.test.ts` "X-Forwarded-Host from the trusted proxy is honoured" becomes "X-Forwarded-Host is always
-    ignored" (D-129), plus one test with `TRUST_FORWARDED_HOST=true`.
-  - Tests that use Fastify's response shape directly (`rawPayload`, `headers[...]`, `app.inject`): api.tenancy (4),
-    http.int (5), idle.int (2), stock.int (2). Keep `statusCode`, `json()`, `body`, `rawPayload`, `headers` (lower-case
-    object), `cookies` (`name`, `value`, `httpOnly`, `sameSite`, `path`, `domain`) on the helper's response.
-  - `GET /api/public/logo` returns a `Buffer`: `handle()` must send it as binary with the route's content-type.
-  - Rate-limit key = route (method + url pattern) + client IP (`'unknown'` when null), as @fastify/rate-limit did
-    per route.
+- **Step 2 (done, session 18, 2026-11-26):** `git mv apps/api packages/api` (package name `@ezitrd/api` kept).
+  `packages/api/src/http/handle.ts`: `createHandler(deps, { logger, routes })` returns `handle(Request) → Response`
+  (health, Host-only tenant, router, per-route per-IP rate limit, 256 KB body, error mapping, security headers,
+  one pino "request completed" line with `tenant_id`, no headers/bodies logged). `route.ts`: `runRoute()` replaces
+  `registerRoutes()`, same steps; `Ctx` has `headers`, `cookie()`, `status()`, `header()`, `setCookie()`,
+  `clearCookie()` instead of `req`/`reply`; `ctx.ip` may be null (no trusted proxy). Status/headers/cookies set
+  before an error are still sent (a cleared refresh cookie on a 401). `app.ts` deleted; `fastify` and the three
+  `@fastify/*` packages removed (nothing imported them any more); `pino` 10.4.0 added directly. Config:
+  `TRUSTED_PROXY_HOPS` (default 0) and `TRUST_FORWARDED_HOST` (default false) replace `TRUSTED_PROXIES`.
+  Test helper `call()` builds a `Request` and returns the same response shape; tests unchanged except the D-129
+  Host tests (X-Forwarded-Host always ignored; read only with `TRUST_FORWARDED_HOST`), two logo uploads via `call()`,
+  and two new HTTP tests (spoofed X-Forwarded-For does not dodge the rate limit; `/health`).
+  **Temporary:** `packages/api/src/server.ts` is now a small `node:http` adapter around `handle()` so `pnpm dev` and
+  the browser tests keep working behind Next's `/api` rewrite until step 3; it alone still reads `TRUSTED_PROXIES`
+  (it sees the TCP peer). Delete it in step 3.
+  Result: 1,267 tests, lint, typecheck and 41/41 browser tests pass locally (PG18).
+- **Notes for step 3:** catch-all `apps/web/src/app/api/[...path]/route.ts` + `/health` calling one `createHandler()`
+  kept on `globalThis`; `serverExternalPackages: ['argon2', 'sharp', 'pino']`; remove the rewrite in
+  `next.config.ts` and `API_INTERNAL_URL`; `TRUSTED_PROXIES` out of `.env.example`, `.env` and `ci.yml`;
+  delete `server.ts` and the `dev`/`start` scripts of `@ezitrd/api`; root `pnpm dev` = web only;
+  `e2e/global-setup.ts` starts one server; `lint:tenancy` rule (only the two route files import `@ezitrd/api`);
+  `server-only` import in `packages/api`.
 
 ## Why
 One program instead of two, so it can fit AletCloud's free app (256 MiB, 0.25 CPU). Measured 2026-11-25 with two

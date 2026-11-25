@@ -30,7 +30,7 @@ export async function withTenant<T>(db: AppDb, tenantId: string, fn: (trx: Tenan
 }
 
 /**
- * A transaction on the platform (BYPASSRLS) connection. Only for apps/api/src/platform code:
+ * A transaction on the platform (BYPASSRLS) connection. Only for packages/api/src/platform code:
  * tenant creation, cross-tenant jobs that list tenant ids. Never for reading one tenant's business data;
  * use withTenant on the app connection for that, even inside a job.
  */

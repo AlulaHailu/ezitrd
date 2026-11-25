@@ -1,7 +1,7 @@
 // Database connections. Two kinds are used at runtime:
 //   AppDb       ezitrd_app (NOBYPASSRLS). The API request path. Use ONLY through withTenant().
 //   PlatformDb  ezitrd_platform (BYPASSRLS). Tenant creation, platform jobs. ONLY code under
-//               apps/api/src/platform may use it (enforced by `pnpm lint:tenancy`).
+//               packages/api/src/platform may use it (enforced by `pnpm lint:tenancy`).
 // The migrator connection is used only by the migration runner (migrate.ts), never at runtime.
 //
 // The two types are "branded" so TypeScript refuses to pass a PlatformDb where an AppDb is expected.

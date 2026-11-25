@@ -5,8 +5,8 @@
 //   tsx e2e/support/db.ts drop <name>
 // Never touches the dev database: names always start with ezitrd_test_ (dropTestDatabase refuses others).
 import { createTestDatabase, dropTestDatabase } from '../../packages/db/src/testing';
-import { loadConfig } from '../../apps/api/src/config';
-import { createTenant, openPlatformDb } from '../../apps/api/src/platform/tenants';
+import { loadConfig } from '../../packages/api/src/config';
+import { createTenant, openPlatformDb } from '../../packages/api/src/platform/tenants';
 
 try {
   process.loadEnvFile('.env');

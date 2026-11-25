@@ -12,14 +12,14 @@ const isTest = (f) => /(^|\/)test\//.test(f) || /\.test\.tsx?$/.test(f) || f ===
 
 const RULES = [
   {
-    name: 'platform (BYPASSRLS) connection used outside apps/api/src/platform',
+    name: 'platform (BYPASSRLS) connection used outside packages/api/src/platform',
     pattern: /\b(createPlatformDb|withPlatform|PlatformDb|PlatformTx)\b/,
-    allowed: (f) => f.startsWith('packages/db/') || f.startsWith('apps/api/src/platform/') || isTest(f),
+    allowed: (f) => f.startsWith('packages/db/') || f.startsWith('packages/api/src/platform/') || isTest(f),
   },
   {
     name: 'app pool created outside the single API wiring file',
     pattern: /\bcreateAppDb\b/,
-    allowed: (f) => f.startsWith('packages/db/') || f === 'apps/api/src/db.ts' || isTest(f),
+    allowed: (f) => f.startsWith('packages/db/') || f === 'packages/api/src/db.ts' || isTest(f),
   },
   {
     name: 'raw pg Pool/Client outside packages/db',
