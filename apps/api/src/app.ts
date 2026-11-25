@@ -66,6 +66,8 @@ export async function buildApp(
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'same-origin');
     reply.header('x-frame-options', 'DENY');
+    // API answers are never cached, unless a route sets its own (the public logo).
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
   });
 
   app.setNotFoundHandler((_req, reply) => reply.code(404).send(NOT_FOUND_BODY));

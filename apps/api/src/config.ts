@@ -17,9 +17,10 @@ const schema = z.object({
   /** Links in emails. {subdomain} is replaced with the tenant's subdomain. */
   PUBLIC_WEB_URL_TEMPLATE: z.string().default('http://{subdomain}.localhost:3000'),
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
-  /** Argon2id cost. Library defaults (64 MiB, 3 passes) until measured on production hardware: ESTIMATED. */
-  ARGON2_MEMORY_KIB: z.coerce.number().int().min(1024).default(65536),
-  ARGON2_TIME_COST: z.coerce.number().int().min(1).default(3),
+  /** Argon2id cost: OWASP's setting, 19 MiB and 2 passes (D-128), so a sign-in fits the 256 MiB app.
+   *  Each hash stores its own cost: older hashes still verify and are re-hashed at the next sign-in. */
+  ARGON2_MEMORY_KIB: z.coerce.number().int().min(1024).default(19456),
+  ARGON2_TIME_COST: z.coerce.number().int().min(1).default(2),
 });
 
 export type Config = {

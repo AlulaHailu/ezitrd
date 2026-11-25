@@ -1,7 +1,28 @@
 # Plan: move the backend from Fastify into Next.js
 
 Status: **APPROVED by the owner 2026-11-26** (he chose AletCloud's **free** app, 256 MiB, which two processes do not
-fit). Replaces the Fastify part of D-61 (D-127). Nothing is built yet; starts in a new session.
+fit). Replaces the Fastify part of D-61 (D-127). **Step 1 done (session 17, 2026-11-26); step 2 next.**
+
+## Progress
+- **Step 1 (done):** D-128 and D-129 recorded. New framework-free modules, test first, in `apps/api/src/http/`
+  (they move with `git mv` in step 2): `router.ts`, `cookies.ts`, `body.ts` (`readBody`, `parseQuery`,
+  `readUpload`), `rate-limit.ts`, `client.ts` (`requestHost`, `clientIp`), `headers.ts`; 59 unit tests. D-128 built
+  (`config.ts` defaults 19 MiB / 2 passes, `auth/crypto.test.ts`). `apps/api/test/http.int.test.ts` (15 tests) pins
+  today's HTTP behaviour (404 body for unknown path / wrong method / unknown host, bad JSON 400, prototype poisoning
+  400, body > 256 KB 413, unknown content type 415, bodiless POST, logo 413 `FILE_TOO_LARGE` / wrong field 400,
+  security headers, 429 with `Retry-After`); it passes on Fastify and must pass unchanged on `handle()`.
+  `cache-control: no-store` added to the Fastify app already (the only new behaviour). Test helper `call()` gained
+  `rawBody`.
+- **Notes for step 2:**
+  - Test config: replace `TRUSTED_PROXIES` with `TRUSTED_PROXY_HOPS=1`; `call()` sends `c.ip` as `X-Forwarded-For`.
+  - `api.tenancy.test.ts` "X-Forwarded-Host from the trusted proxy is honoured" becomes "X-Forwarded-Host is always
+    ignored" (D-129), plus one test with `TRUST_FORWARDED_HOST=true`.
+  - Tests that use Fastify's response shape directly (`rawPayload`, `headers[...]`, `app.inject`): api.tenancy (4),
+    http.int (5), idle.int (2), stock.int (2). Keep `statusCode`, `json()`, `body`, `rawPayload`, `headers` (lower-case
+    object), `cookies` (`name`, `value`, `httpOnly`, `sameSite`, `path`, `domain`) on the helper's response.
+  - `GET /api/public/logo` returns a `Buffer`: `handle()` must send it as binary with the route's content-type.
+  - Rate-limit key = route (method + url pattern) + client IP (`'unknown'` when null), as @fastify/rate-limit did
+    per route.
 
 ## Why
 One program instead of two, so it can fit AletCloud's free app (256 MiB, 0.25 CPU). Measured 2026-11-25 with two

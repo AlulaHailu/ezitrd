@@ -76,6 +76,8 @@ export interface Call {
   host: string;
   token?: string;
   body?: unknown;
+  /** Sent exactly as given (bad JSON, other content types); set content-type in `headers`. */
+  rawBody?: string | Buffer;
   cookie?: string;
   ip?: string;
   headers?: Record<string, string>;
@@ -92,7 +94,11 @@ export function call(app: FastifyInstance, c: Call): Promise<LightMyRequestRespo
       ...(c.cookie ? { cookie: c.cookie } : {}),
       ...(c.headers ?? {}),
     },
-    ...(c.body !== undefined ? { payload: c.body as object } : {}),
+    ...(c.rawBody !== undefined
+      ? { payload: c.rawBody }
+      : c.body !== undefined
+        ? { payload: c.body as object }
+        : {}),
   });
 }
 
