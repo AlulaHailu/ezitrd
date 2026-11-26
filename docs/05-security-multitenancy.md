@@ -38,13 +38,13 @@ export async function withTenant<T>(db: AppDb, tenantId: string, fn: (trx: Tenan
   });
 }
 ```
-`AppDb` is the Kysely instance on the `ezitrd_app` pool; `TenantTx` is a branded transaction type so code that needs tenant context cannot be handed a plain connection by mistake. Raw SQL still works inside: `` sql`...`.execute(trx) ``. The platform equivalent is `withPlatform(platformDb, fn)`, used only under `apps/api/src/platform`.
+`AppDb` is the Kysely instance on the `ezitrd_app` pool; `TenantTx` is a branded transaction type so code that needs tenant context cannot be handed a plain connection by mistake. Raw SQL still works inside: `` sql`...`.execute(trx) ``. The platform equivalent is `withPlatform(platformDb, fn)`, used only under `packages/api/src/platform`.
 
-Rules: no tenant query outside `withTenant`; works with PgBouncer in *transaction* mode (because of `set_config(..., true)`), **not** with session-level `SET`. Test it behind PgBouncer before launch (not done yet). `pnpm lint:tenancy` (`scripts/lint-tenancy.mjs`) enforces in CI: the platform connection is used only under `apps/api/src/platform`; the app pool is created only in the API wiring file; no raw `pg` Pool/Client outside `packages/db`; no writes to stock tables outside `packages/stock-engine`; no tenant id read from the request.
+Rules: no tenant query outside `withTenant`; works with PgBouncer in *transaction* mode (because of `set_config(..., true)`), **not** with session-level `SET`. Test it behind PgBouncer before launch (not done yet). `pnpm lint:tenancy` (`scripts/lint-tenancy.mjs`) enforces in CI: the platform connection is used only under `packages/api/src/platform`; the app pool is created only in the API wiring file (`packages/api/src/db.ts`); in `apps/web` only `src/server/api.ts` may import `@ezitrd/api`, `@ezitrd/db` or `@ezitrd/stock-engine` (D-127; that file imports `server-only`, so it can never reach browser code); no `NEXT_PUBLIC_*` variable whose name looks like a secret; no raw `pg` Pool/Client outside `packages/db`; no writes to stock tables outside `packages/stock-engine`; no tenant id read from the request.
 
 ## 2. Tenant resolution and login
 1. Browser opens `abc.ezitrd.com`. Edge/API extracts the subdomain from the **Host** header (lowercase; reject anything not matching `^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$` or in `reserved_subdomain`).
-   *Host trust rule (Phase 1):* the API reads the host from Fastify's `request.hostname`. It honours `X-Forwarded-Host` **only** when the TCP peer is listed in `TRUSTED_PROXIES` (Fastify `trustProxy`; default `127.0.0.1,::1`, i.e. the Next.js dev server or a local reverse proxy). A client that connects to the API directly cannot choose its tenant with that header. In production `TRUSTED_PROXIES` must list exactly the reverse proxy's address, and the API must not be reachable from outside except through that proxy.
+   *Host and client IP (D-129, since the API runs inside Next.js, D-127):* the tenant comes from the `Host` header only. `X-Forwarded-Host` is ignored unless `TRUST_FORWARDED_HOST=true`, which is only for a front proxy known to rewrite Host (then its last entry is used). The client IP (rate limits, audit log, session rows) is read from `X-Forwarded-For`, counting `TRUSTED_PROXY_HOPS` entries from the right: each proxy appends the address it saw, so the entry added by our nearest trusted proxy cannot be chosen by the client. 0 hops (default; nothing in front, e.g. local dev) = header ignored, IP unknown (NULL). Next.js itself sets `X-Forwarded-For` to the TCP peer only when the header is absent, so with 0 hops a client-written value is never used. Every API answer is `cache-control: no-store` unless the route sets its own. Code: `packages/api/src/http/client.ts`. **Open with AletCloud before go-live:** does its proxy keep `Host`, and does it append the client IP to `X-Forwarded-For`? Until confirmed, per-IP limits behind Alet are not trusted; the per-account lockout (D-83) still applies.
 2. API calls `resolve_tenant(subdomain)` (SECURITY DEFINER; returns id, company name, logo, brand colour, status only). Unknown or `closed` → generic 404 page (same response/timing as unknown).
 3. Login page renders the tenant's name/logo/colour. User posts email + password to `/auth/login`; the API looks the user up **inside** `withTenant(tenantId)`. Same email can exist in different tenants.
 4. Success → access token (≈15 min, JWT with `sub`, `tid`, `rid`, `ver`, `sid` = session id = refresh `family_id`) + rotating refresh token (stored hashed in `user_session`, httpOnly, Secure, SameSite=Lax cookie, scoped to the tenant host). Reuse of an old refresh token revokes the whole `family_id`.
@@ -53,7 +53,7 @@ Rules: no tenant query outside `withTenant`; works with PgBouncer in *transactio
 
 Lockout and abuse: Argon2id (tune to ≈100–250 ms on prod hardware; parameters ESTIMATED until measured); generic error messages; optional TOTP for Admin (recommended before public launch).
 
-Auth parameters (**DECIDED** 2026-11-23, D-83; constants in `apps/api/src/config.ts` and `apps/api/src/routes/auth.ts`):
+Auth parameters (**DECIDED** 2026-11-23, D-83; constants in `packages/api/src/config.ts` and `packages/api/src/routes/auth.ts`):
 
 | Setting | Value |
 |---|---|
@@ -66,13 +66,13 @@ Auth parameters (**DECIDED** 2026-11-23, D-83; constants in `apps/api/src/config
 | Password length | 10–128 characters |
 | Rate limits (per IP, in-process memory) | login 10/min; refresh 300/min (D-122: every full page load refreshes and an office shares one IP; a 429 on refresh makes the browser wait and retry once, it never signs the user out); forgot-password 5 per 15 min; reset-password 10 per 15 min. The heartbeat has no per-IP limit on purpose (an office of many users shares one IP); it needs a valid live session |
 
-How the idle timeout works (D-83; code in `apps/api/src/auth/session.ts`, `apps/web/src/components/IdleGuard.tsx`):
+How the idle timeout works (D-83; code in `packages/api/src/auth/session.ts`, `apps/web/src/components/IdleGuard.tsx`):
 - A session is one refresh family. Its live `user_session` row holds `last_activity_at` (migration 0010). Refresh rotation copies it to the new row, so **refreshing is not activity**: a tab left open cannot keep itself signed in.
 - **Activity** = any signed-in API request (written at most once a minute per session) or `POST /api/auth/activity`, the heartbeat the web app sends at most once a minute and **only after real input** (click/tap, key, scroll/wheel, touch; mouse movement alone does not count). The heartbeat always writes.
 - Every signed-in request checks the live row with the **database clock**. Over 15 min → the session is revoked (committed), audited as `auth.idle_timeout`, and the request gets 401 `SESSION_IDLE`. Refresh on an idle session is refused the same way. No live row (logged out, revoked, expired, other tenant) → 401. Logout therefore ends access tokens at once, not after up to 15 min.
 - Signed-in responses carry `x-session-idle-remaining` (seconds); login/refresh return `idleRemainingSec`. The browser times its 1-minute warning ("You will be signed out in 60 seconds. [Stay signed in]") and its sign-out from these, shares the deadline across tabs (`BroadcastChannel`), and on timeout or any `SESSION_IDLE` logs out and goes to `/login?reason=idle&next=<page>`. After sign-in it returns to `next` (same-origin paths only).
 
-The rate-limit store is in-process memory. That is fine for one API instance; with more than one instance it needs a shared store (e.g. Redis). Per-account protection is the lockout above, not a rate limit.
+The rate-limit store is in-process memory (`packages/api/src/http/rate-limit.ts`). That is fine for one server process (screens and API run in the same Next.js process, D-127); with more than one process or instance it needs a shared store (e.g. Redis), and a restart resets the counters. Per-account protection is the lockout above, not a rate limit.
 
 ## 3. Roles and permissions (D-13)
 Permission keys (shared constant in `packages/shared`; the SQL in `0008` must match):

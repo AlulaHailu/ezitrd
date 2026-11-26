@@ -30,6 +30,10 @@ products/email, legal/sla, support, about). Facts below are what the site says; 
 - **Memory measured 2026-11-25** (full browser suite, one user at a time, Windows working set): API median 97 MB,
   peak 185 MB (API still runs through `tsx`); web median 94 MB, peak 118 MB; **both together peak 273 MB**, already
   over the free app's 256 MiB, so the free app is ruled out. Pro app (512 MiB) fits a small beta with room to spare.
+- **Re-measured 2026-11-26 after the backend moved into Next.js (D-127), one process, Node heap capped at 128 MB
+  (D-130):** full browser suite passes; working set peak 152 MB, median 138 MB; private bytes peak 169 MB; live heap
+  ≈ 50 MB. So the free app (256 MiB) is possible for one user at a time; several users at once is not measured yet
+  (B6). Keep the Pro app (512 MiB) as the fallback. Linux figures may differ from Windows.
 - The real plan can be tried on a Pro VPS for a few days: about 150 ETB/day + IPv4 (ESTIMATED, before VAT), then deleted.
 
 ## Domain `ezitrd.com` (registered at AletCloud, 2026-11-25)

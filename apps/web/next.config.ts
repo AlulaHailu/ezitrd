@@ -3,28 +3,26 @@ import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-// Repo-root .env (API_INTERNAL_URL etc.); real environment variables win.
+// Repo-root .env (database, JWT secret, mail...): the API runs inside this server (D-127). Real environment
+// variables win.
 try {
   process.loadEnvFile(join(root, '.env'));
 } catch {
   /* no .env: fine in CI */
 }
 
-// The browser only ever talks to <tenant>.<domain>/api/*; Next forwards it to the API, which listens on
-// 127.0.0.1 only. The API trusts X-Forwarded-Host from this proxy (TRUSTED_PROXIES) to find the tenant.
-const api = process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000';
-
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   // Browser tests build into .next-e2e so they never overwrite the developer's .next (see e2e/global-setup.ts).
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
-  transpilePackages: ['@ezitrd/shared'],
+  // Our workspace packages are TypeScript source; Next compiles them. The backend (@ezitrd/api and what it
+  // uses) is imported only by src/server/api.ts, which the /api/* and /health route files call.
+  transpilePackages: ['@ezitrd/shared', '@ezitrd/api', '@ezitrd/db', '@ezitrd/stock-engine'],
+  // Native or Node-only modules: loaded from node_modules at run time, never bundled.
+  serverExternalPackages: ['argon2', 'sharp', 'pg', 'pino'],
   outputFileTracingRoot: root,
   turbopack: { root },
-  async rewrites() {
-    return [{ source: '/api/:path*', destination: `${api}/api/:path*` }];
-  },
   async headers() {
     return [
       {

@@ -1,5 +1,5 @@
 // Browser tests (Playwright). Run: pnpm test:e2e   (needs the local PostgreSQL, like pnpm test; no Docker,
-// no Mailpit). Setup builds the web app and starts its own servers on ports 3100/4100 against a throwaway
+// no Mailpit). Setup builds the web app and starts its own server on port 3100 against a throwaway
 // database: see e2e/global-setup.ts. Test files: e2e/*.e2e.ts (a name vitest never picks up).
 import { defineConfig, devices } from '@playwright/test';
 

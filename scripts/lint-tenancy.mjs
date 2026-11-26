@@ -6,7 +6,7 @@ import { join, relative, sep } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const SCAN = ['apps', 'packages'];
-const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'coverage']);
+const SKIP_DIRS = new Set(['node_modules', '.next', '.next-e2e', 'dist', 'coverage']);
 
 const isTest = (f) => /(^|\/)test\//.test(f) || /\.test\.tsx?$/.test(f) || f === 'packages/db/src/testing.ts';
 
@@ -31,6 +31,19 @@ const RULES = [
     pattern:
       /(insertInto|updateTable|deleteFrom)\(\s*['"](stock_balance|stock_movement|batch)['"]|\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(stock_balance|stock_movement|batch)\b/i,
     allowed: (f) => f.startsWith('packages/stock-engine/') || isTest(f),
+  },
+  {
+    // D-127: the backend runs inside Next.js. Screens must never reach the database or the stock engine
+    // directly (that would skip the tenant check and permissions): only the one wiring file imports it, and
+    // that file imports 'server-only' so it can never be bundled for the browser.
+    name: 'backend imported in apps/web outside src/server/api.ts',
+    pattern: /(from\s+|import\s*\(\s*|import\s+)['"]@ezitrd\/(api|db|stock-engine)\b/,
+    allowed: (f) => !f.startsWith('apps/web/') || f === 'apps/web/src/server/api.ts',
+  },
+  {
+    name: 'NEXT_PUBLIC_ variable that looks like a secret (NEXT_PUBLIC_* is sent to the browser)',
+    pattern: /NEXT_PUBLIC_\w*(SECRET|PASSWORD|KEY|TOKEN)/i,
+    allowed: () => false,
   },
   {
     name: 'tenant id read from the request (must come from the verified session)',

@@ -1,7 +1,7 @@
 # Plan: move the backend from Fastify into Next.js
 
 Status: **APPROVED by the owner 2026-11-26** (he chose AletCloud's **free** app, 256 MiB, which two processes do not
-fit). Replaces the Fastify part of D-61 (D-127). **Steps 1–2 done (sessions 17–18, 2026-11-26); step 3 next.**
+fit). Replaces the Fastify part of D-61 (D-127). **All 5 steps done (sessions 17–20, 2026-11-26).** `output: 'standalone'` moves to the deploy (B2).
 
 ## Progress
 - **Step 1 (done):** D-128 and D-129 recorded. New framework-free modules, test first, in `apps/api/src/http/` (now `packages/api/src/http/`)
@@ -29,7 +29,20 @@ fit). Replaces the Fastify part of D-61 (D-127). **Steps 1–2 done (sessions 17
   the browser tests keep working behind Next's `/api` rewrite until step 3; it alone still reads `TRUSTED_PROXIES`
   (it sees the TCP peer). Delete it in step 3.
   Result: 1,267 tests, lint, typecheck and 41/41 browser tests pass locally (PG18).
-- **Notes for step 3:** catch-all `apps/web/src/app/api/[...path]/route.ts` + `/health` calling one `createHandler()`
+- **Step 3 (done, session 19, 2026-11-26):** as in the notes below, with these details: the web wiring file is
+  `apps/web/src/server/api.ts` (imports `server-only`; the route files import it, and `lint:tenancy` allows only
+  it to import `@ezitrd/api|db|stock-engine`), so `packages/api` itself does not import `server-only` (it would
+  throw in Vitest and the CLI). `packages/api/src/runtime.ts` `liveHandler()`: pool, mailer, storage, logger once
+  per process on `globalThis`; the handler is rebuilt with the module so dev edits apply. `STORAGE_DIR` is now
+  resolved from the repo root (it depended on the start folder). Checked in Next's source: it sets
+  `X-Forwarded-For` to the TCP peer only when the header is absent and never appends, so D-129's hop rule is right
+  (0 hops: header ignored). Browser tests: one server, `e2e/.logs/app.log`; `e2e/server.e2e.ts` (3) goes through
+  the real route files. Step 4 also done except the heap cap: 44/44 browser tests, lint, typecheck locally;
+  CI env updated. **Memory (full browser suite, one process, Windows working set): peak 191 MB, median 129 MB;
+  private bytes peak 229 MB.** Under the ~200 MB goal but close: keep the Pro app (512 MiB) as the fallback, add
+  `--max-old-space-size` and `output: 'standalone'` with the deploy (B2).
+- **Steps 4 and 5 (done, session 20, 2026-11-26):** `pnpm dev` checked in a real browser with Mailpit (invite email, password, sign-in, pages, an invite sent from inside Next.js). Heap cap D-130 in the web `start` script (`--max-old-space-size=128`; port from `PORT`); the browser tests start the server through it. 44/44 under the cap; working set peak 152 MB (was 191), median 138; live heap ≈ 50 MB. Docs 02, 05 §2–§3, 07 B1/B2, hosting report and CLAUDE.md updated.
+- **Notes for step 3 (kept for reference):** catch-all `apps/web/src/app/api/[...path]/route.ts` + `/health` calling one `createHandler()`
   kept on `globalThis`; `serverExternalPackages: ['argon2', 'sharp', 'pino']`; remove the rewrite in
   `next.config.ts` and `API_INTERNAL_URL`; `TRUSTED_PROXIES` out of `.env.example`, `.env` and `ci.yml`;
   delete `server.ts` and the `dev`/`start` scripts of `@ezitrd/api`; root `pnpm dev` = web only;

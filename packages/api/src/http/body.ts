@@ -84,7 +84,7 @@ export async function readUpload(req: Request, maxBytes: number): Promise<Upload
   const raw = await readCapped(req, maxBytes + MULTIPART_OVERHEAD, () => fileTooLarge(maxBytes));
   let form: FormData;
   try {
-    form = await new Response(raw, { headers: { 'content-type': contentType } }).formData();
+    form = await new Response(new Uint8Array(raw), { headers: { 'content-type': contentType } }).formData();
   } catch {
     throw badRequest('Malformed multipart upload');
   }

@@ -33,8 +33,8 @@ Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain: **`ezi
 
 | Step | What | Who decides / does it |
 |---|---|---|
-| B1 | **Hosting:** one server (or VM) + PostgreSQL 16, wildcard DNS `*.ezitrd.com`, wildcard HTTPS certificate, reverse proxy passing `Host`, `TRUSTED_PROXIES` set. D-62 says an Ethiopian data centre; provider not researched (Q1). | **Owner** (provider, money). Claude researches options and writes the setup. |
-| B2 | **Deploy:** production build of web + API, secrets in `.env` on the server, `db:bootstrap` / `db:migrate` as migrator, processes restart on crash and reboot, written deploy steps (later from CI). | Claude |
+| B1 | **Hosting:** one server (or VM) + PostgreSQL 16, wildcard DNS `*.ezitrd.com`, wildcard HTTPS certificate, reverse proxy passing `Host` and appending the client IP to `X-Forwarded-For` (`TRUSTED_PROXY_HOPS` set to the number of proxies in front, D-129). D-62 says an Ethiopian data centre; provider not researched (Q1). | **Owner** (provider, money). Claude researches options and writes the setup. |
+| B2 | **Deploy:** one Next.js app serves screens and API (D-127): `next build` (try `output: 'standalone'` for a smaller image), `pnpm --filter @ezitrd/web start` (heap cap, D-130), secrets in `.env` on the server, `db:bootstrap` / `db:migrate` as migrator, processes restart on crash and reboot, written deploy steps (later from CI). | Claude |
 | B3 | **Backups:** nightly `pg_dump` (+ WAL archiving for point-in-time restore if the host allows), copy kept off the server, **restore drill done and written down before the first beta business**. | Claude builds; owner chooses where the off-site copy lives |
 | B4 | **Email:** a real sending service for invites and password resets (SPF/DKIM on `ezitrd.com`), checked against Gmail and Ethiopian addresses. | **Owner** (account, money); Claude configures |
 | B5 | **Monitoring:** uptime check, API error log, disk and database size alert. | Claude |

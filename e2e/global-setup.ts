@@ -1,16 +1,16 @@
 // Playwright global setup: everything the browser tests need, isolated from the developer's own work.
 //   1. a throwaway ezitrd_test_* database with two tenants (e2e/support/db.ts)
 //   2. a production build of the web app into apps/web/.next-e2e (skip with E2E_SKIP_BUILD=1 when unchanged)
-//   3. the API on 127.0.0.1:4100 and the web app on :3100 (dev servers on 4000/3000 keep running untouched)
+//   3. one Next.js server on :3100 that serves the screens and the API (D-127; a dev server on :3000 keeps
+//      running untouched)
 //   4. each tenant's Admin accepts the invite (sets a password) through the real API
-// The returned function stops both servers and drops the database. Server logs: e2e/.logs/.
+// The returned function stops the server and drops the database. Server log (incl. emails): e2e/.logs/app.log.
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, openSync, writeFileSync } from 'node:fs';
+import { mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 
 export const WEB_PORT = 3100;
-export const API_PORT = 4100;
 export const PASSWORD = 'E2e-Owner-Password-1';
 const root = join(import.meta.dirname, '..');
 const logs = join(root, 'e2e', '.logs');
@@ -72,7 +72,7 @@ function postToTenant(subdomain: string, path: string, body: unknown): Promise<n
     const req = request(
       {
         host: '127.0.0.1',
-        port: API_PORT,
+        port: WEB_PORT,
         path,
         method: 'POST',
         headers: {
@@ -93,6 +93,8 @@ function postToTenant(subdomain: string, path: string, body: unknown): Promise<n
 
 export default async function globalSetup() {
   mkdirSync(logs, { recursive: true });
+  // Logos from earlier runs belong to tenants that no longer exist.
+  rmSync(join(logs, 'storage'), { recursive: true, force: true });
   const created = JSON.parse(run('pnpm exec tsx e2e/support/db.ts create').trim().split('\n').pop()!) as {
     database: string;
     tenants: { subdomain: string; inviteToken: string }[];
@@ -104,20 +106,21 @@ export default async function globalSetup() {
   };
 
   try {
-    const webEnv = { NEXT_DIST_DIR: '.next-e2e', API_INTERNAL_URL: `http://127.0.0.1:${API_PORT}` };
-    if (process.env.E2E_SKIP_BUILD !== '1') run('pnpm --filter @ezitrd/web exec next build', webEnv);
+    const buildEnv = { NEXT_DIST_DIR: '.next-e2e' };
+    if (process.env.E2E_SKIP_BUILD !== '1') run('pnpm --filter @ezitrd/web exec next build', buildEnv);
 
     procs.push(
-      start('api', 'pnpm --filter @ezitrd/api exec tsx src/server.ts', {
+      // The real start script (with its Node heap cap), so the browser tests run under the same memory limit.
+      start('app', 'pnpm --filter @ezitrd/web run start', {
+        ...buildEnv,
+        PORT: String(WEB_PORT),
         PG_DATABASE: created.database,
-        API_PORT: String(API_PORT),
-        MAIL_TRANSPORT: 'console', // emails go to e2e/.logs/api.log
+        MAIL_TRANSPORT: 'console', // emails go to e2e/.logs/app.log
         PUBLIC_WEB_URL_TEMPLATE: `http://{subdomain}.localhost:${WEB_PORT}`,
         STORAGE_DIR: join(root, 'e2e', '.logs', 'storage'),
       }),
-      start('web', `pnpm --filter @ezitrd/web exec next start --port ${WEB_PORT}`, webEnv),
     );
-    await waitFor(`http://127.0.0.1:${API_PORT}/health`, 60_000);
+    await waitFor(`http://127.0.0.1:${WEB_PORT}/health`, 60_000);
     await waitFor(`http://127.0.0.1:${WEB_PORT}/login`, 60_000);
 
     for (const t of created.tenants) {

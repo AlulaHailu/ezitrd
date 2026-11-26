@@ -1,10 +1,10 @@
 // API configuration from environment (.env in dev, real env in CI/production). Validated once at startup.
-import { loadEnv } from '@ezitrd/db';
+import { resolve } from 'node:path';
+import { loadEnv, REPO_ROOT } from '@ezitrd/db';
 import { z } from 'zod';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  API_PORT: z.coerce.number().int().default(4000),
   PG_DATABASE: z.string().default('ezitrd_dev'),
   BASE_DOMAIN: z.string().min(1).default('localhost'),
   /** D-129: how many proxies in front of us append to X-Forwarded-For (0 = none: the header is ignored). */
@@ -28,7 +28,6 @@ const schema = z.object({
 
 export type Config = {
   env: 'development' | 'test' | 'production';
-  port: number;
   database: string;
   baseDomain: string;
   trustedProxyHops: number;
@@ -52,13 +51,13 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
   const e = schema.parse({ ...process.env, ...overrides });
   return {
     env: e.NODE_ENV,
-    port: e.API_PORT,
     database: e.PG_DATABASE,
     baseDomain: e.BASE_DOMAIN.toLowerCase(),
     trustedProxyHops: e.TRUSTED_PROXY_HOPS,
     trustForwardedHost: e.TRUST_FORWARDED_HOST === 'true',
     jwtSecret: new TextEncoder().encode(e.JWT_SECRET),
-    storageDir: e.STORAGE_DIR,
+    // Relative to the repository root, not to whichever folder the server was started from.
+    storageDir: resolve(REPO_ROOT, e.STORAGE_DIR),
     mail: { transport: e.MAIL_TRANSPORT, host: e.SMTP_HOST, port: e.SMTP_PORT, from: e.MAIL_FROM },
     publicWebUrlTemplate: e.PUBLIC_WEB_URL_TEMPLATE,
     cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === 'true' : e.NODE_ENV === 'production',

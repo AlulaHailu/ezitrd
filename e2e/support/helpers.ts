@@ -46,11 +46,11 @@ export function acceptDialogs(page: Page) {
 }
 
 /**
- * The link in the latest email to `to` whose link contains `path`. The e2e API uses the console mail
- * transport, so emails are in e2e/.logs/api.log. Emails are sent after the transaction commits: poll briefly.
+ * The link in the latest email to `to` whose link contains `path`. The e2e server uses the console mail
+ * transport, so emails are in e2e/.logs/app.log. Emails are sent after the transaction commits: poll briefly.
  */
 export async function emailLink(to: string, path: string): Promise<string> {
-  const log = join(import.meta.dirname, '..', '.logs', 'api.log');
+  const log = join(import.meta.dirname, '..', '.logs', 'app.log');
   const until = Date.now() + 10_000;
   while (Date.now() < until) {
     const text = existsSync(log) ? readFileSync(log, 'utf8') : '';
@@ -61,5 +61,5 @@ export async function emailLink(to: string, path: string): Promise<string> {
     }
     await new Promise((r) => setTimeout(r, 200));
   }
-  throw new Error(`no email to ${to} with a ${path} link in e2e/.logs/api.log`);
+  throw new Error(`no email to ${to} with a ${path} link in e2e/.logs/app.log`);
 }

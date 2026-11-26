@@ -29,7 +29,6 @@ jobs:
       EZITRD_PLATFORM_PASSWORD: ci-platform
       JWT_SECRET: ci-only-jwt-secret-at-least-32-characters-long
       BASE_DOMAIN: localhost
-      TRUSTED_PROXIES: 127.0.0.1,::1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

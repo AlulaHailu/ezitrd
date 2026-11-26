@@ -3,11 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./runtime": "./src/runtime.ts"
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
     "tenant:create": "tsx src/platform/create-tenant-cli.ts",
     "typecheck": "tsc -p tsconfig.json"
   },

@@ -12,7 +12,7 @@
     "db:lint": "pnpm --filter @ezitrd/db run lint-rls",
     "db:types": "pnpm --filter @ezitrd/db run types",
     "tenant:create": "pnpm --filter @ezitrd/api run tenant:create",
-    "dev": "pnpm --parallel --filter @ezitrd/api --filter @ezitrd/web run dev",
+    "dev": "pnpm --filter @ezitrd/web run dev",
     "test": "vitest run",
     "test:tenancy": "vitest run --project tenancy",
     "test:e2e": "playwright test",
