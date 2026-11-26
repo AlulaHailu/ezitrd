@@ -1,0 +1,91 @@
+# Deploy and run (B2, B5)
+
+One Next.js process serves screens and API (D-127). PostgreSQL 16. Status: **written, not yet tried on a server.**
+Two targets; the owner chose A on the **Pro app** (512 MiB, D-136, 2026-11-26). B stays the fallback if A cannot meet a blocker below.
+
+## Blockers to clear before the first beta business
+1. **Database roles on Alet managed PostgreSQL.** We need `ezitrd_app` (NOBYPASSRLS), `ezitrd_platform` (BYPASSRLS),
+   `ezitrd_migrator`, and a superuser once for `db:bootstrap` and for backups. Ask Alet (question 7 in
+   `docs/reports/hosting-aletcloud.md`) or test with the account. If refused: target B.
+2. ~~**Uploaded logos.**~~ **Done (D-135, 2026-11-26):** logos are stored in the database (table `tenant_file`),
+   so a deploy that wipes the app's files loses nothing, and the database backup covers them.
+3. **Subdomains.** Each business is `<name>.ezitrd.com`. A needs Alet's app platform to accept a wildcard custom
+   domain `*.ezitrd.com` with HTTPS; not stated on their site. Fallback: one custom domain per business, added by
+   hand (fine for 2–3 businesses).
+4. **Email** (B4): a sending account (owner), then the SMTP settings below.
+
+## Environment (both targets)
+Put these in the host's secret settings (A) or `/srv/ezitrd/.env`, mode 600 (B). Never in git.
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `PGHOST`, `PGPORT`, `PG_DATABASE` | the database |
+| `PGSSLMODE` | `require` if the database is reached over a network (managed DB). `require` also checks the server certificate; if Alet's certificate cannot be checked, `no-verify` (encrypted, not verified) is the fallback: note it as a known gap |
+| `EZITRD_APP_PASSWORD`, `EZITRD_PLATFORM_PASSWORD`, `EZITRD_MIGRATOR_PASSWORD` | long random strings (different from dev) |
+| `PG_SUPERUSER`, `PG_SUPERUSER_PASSWORD` | only where `db:bootstrap` / `db:backup` run; not needed by the app process |
+| `JWT_SECRET` | 64 random characters (`openssl rand -base64 48`) |
+| `BASE_DOMAIN` | `ezitrd.com` |
+| `PUBLIC_WEB_URL_TEMPLATE` | `https://{subdomain}.ezitrd.com` |
+| `TRUSTED_PROXY_HOPS` | number of proxies in front that append to `X-Forwarded-For` (B: 1 for Caddy; A: ask Alet, D-129) |
+| `MAIL_TRANSPORT=smtp`, `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | sending service. With a user set, TLS is required before the password is sent (D-134). Port 465: add `SMTP_SECURE=true`. |
+| `OPS_ALERT_EMAIL`, `OPS_DB_LIMIT_MB`, `BACKUP_DIR` | monitoring (below) |
+| Object storage (5 GB, D-136) | bucket + access key for backup copies; used by the backup job's copy step (rclone), not by the app |
+| `PORT` | where Next.js listens (default 3000) |
+
+## Build and start
+```
+corepack enable
+pnpm install --frozen-lockfile
+pnpm --filter @ezitrd/web build
+pnpm --filter @ezitrd/web start        # node --max-old-space-size=256 … next start (D-130/D-136), port from PORT
+```
+First time only, on a machine that can reach the database as superuser: `pnpm db:bootstrap`. Every release:
+`pnpm db:migrate` (as migrator; one transaction per file, then `assert_rls_coverage()`) **before** starting the new
+version. Create a business: `pnpm tenant:create --subdomain x --company "X PLC" --admin-email a@b.c`.
+
+### A: Alet app platform (Pro app 512 MiB + managed DB Pro, D-136)
+- Build command `corepack enable && pnpm install --frozen-lockfile && pnpm --filter @ezitrd/web build`; start
+  command `pnpm --filter @ezitrd/web start`; Node 24; health check path `/health`.
+- Migrations and `tenant:create` run from the owner's PC (or a one-off job) against the managed DB with
+  `PGSSLMODE=require`, before the new version starts.
+- Memory: heap cap 256 MB in a 512 MiB app (D-136). Measured under the old 128 MB cap: 152 MB peak for one user at a
+  time (Windows, D-130); several users not measured yet (B6). Whether the Pro app also loses files on deploy is not
+  stated; it no longer matters: the app keeps no files (logos in the database, D-135).
+
+### B: one VPS (Ubuntu 24.04, 2 vCPU / 4 GB)
+1. `apt install postgresql-16 caddy`; Node 24 from nodesource; user `ezitrd`; checkout in `/srv/ezitrd`.
+2. PostgreSQL listens on localhost only. `pnpm db:bootstrap`, `pnpm db:migrate`.
+3. systemd unit `/etc/systemd/system/ezitrd.service` (restarts on crash and after reboot):
+   ```
+   [Unit]
+   Description=EziTrd
+   After=network.target postgresql.service
+   [Service]
+   User=ezitrd
+   WorkingDirectory=/srv/ezitrd
+   EnvironmentFile=/srv/ezitrd/.env
+   ExecStart=/usr/bin/pnpm --filter @ezitrd/web start
+   Restart=always
+   RestartSec=5
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   `systemctl enable --now ezitrd`. Logs: `journalctl -u ezitrd` (JSON lines, `tenant_id` on each, no bodies or cookies).
+4. Caddy (`/etc/caddy/Caddyfile`): HTTPS per subdomain on demand. On-demand certificates need an `ask` check so
+   strangers cannot make us request certificates for random names; until we build one, list the businesses:
+   ```
+   ezitrd.com, alpha.ezitrd.com, beta.ezitrd.com {
+       reverse_proxy 127.0.0.1:3000
+   }
+   ```
+   Caddy keeps `Host` and appends the client IP to `X-Forwarded-For`, so `TRUSTED_PROXY_HOPS=1`.
+5. DNS: `A ezitrd.com` and `A *.ezitrd.com` → the server IP. Firewall: only 22, 80, 443 open.
+6. Release: `git pull && pnpm install --frozen-lockfile && pnpm db:migrate && pnpm --filter @ezitrd/web build &&
+   systemctl restart ezitrd` (a few seconds down; tell beta users the release window).
+
+## Monitoring (B5)
+| What | How |
+|---|---|
+| Up | An outside uptime monitor (any free one) calls `https://<a-business>.ezitrd.com/health/db` every 5 min: 200 = app and database answer; 503 or no answer = alert to the owner's phone/email. `/health` alone checks only the app. |
+| Errors | Every unexpected error is logged as `"unhandled error"` (level 50) with the tenant id; failed emails as `after-commit task failed`. B: `journalctl -u ezitrd -p err` or `journalctl -u ezitrd | grep '"level":50'`. A: the platform's log view. |
+| Disk, database size, connections, stock ledger, backup age | `pnpm ops:check --alert` hourly (cron on B; on A from the backup machine). Warns at 80 % of `OPS_DB_LIMIT_MB` (Alet DB Pro = 5120), 80 % of max connections, < 15 % free disk, any `v_stock_balance_mismatch` row, newest backup older than 26 h. Emails `OPS_ALERT_EMAIL` when anything warns. Thresholds ESTIMATED. |

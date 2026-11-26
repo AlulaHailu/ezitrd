@@ -181,4 +181,10 @@ describe('health', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
   });
+
+  it('/health/db answers without a tenant after asking the database (B5)', async () => {
+    const res = await call(env.app, { url: '/health/db', host: '127.0.0.1:3000' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true, db: true });
+  });
 });

@@ -694,6 +694,15 @@ export interface Tenant {
   withholding_goods_threshold: Numeric | null;
 }
 
+export interface TenantFile {
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  data: Buffer;
+  id: Generated<string>;
+  key: string;
+  tenant_id: string;
+}
+
 export interface TenantSetting {
   key: string;
   tenant_id: string;
@@ -841,6 +850,7 @@ export interface DB {
   subscription_payment: SubscriptionPayment;
   tax_rate: TaxRate;
   tenant: Tenant;
+  tenant_file: TenantFile;
   tenant_setting: TenantSetting;
   transfer: Transfer;
   transfer_line: TransferLine;

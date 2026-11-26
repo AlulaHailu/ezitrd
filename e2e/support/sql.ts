@@ -1,5 +1,5 @@
-// Direct database access for browser tests that must make "time pass" on the server, the same way the API
-// idle tests do (move user_session.last_activity_at back). Platform role, test database only.
+// Direct database access for browser tests: make "time pass" on the server the same way the API idle tests do
+// (move user_session.last_activity_at back), and look at stored files. Platform role, test database only.
 import { createPlatformDb, sql, type PlatformDb } from '../../packages/db/src/index';
 import { state } from './helpers';
 
@@ -12,6 +12,14 @@ export async function ageSessions(subdomain: string, email: string, minutes: num
             FROM app_user u JOIN tenant t ON t.id = u.tenant_id
             WHERE s.tenant_id = u.tenant_id AND s.user_id = u.id AND t.subdomain = ${subdomain}
               AND u.email = ${email} AND s.revoked_at IS NULL`.execute(conn());
+}
+
+/** D-135: how many uploaded files each tenant has in the database (subdomain -> count, tenants with files only). */
+export async function filesPerTenant(): Promise<Record<string, number>> {
+  const { rows } = await sql<{ subdomain: string; n: number }>`
+    SELECT t.subdomain, count(*)::int AS n FROM tenant_file f JOIN tenant t ON t.id = f.tenant_id
+    GROUP BY t.subdomain`.execute(conn());
+  return Object.fromEntries(rows.map((r) => [r.subdomain, r.n]));
 }
 
 export async function closeSql(): Promise<void> {

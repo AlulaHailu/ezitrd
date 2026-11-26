@@ -11,6 +11,8 @@
     "migrate": "tsx src/cli.ts migrate",
     "lint-rls": "tsx src/cli.ts lint-rls",
     "types": "tsx src/cli.ts types",
+    "backup": "tsx src/cli.ts backup",
+    "restore-drill": "tsx src/cli.ts restore-drill",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

@@ -21,7 +21,6 @@ import { verifyAccessToken, type Passwords } from '../auth/crypto';
 import { checkAndTouchSession } from '../auth/session';
 import { writeAudit, type AuditEntry } from '../services/audit';
 import type { Mailer } from '../services/mail';
-import type { Storage } from '../services/storage';
 import type { UploadedFile } from './body';
 import { clearCookieHeader, setCookieHeader, type CookieOptions } from './cookies';
 import { badRequest, forbidden, HttpError, notFound, sessionIdle, unauthorized } from './errors';
@@ -33,7 +32,6 @@ export interface Deps {
   config: Config;
   db: AppDb;
   mailer: Mailer;
-  storage: Storage;
   passwords: Passwords;
 }
 

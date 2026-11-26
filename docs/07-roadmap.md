@@ -43,6 +43,15 @@ Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain: **`ezi
 | B8 | **Paperwork:** short beta agreement (their data, no warranty, how billing works, how to leave and get data out); accountant check of the open tax points (D-114, D-123) before a beta business turns tax on; invoice print layout stays "not verified" (Q15). | **Owner** (legal, prices) |
 | B9 | **Onboarding:** short user guide (first steps, CSV import of items/customers/vendors, opening stock), a way for beta users to report problems. | Claude writes; owner reviews wording |
 
+**Status (session 22, 2026-11-26):** built locally; nothing tried on a server yet.
+- B2: `docs/ops/deploy.md` (Alet app + managed DB, VPS fallback with systemd + Caddy). Blockers listed there: DB roles on managed PostgreSQL, ~~logos on disk~~ (done: logos in the database, D-135), wildcard subdomain on the app platform.
+- B3: `pnpm db:backup`, `pnpm db:restore-drill` (D-132); drill passed on the dev database (`docs/ops/backup-restore.md`). Server drill still required before the first business.
+- B4: SMTP login + TLS settings (D-134); account still with the owner.
+- B5: `/health/db`, `pnpm ops:check --alert` (D-133).
+- B6: run locally (`docs/ops/load-check.md`): 2 tenants × 5–10 users, p95 ≤ 151 ms, no wrong answers, peak 232 MB working set. Seed script `scripts/load-seed.ts`. **The server run is still to do.**
+- B7: done, test first (D-131).
+- B9: `docs/user-guide.md` (draft for the owner to review; support address and phone to fill in).
+
 ## Phase 5 — Insight
 **Build:** dashboard widgets by permission; reminders engine (cash collection, payable due, min stock, out of stock, PO overdue) generating in-app notifications and emails (dedupe via `dedupe_key`); fast-mover velocity, ABC, slow/dead stock; scheduled jobs processing tenants through `withTenant`.
 **Accept when:** reminders fire once per condition, clear when resolved, never cross tenants; reports match hand-computed fixtures; dashboards load acceptably on a seeded large tenant (define target after measuring; none set yet).

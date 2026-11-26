@@ -1,5 +1,6 @@
 import { sql } from '@ezitrd/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sha256 } from '../src/auth/crypto';
 import { lockMinutes } from '../src/routes/auth';
 import {
   addUser,
@@ -128,7 +129,9 @@ describe('refresh tokens', () => {
     const c2 = refreshCookie(r1)!;
     expect(c2).not.toBe(s.cookie);
 
-    // Attacker replays the first (already rotated) token.
+    // Attacker replays the first (already rotated) token after the grace window (D-131).
+    await sql`UPDATE user_session SET revoked_at = revoked_at - interval '31 seconds'
+              WHERE refresh_hash = ${sha256(s.cookie.split('=')[1]!)}`.execute(env.platform);
     const replay = await call(env.app, {
       method: 'POST',
       url: '/api/auth/refresh',
@@ -144,6 +147,42 @@ describe('refresh tokens', () => {
       cookie: c2,
     });
     expect(after.statusCode).toBe(401);
+  });
+
+  it('two tabs refreshing with the same cookie at once both stay signed in (D-131)', async () => {
+    const s = await login(env, t1.host, 'same@example.com');
+    const send = () => call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    const [a, b] = await Promise.all([send(), send()]);
+    expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+    // Exactly one of them rotated the cookie; the other only got an access token.
+    const cookies = [refreshCookie(a), refreshCookie(b)].filter(Boolean);
+    expect(cookies).toHaveLength(1);
+    expect(JSON.parse(a.body).accessToken).toBeTruthy();
+    expect(JSON.parse(b.body).accessToken).toBeTruthy();
+    // The rotated cookie still works: nothing was revoked.
+    const next = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: cookies[0] });
+    expect(next.statusCode).toBe(200);
+  });
+
+  it('a rotated cookie within the grace window gives an access token but no new cookie (D-131)', async () => {
+    const s = await login(env, t1.host, 'same@example.com');
+    const r1 = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    const c2 = refreshCookie(r1)!;
+    const late = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    expect(late.statusCode).toBe(200);
+    expect(refreshCookie(late)).toBeUndefined();
+    expect(late.cookies.find((x) => x.name === 'ezitrd_rt')).toBeUndefined(); // not cleared either
+    expect((await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: c2 })).statusCode).toBe(200);
+  });
+
+  it('a rotated cookie gets no grace after sign-out (D-131)', async () => {
+    const s = await login(env, t1.host, 'same@example.com');
+    const r1 = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    const c2 = refreshCookie(r1)!;
+    const out = await call(env.app, { method: 'POST', url: '/api/auth/logout', host: t1.host, cookie: c2 });
+    expect(out.statusCode).toBeLessThan(300);
+    const old = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    expect(old.statusCode).toBe(401);
   });
 
   it('a refresh cookie from tenant 1 does nothing on tenant 2', async () => {

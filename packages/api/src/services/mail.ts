@@ -21,14 +21,22 @@ export class ConsoleMailer implements Mailer {
   }
 }
 
+/** With a login (a real sending service, B4) the password never goes out in clear: TLS from the start (465) or
+ *  STARTTLS required (587). Without a login (Mailpit in dev) plain SMTP. */
+export function smtpOptions(config: Config) {
+  const m = config.mail;
+  return {
+    host: m.host,
+    port: m.port,
+    secure: m.secure,
+    ...(m.user ? { auth: { user: m.user, pass: m.password }, requireTLS: !m.secure } : {}),
+  };
+}
+
 export class SmtpMailer implements Mailer {
   private transport;
   constructor(private readonly config: Config) {
-    this.transport = nodemailer.createTransport({
-      host: config.mail.host,
-      port: config.mail.port,
-      secure: false,
-    });
+    this.transport = nodemailer.createTransport(smtpOptions(config));
   }
   async send(m: MailMessage): Promise<void> {
     await this.transport.sendMail({

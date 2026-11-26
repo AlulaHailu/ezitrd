@@ -11,7 +11,6 @@ import { openAppDb } from './db';
 import { createHandler, type Handler } from './http/handle';
 import type { Deps } from './http/route';
 import { createMailer } from './services/mail';
-import { LocalDiskStorage } from './services/storage';
 
 type Shared = { deps: Deps; logger: Logger };
 const KEY = Symbol.for('ezitrd.api.shared');
@@ -25,7 +24,6 @@ function shared(): Shared {
         config,
         db: openAppDb(config),
         mailer: createMailer(config),
-        storage: new LocalDiskStorage(config.storageDir),
         passwords: new Passwords(config.argon2),
       },
       logger: pino(),

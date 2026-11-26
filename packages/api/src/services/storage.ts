@@ -1,7 +1,8 @@
-// File storage for tenant uploads (Phase 1: logos only). Keys are ALWAYS built by the server from the
-// verified tenant id; a client never supplies a path. Layout: tenants/<tenant_id>/logo-<hash>.png
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+// Tenant uploads (today: logos only), stored in the database table tenant_file (D-135), inside the request's
+// tenant transaction: RLS keeps each tenant's files apart, backups cover them, and a deploy cannot lose them.
+// Keys are ALWAYS built by the server from the verified tenant id; a client never supplies a path.
+// Layout: tenants/<tenant_id>/logo-<hash>.png
+import type { TenantTx } from '@ezitrd/db';
 
 const LOGO_KEY =
   /^tenants\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/logo-[0-9a-f]{16}\.png$/;
@@ -17,40 +18,39 @@ export function isTenantLogoKey(key: string | null | undefined, tenantId: string
   return !!key && LOGO_KEY.test(key) && key.startsWith(`tenants/${tenantId}/`);
 }
 
-export interface Storage {
-  put(key: string, data: Buffer): Promise<void>;
-  get(key: string): Promise<Buffer | null>;
+/** Stores a PNG under `key`. The same bytes uploaded again give the same key: nothing new is written. */
+export async function putTenantFile(
+  trx: TenantTx,
+  tenantId: string,
+  key: string,
+  data: Buffer,
+): Promise<void> {
+  if (!isTenantLogoKey(key, tenantId)) throw new Error('invalid storage key');
+  await trx
+    .insertInto('tenant_file')
+    .values({ tenant_id: tenantId, key, content_type: 'image/png', data })
+    .onConflict((oc) => oc.columns(['tenant_id', 'key']).doNothing())
+    .execute();
 }
 
-export class LocalDiskStorage implements Storage {
-  private root: string;
-  constructor(dir: string) {
-    this.root = resolve(dir);
-  }
-  private path(key: string): string {
-    if (!LOGO_KEY.test(key)) throw new Error('invalid storage key');
-    return join(this.root, ...key.split('/'));
-  }
-  async put(key: string, data: Buffer): Promise<void> {
-    const p = this.path(key);
-    await mkdir(dirname(p), { recursive: true });
-    await writeFile(p, data);
-  }
-  async get(key: string): Promise<Buffer | null> {
-    try {
-      return await readFile(this.path(key));
-    } catch {
-      return null;
-    }
-  }
+/** The file's bytes, or null. RLS already limits the read to the current tenant; the filter repeats it. */
+export async function getTenantFile(trx: TenantTx, tenantId: string, key: string): Promise<Buffer | null> {
+  const row = await trx
+    .selectFrom('tenant_file')
+    .select('data')
+    .where('tenant_id', '=', tenantId)
+    .where('key', '=', key)
+    .executeTakeFirst();
+  return row ? Buffer.from(row.data) : null;
 }
 
-export class MemoryStorage implements Storage {
-  readonly files = new Map<string, Buffer>();
-  async put(key: string, data: Buffer): Promise<void> {
-    this.files.set(key, data);
-  }
-  async get(key: string): Promise<Buffer | null> {
-    return this.files.get(key) ?? null;
-  }
+/** Deletes the tenant's files except `keep` (the current logo), so replaced or removed logos do not pile up. */
+export async function deleteOtherTenantFiles(
+  trx: TenantTx,
+  tenantId: string,
+  keep: string | null,
+): Promise<void> {
+  let q = trx.deleteFrom('tenant_file').where('tenant_id', '=', tenantId);
+  if (keep) q = q.where('key', '<>', keep);
+  await q.execute();
 }

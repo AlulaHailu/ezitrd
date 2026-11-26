@@ -1,6 +1,6 @@
 // API-level cross-tenant suite (docs/05 §8). Tests are GENERATED from ALL_ROUTES, so a new route is covered
 // automatically, and the guards at the bottom fail if a route is added that the generators cannot cover.
-import { sql } from '@ezitrd/db';
+import { sql, withTenant } from '@ezitrd/db';
 import { PRESET_ROLE_CODES, PRESET_ROLE_PERMISSIONS, type PresetRoleCode } from '@ezitrd/shared';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -926,6 +926,83 @@ describe('§8.8 files: logos cannot be fetched across tenants', () => {
     } finally {
       await sql`UPDATE tenant SET logo_path = NULL WHERE id = ${B.id}`.execute(env.platform);
     }
+  });
+
+  // D-135: logos live in the database (table tenant_file, tenant_id + RLS), so a deploy cannot lose them.
+  it("A's logo is a tenant_file row of A, invisible inside B's transaction", async () => {
+    const aKey = (
+      await env.platform
+        .selectFrom('tenant')
+        .select('logo_path')
+        .where('id', '=', A.id)
+        .executeTakeFirstOrThrow()
+    ).logo_path!;
+    const rows = await env.platform
+      .selectFrom('tenant_file')
+      .select(['tenant_id', 'key', 'content_type'])
+      .where('key', '=', aKey)
+      .execute();
+    expect(rows).toEqual([{ tenant_id: A.id, key: aKey, content_type: 'image/png' }]);
+
+    const seenByB = await withTenant(env.db, B.id, (trx) =>
+      trx.selectFrom('tenant_file').select('key').execute(),
+    );
+    expect(seenByB).toEqual([]);
+    // B cannot write a file under A's tenant id either (RLS WITH CHECK).
+    await expect(
+      withTenant(env.db, B.id, (trx) =>
+        trx
+          .insertInto('tenant_file')
+          .values({ tenant_id: A.id, key: 'x', content_type: 'image/png', data: Buffer.from('x') })
+          .execute(),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('a new logo replaces the old file; removing the logo deletes it', async () => {
+    const upload = async (colour: string) => {
+      const png = await sharp({ create: { width: 32, height: 32, channels: 3, background: colour } })
+        .png()
+        .toBuffer();
+      const mp = await multipartPng(png);
+      const res = await call(env.app, {
+        method: 'POST',
+        url: '/api/settings/logo',
+        host: B.host,
+        token: B.admin.token,
+        headers: mp.headers,
+        rawBody: mp.payload,
+      });
+      expect(res.statusCode).toBe(200);
+    };
+    const bFiles = () =>
+      env.platform.selectFrom('tenant_file').select('key').where('tenant_id', '=', B.id).execute();
+
+    await upload('#112233');
+    await upload('#445566');
+    const files = await bFiles();
+    expect(files).toHaveLength(1);
+    const bKey = (
+      await env.platform
+        .selectFrom('tenant')
+        .select('logo_path')
+        .where('id', '=', B.id)
+        .executeTakeFirstOrThrow()
+    ).logo_path;
+    expect(files[0]!.key).toBe(bKey);
+    expect((await call(env.app, { url: '/api/public/logo', host: B.host })).statusCode).toBe(200);
+
+    const del = await call(env.app, {
+      method: 'DELETE',
+      url: '/api/settings/logo',
+      host: B.host,
+      token: B.admin.token,
+    });
+    expect(del.statusCode).toBe(200);
+    expect(await bFiles()).toEqual([]);
+    expect((await call(env.app, { url: '/api/public/logo', host: B.host })).statusCode).toBe(404);
+    // A's logo is untouched by B's changes.
+    expect((await call(env.app, { url: '/api/public/logo', host: A.host })).statusCode).toBe(200);
   });
 
   it('rejects SVG and non-images, whatever the client claims', async () => {

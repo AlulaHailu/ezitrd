@@ -8,6 +8,7 @@
 //   body: JSON up to 256 KB                   -> bad JSON 400, too large 413, other content type 415
 //   runRoute() in route.ts: read-only check, token, ONE withTenant transaction, permission, zod, handler
 //   errors -> HttpError status / StockError mapping / 500; security headers + no-store on every answer
+import { sql } from '@ezitrd/db';
 import { StockError, type StockErrorCode } from '@ezitrd/stock-engine';
 import type { Logger } from 'pino';
 import { readBody, parseQuery, readUpload } from './body';
@@ -106,6 +107,16 @@ export function createHandler(deps: Deps, opts: HandlerOptions = {}): Handler {
     const path = url.pathname;
 
     if (path === '/health') return json(200, { ok: true });
+    if (path === '/health/db') {
+      // B5 uptime check: the database answers too. SELECT 1 only: no table, no tenant data.
+      try {
+        await sql`SELECT 1`.execute(deps.db);
+        return json(200, { ok: true, db: true });
+      } catch (err) {
+        baseLog?.error({ err }, 'health check: database not reachable');
+        return json(503, { ok: false, db: false });
+      }
+    }
 
     let log = baseLog;
     const reply = new ReplyState();

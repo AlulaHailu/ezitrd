@@ -12,6 +12,9 @@ import { calendarPref } from './settings';
 
 export const REFRESH_COOKIE = 'ezitrd_rt';
 const COOKIE_PATH = '/api/auth';
+// D-131: a refresh token rotated less than this many seconds ago is a second tab racing, not theft (if the session
+// is still alive). Long enough for a slow mobile connection, short enough to keep the theft window small.
+export const REFRESH_GRACE_SEC = 30;
 const LOCK_AFTER = 5; // failed attempts before lockout starts. PROPOSED.
 const GENERIC_LOGIN_ERROR = {
   error: { code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.' },
@@ -273,6 +276,7 @@ export const authRoutes: RouteDef[] = [
           'expires_at',
           'last_activity_at',
           idleSecondsSql.as('idle_sec'),
+          sql<number | null>`extract(epoch FROM now() - revoked_at)::float8`.as('revoked_sec'),
         ])
         .where('tenant_id', '=', tenant.id)
         .where('refresh_hash', '=', sha256(presented))
@@ -281,6 +285,34 @@ export const authRoutes: RouteDef[] = [
       if (!session) {
         clearRefreshCookie(ctx);
         throw unauthorized();
+      }
+      if (session.revoked_at && session.revoked_sec !== null && session.revoked_sec <= REFRESH_GRACE_SEC) {
+        // D-131: two tabs (or two page loads) sent the same cookie at once; the other request already rotated it.
+        // If the session is still alive (a live row in the family), answer with an access token for it and leave the
+        // cookie alone: the browser already holds the new one. After sign-out, idle or reuse the family has no live
+        // row, so this falls through to the reuse check below.
+        const live = await trx
+          .selectFrom('user_session')
+          .select([idleSecondsSql.as('idle_sec')])
+          .where('tenant_id', '=', tenant.id)
+          .where('family_id', '=', session.family_id)
+          .where('revoked_at', 'is', null)
+          .where('expires_at', '>', sql<Date>`now()`)
+          .executeTakeFirst();
+        const user = await trx
+          .selectFrom('app_user')
+          .select(['is_active'])
+          .where('tenant_id', '=', tenant.id)
+          .where('id', '=', session.user_id)
+          .executeTakeFirst();
+        if (live && user?.is_active && live.idle_sec <= idleLimitSec(deps.config)) {
+          return sessionPayload(
+            ctx,
+            session.user_id,
+            session.family_id,
+            Math.floor(idleLimitSec(deps.config) - live.idle_sec),
+          );
+        }
       }
       if (session.revoked_at) {
         // An already-rotated token was used again: it may have been stolen. Kill the whole family.

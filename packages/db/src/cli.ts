@@ -1,7 +1,8 @@
-// pnpm db:bootstrap | db:migrate | db:lint | db:types   (all act on PG_DATABASE, default ezitrd_dev)
+// pnpm db:bootstrap | db:migrate | db:lint | db:types | db:backup | db:restore-drill <file>   (all act on PG_DATABASE, default ezitrd_dev)
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { connectionConfig, devDatabaseName, REPO_ROOT } from './env';
+import { backup, restoreDrill } from './backup';
 import { bootstrap, lintRls, migrate } from './migrate';
 
 const log = (m: string) => console.log(`  ${m}`);
@@ -34,6 +35,18 @@ async function main(cmd: string | undefined): Promise<void> {
           '--out-file', join(REPO_ROOT, 'packages/db/src/schema.ts')],
         { stdio: 'inherit', env: { ...process.env, DATABASE_URL: url } },
       );
+      return;
+    }
+    case 'backup':
+      await backup(db, log);
+      return;
+    case 'restore-drill': {
+      const file = process.argv.slice(3).find((a) => !a.startsWith('--'));
+      if (!file) throw new Error('usage: pnpm db:restore-drill <path/to/file.dump> [--keep]');
+      const r = await restoreDrill(file, { keep: process.argv.includes('--keep') });
+      for (const l of r.lines) console.log(l);
+      console.log(r.ok ? 'RESTORE DRILL PASSED' : 'RESTORE DRILL FAILED');
+      if (!r.ok) process.exitCode = 1;
       return;
     }
     default:

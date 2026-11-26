@@ -36,6 +36,8 @@ products/email, legal/sla, support, about). Facts below are what the site says; 
   (B6). Keep the Pro app (512 MiB) as the fallback. Linux figures may differ from Windows.
 - The real plan can be tried on a Pro VPS for a few days: about 150 ETB/day + IPv4 (ESTIMATED, before VAT), then deleted.
 
+- **Owner decision 2026-11-26 (D-136): Pro app (512 MiB) + managed DB Pro** for the beta; heap cap raised to 256 MB.
+
 ## Domain `ezitrd.com` (registered at AletCloud, 2026-11-25)
 From /products/domains and /docs/domains (read 2026-11-25):
 - DNS records edited by the customer in the console zone editor (A, AAAA, CNAME, MX, TXT "and the rest"). **Wildcard

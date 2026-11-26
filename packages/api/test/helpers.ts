@@ -1,5 +1,5 @@
-// Shared helpers for API tests: the real handler (handle.ts) on the throwaway database, in-memory mail and
-// storage. Requests go through handle() exactly as Next.js will send them, without a network.
+// Shared helpers for API tests: the real handler (handle.ts) on the throwaway database, with in-memory mail.
+// Requests go through handle() exactly as Next.js will send them, without a network.
 import { randomBytes } from 'node:crypto';
 import { createAppDb, type AppDb, type PlatformDb } from '@ezitrd/db';
 import { testDbs } from '@ezitrd/db/testing';
@@ -10,7 +10,6 @@ import { createHandler, type Handler } from '../src/http/handle';
 import type { Deps } from '../src/http/route';
 import { createTenant } from '../src/platform/tenants';
 import { MemoryMailer } from '../src/services/mail';
-import { MemoryStorage } from '../src/services/storage';
 
 export const PASSWORD = 'correct horse battery';
 
@@ -21,7 +20,6 @@ export interface TestEnv {
   db: AppDb;
   platform: PlatformDb;
   mailer: MemoryMailer;
-  storage: MemoryStorage;
   close(): Promise<void>;
 }
 
@@ -45,8 +43,7 @@ export async function startTestApp(opts: { appPoolMax?: number } = {}): Promise<
   const { platform } = testDbs(database);
   const db = createAppDb({ database, max: opts.appPoolMax ?? 4 });
   const mailer = new MemoryMailer();
-  const storage = new MemoryStorage();
-  const deps: Deps = { config, db, mailer, storage, passwords: new Passwords(config.argon2) };
+  const deps: Deps = { config, db, mailer, passwords: new Passwords(config.argon2) };
   const app = createHandler(deps);
   return {
     app,
@@ -55,7 +52,6 @@ export async function startTestApp(opts: { appPoolMax?: number } = {}): Promise<
     db,
     platform,
     mailer,
-    storage,
     async close() {
       await db.destroy();
       await platform.destroy();

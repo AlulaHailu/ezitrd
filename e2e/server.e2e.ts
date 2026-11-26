@@ -2,18 +2,18 @@
 // (apps/web/src/app/api/[...path]/route.ts and app/health/route.ts), not through handle() directly.
 //   - same URL on two tenants: each gets its own answer, never a cached one (no-store)
 //   - a spoofed X-Forwarded-Host never changes the tenant (D-129)
-//   - logo upload: a multipart body through Next, stored under the tenant's folder, served only to that tenant
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+//   - logo upload: a multipart body through Next, stored in the database under the tenant (D-135), served only
+//     to that tenant
 import { expect, test, type Page } from '@playwright/test';
 import { WEB_PORT } from './global-setup';
 import { signIn, tenant, url } from './support/helpers';
+import { closeSql, filesPerTenant } from './support/sql';
 
 test.describe.configure({ mode: 'serial' });
 
 const alpha = () => tenant(0).subdomain;
 const beta = () => tenant(1).subdomain;
-const storage = join(import.meta.dirname, '.logs', 'storage', 'tenants');
+test.afterAll(closeSql);
 
 // A valid 2x2 PNG (the server re-encodes it with sharp).
 const PNG = Buffer.from(
@@ -62,7 +62,7 @@ test('same URL on two tenants: each its own answer, never cached; X-Forwarded-Ho
   expect(spoofed.body!.companyName).toBe(a.body!.companyName);
 });
 
-test('logo upload goes through Next, lands in the tenant folder and is served only to that tenant', async ({
+test('logo upload goes through Next, is stored in the database under the tenant and served only to that tenant', async ({
   page,
 }) => {
   await signIn(page, 0);
@@ -73,11 +73,8 @@ test('logo upload goes through Next, lands in the tenant folder and is served on
   await expect(page.getByRole('status')).toContainText('Logo updated.');
   await expect(page.getByAltText('Current logo')).toBeVisible();
 
-  // Stored under STORAGE_DIR/tenants/<alpha's tenant id>/ (one tenant folder holds a file).
-  const folders = existsSync(storage) ? readdirSync(storage) : [];
-  expect(folders.filter((f) => readdirSync(join(storage, f), { recursive: true }).length > 0)).toHaveLength(
-    1,
-  );
+  // One tenant_file row, owned by alpha (D-135).
+  expect(await filesPerTenant()).toEqual({ [alpha()]: 1 });
 
   // Alpha's public logo is served; beta has none, and beta's address never serves alpha's file.
   expect((await inPage(page, '/api/public/logo')).status).toBe(200);
@@ -88,4 +85,5 @@ test('logo upload goes through Next, lands in the tenant folder and is served on
   await page.goto(url(alpha(), '/settings'));
   await page.getByRole('button', { name: 'Remove logo' }).click();
   await expect(page.getByRole('status')).toContainText('Logo removed.');
+  expect(await filesPerTenant()).toEqual({});
 });

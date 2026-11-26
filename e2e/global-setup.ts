@@ -6,7 +6,7 @@
 //   4. each tenant's Admin accepts the invite (sets a password) through the real API
 // The returned function stops the server and drops the database. Server log (incl. emails): e2e/.logs/app.log.
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 
@@ -93,8 +93,6 @@ function postToTenant(subdomain: string, path: string, body: unknown): Promise<n
 
 export default async function globalSetup() {
   mkdirSync(logs, { recursive: true });
-  // Logos from earlier runs belong to tenants that no longer exist.
-  rmSync(join(logs, 'storage'), { recursive: true, force: true });
   const created = JSON.parse(run('pnpm exec tsx e2e/support/db.ts create').trim().split('\n').pop()!) as {
     database: string;
     tenants: { subdomain: string; inviteToken: string }[];
@@ -117,7 +115,6 @@ export default async function globalSetup() {
         PG_DATABASE: created.database,
         MAIL_TRANSPORT: 'console', // emails go to e2e/.logs/app.log
         PUBLIC_WEB_URL_TEMPLATE: `http://{subdomain}.localhost:${WEB_PORT}`,
-        STORAGE_DIR: join(root, 'e2e', '.logs', 'storage'),
       }),
     );
     await waitFor(`http://127.0.0.1:${WEB_PORT}/health`, 60_000);

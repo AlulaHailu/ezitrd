@@ -22,6 +22,7 @@ PostgreSQL 16 (15 is the minimum: the reconciliation view uses `security_invoker
 | `0015_withholding.sql` | migrator | payment method `withholding` (+ base/rate/receipt checks), `tenant.withholding_agent`, `tenant.withholding_goods_threshold`, `customer.withholds_tax` (D-123) |
 | `0016_default_tax_rates.sql` | migrator | `platform_tax_default` (VAT 15 %, Withholding 3 %; app read-only), added to the `assert_rls_coverage()` allow-list (D-126) |
 | `0017_purchase_return_tax.sql` | migrator | `purchase_return.subtotal/tax_total` (credit = subtotal + tax), `purchase_return_line.tax_rate_id/tax_amount`; backfill as `ezitrd_platform` (D-125) |
+| `0018_tenant_files.sql` | migrator | `tenant_file` (uploaded logos in the database, `tenant_id` + RLS; app SELECT/INSERT/DELETE); clears `logo_path` of logos that were only on disk (D-135) |
 | `../seed/reserved_subdomains.sql` | platform | subdomains tenants cannot claim |
 | `../tests/rls_smoke.sql` | superuser | database-level isolation smoke test (fresh DB only) |
 

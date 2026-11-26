@@ -107,6 +107,7 @@ Per the Signup mockup the workspace is created only **after** the email link is 
 
 ## 6. Files and branding
 Logo upload: allow PNG/JPEG/SVG-sanitised (or reject SVG initially), ≤ 1 MB, re-encode raster images, strip metadata, store at `tenants/<tenant_id>/logo-<hash>.<ext>`. Serve through a route that checks tenant context (or signed URLs with short expiry). Never trust file names or MIME from the client.
+**As built:** SVG rejected; PNG/JPEG re-encoded to PNG ≤ 512 px; key `tenants/<tenant_id>/logo-<hash>.png` built by the server. The file is a row of `tenant_file` in the database (D-135, `tenant_id` + RLS), read and written inside the request's tenant transaction; `/api/public/logo` serves only the logo named by the Host tenant's own row. Tests: §8 item 8 in `packages/api/test/api.tenancy.test.ts` (B cannot read or write A's file row; a replaced/removed logo's row is deleted).
 
 ## 7. Data protection and operations
 - TLS everywhere; HSTS; wildcard certificate automation (provider-dependent, OPEN).

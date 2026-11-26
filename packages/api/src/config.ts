@@ -1,6 +1,5 @@
 // API configuration from environment (.env in dev, real env in CI/production). Validated once at startup.
-import { resolve } from 'node:path';
-import { loadEnv, REPO_ROOT } from '@ezitrd/db';
+import { loadEnv } from '@ezitrd/db';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -12,10 +11,18 @@ const schema = z.object({
   /** D-129: read the tenant from X-Forwarded-Host instead of Host. Only for a front proxy known to rewrite Host. */
   TRUST_FORWARDED_HOST: z.enum(['true', 'false']).default('false'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
-  STORAGE_DIR: z.string().default('./storage'),
   MAIL_TRANSPORT: z.enum(['smtp', 'console']).default('console'),
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().int().default(1025),
+  /** B4: a real sending service needs a login. Empty = no login (Mailpit). With a login, STARTTLS is required
+   *  (port 587); SMTP_SECURE=true = TLS from the first byte (port 465). */
+  SMTP_USER: z.string().default(''),
+  SMTP_PASSWORD: z.string().default(''),
+  SMTP_SECURE: z.enum(['true', 'false']).default('false'),
+  /** B5: where `pnpm ops:check --alert` sends warnings (empty = print only). */
+  OPS_ALERT_EMAIL: z.string().default(''),
+  /** B5: database size limit of the plan in MB (Alet managed PostgreSQL Pro = 5 GiB); warn at 80 %. */
+  OPS_DB_LIMIT_MB: z.coerce.number().int().min(1).default(5120),
   MAIL_FROM: z.string().default('EziTrd <no-reply@ezitrd.local>'),
   /** Links in emails. {subdomain} is replaced with the tenant's subdomain. */
   PUBLIC_WEB_URL_TEMPLATE: z.string().default('http://{subdomain}.localhost:3000'),
@@ -33,8 +40,16 @@ export type Config = {
   trustedProxyHops: number;
   trustForwardedHost: boolean;
   jwtSecret: Uint8Array;
-  storageDir: string;
-  mail: { transport: 'smtp' | 'console'; host: string; port: number; from: string };
+  mail: {
+    transport: 'smtp' | 'console';
+    host: string;
+    port: number;
+    from: string;
+    user: string;
+    password: string;
+    secure: boolean;
+  };
+  ops: { alertEmail: string; dbLimitMb: number };
   publicWebUrlTemplate: string;
   cookieSecure: boolean;
   argon2: { memoryCost: number; timeCost: number };
@@ -56,9 +71,16 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     trustedProxyHops: e.TRUSTED_PROXY_HOPS,
     trustForwardedHost: e.TRUST_FORWARDED_HOST === 'true',
     jwtSecret: new TextEncoder().encode(e.JWT_SECRET),
-    // Relative to the repository root, not to whichever folder the server was started from.
-    storageDir: resolve(REPO_ROOT, e.STORAGE_DIR),
-    mail: { transport: e.MAIL_TRANSPORT, host: e.SMTP_HOST, port: e.SMTP_PORT, from: e.MAIL_FROM },
+    mail: {
+      transport: e.MAIL_TRANSPORT,
+      host: e.SMTP_HOST,
+      port: e.SMTP_PORT,
+      from: e.MAIL_FROM,
+      user: e.SMTP_USER,
+      password: e.SMTP_PASSWORD,
+      secure: e.SMTP_SECURE === 'true',
+    },
+    ops: { alertEmail: e.OPS_ALERT_EMAIL, dbLimitMb: e.OPS_DB_LIMIT_MB },
     publicWebUrlTemplate: e.PUBLIC_WEB_URL_TEMPLATE,
     cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === 'true' : e.NODE_ENV === 'production',
     argon2: { memoryCost: e.ARGON2_MEMORY_KIB, timeCost: e.ARGON2_TIME_COST },

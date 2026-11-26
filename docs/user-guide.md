@@ -1,0 +1,60 @@
+# EziTrd — first steps (beta)
+
+For the owner or manager of a business in the EziTrd beta. **Draft: the owner reviews the wording before it goes to
+beta users (B9).** Menu names below are what you see on the left of the screen; you only see menus your role allows.
+
+## 1. Sign in
+- You get an email "You're invited to <your company> on EziTrd". Open the link within 3 days, choose a password (at least 10 characters), sign in.
+- Your address is `https://<your-name>.ezitrd.com`. Bookmark it.
+- After 15 minutes without using the screen you are signed out (a warning appears 1 minute before). This protects the
+  shop computer. Your work that was saved stays saved.
+
+## 2. Set up (once, about 30 minutes)
+1. **Settings**: company name, logo, colour; calendar for dates (Ethiopian or Gregorian). Tax stays **off** unless
+   your accountant tells you to turn it on.
+2. **Stores and units**: your shops/warehouses (for example Merkato, Bole) and the units you sell in (pcs, box,
+   carton, kg).
+3. **Users**: invite the people who work with you and give each a role (Sales, Store keeper, Accountant …). Each
+   person has their own sign-in; never share one.
+
+## 3. Bring in your lists (Import)
+Use **Import** to load items, customers and vendors from a spreadsheet saved as CSV (Excel: File → Save as → CSV).
+The first row holds the column names below. Press **Check** first: EziTrd shows every wrong line with the reason and
+imports nothing until all lines are right, then **Import**.
+
+| List | Must have | May have |
+|---|---|---|
+| Items | `sku`, `name`, `category`, `base_unit` | `default_price`, `barcode`, `description` |
+| Customers | `name` | `type`, `group`, `address`, `phone`, `email`, `tin`, `notes`, `credit_limit`, `payment_terms_days` |
+| Vendors | `name` | `address`, `specialty`, `contact_person`, `phone`, `email`, `tin`, `currency`, `payment_terms_days`, `notes` |
+
+Categories in the items file are made for you; write sub-categories as `Electronics > Mobile`.
+
+## 4. Opening stock
+**Adjustments → New → Opening stock**: for each store, enter what is on the shelf today and what each unit cost you.
+Post it. From now on stock changes only through purchases, sales, transfers, returns and adjustments, and EziTrd
+values it first-in, first-out from what you actually paid.
+
+## 5. Daily work
+| You want to | Go to |
+|---|---|
+| Order from a vendor | **Orders** (no effect on stock until the goods arrive) |
+| Receive goods (with freight, customs, other costs) | **Purchases** (or "Receive goods" on the order) |
+| Sell (cash or credit) | **Sales** → add lines → **Post**. Credit sales over the customer's limit ask for confirmation. |
+| Take money from a customer / pay a vendor | **Payments** |
+| See who owes you / whom you owe | **Receivables** / **Payables**; a customer's **Statement** |
+| Move goods between stores | **Transfers** (dispatch, then receive) |
+| See what is in stock and what it is worth | **Stock** |
+| Correct a mistake | Open the posted document → **Cancel** (with a reason). Nothing is deleted; EziTrd records the reversal. |
+
+Printed invoices are marked "Layout not verified" during the beta: check them with your accountant before giving one
+to a customer.
+
+## 6. Problems and questions
+During the beta, report anything that looks wrong, is slow or is confusing:
+- **Email:** support address to be set up (B4) · **Phone/Telegram:** the owner's number (to fill in).
+- Say: your business address (`<name>.ezitrd.com`), what you clicked, what you expected, what happened, and a photo
+  of the screen if you can. Never send your password.
+
+Your data stays yours: you can ask for a full copy at any time, and leave the beta whenever you want (see the beta
+agreement).

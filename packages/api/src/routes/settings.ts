@@ -6,7 +6,13 @@ import sharp from 'sharp';
 import { updateBrandingBody, updatePreferencesBody, type CalendarPref } from '@ezitrd/shared';
 import { badRequest, notFound } from '../http/errors';
 import { route, type RouteDef } from '../http/route';
-import { isTenantLogoKey, logoKey } from '../services/storage';
+import {
+  deleteOtherTenantFiles,
+  getTenantFile,
+  isTenantLogoKey,
+  logoKey,
+  putTenantFile,
+} from '../services/storage';
 import { taxEnabled } from './items';
 
 const MAX_LOGO_BYTES = 1024 * 1024; // docs/05 §6
@@ -46,10 +52,10 @@ export const settingsRoutes: RouteDef[] = [
     method: 'GET',
     url: '/api/public/logo',
     auth: 'public',
-    async handler({ tenant, deps, header }) {
-      // The path comes ONLY from the Host's tenant row, and must sit under tenants/<that tenant id>/.
+    async handler({ tenant, trx, header }) {
+      // The key comes ONLY from the Host's tenant row, and must sit under tenants/<that tenant id>/.
       if (!isTenantLogoKey(tenant.logoPath, tenant.id)) throw notFound();
-      const data = await deps.storage.get(tenant.logoPath);
+      const data = await getTenantFile(trx, tenant.id, tenant.logoPath);
       if (!data) throw notFound();
       header('content-type', 'image/png');
       header('cache-control', 'public, max-age=86400'); // nosniff is added to every answer
@@ -108,7 +114,7 @@ export const settingsRoutes: RouteDef[] = [
     permission: 'settings.manage',
     upload: { maxBytes: MAX_LOGO_BYTES },
     async handler(ctx) {
-      const { trx, tenant, deps, file } = ctx;
+      const { trx, tenant, file } = ctx;
       // Decide the type from the bytes, never from the client's filename or MIME type. SVG is rejected.
       let meta;
       try {
@@ -125,8 +131,9 @@ export const settingsRoutes: RouteDef[] = [
         .png()
         .toBuffer();
       const key = logoKey(tenant.id, createHash('sha256').update(png).digest('hex'));
-      await deps.storage.put(key, png);
+      await putTenantFile(trx, tenant.id, key, png);
       await trx.updateTable('tenant').set({ logo_path: key }).where('id', '=', tenant.id).execute();
+      await deleteOtherTenantFiles(trx, tenant.id, key);
       await ctx.audit({
         action: 'settings.logo_update',
         entityType: 'tenant',
@@ -146,6 +153,7 @@ export const settingsRoutes: RouteDef[] = [
     async handler(ctx) {
       const { trx, tenant } = ctx;
       await trx.updateTable('tenant').set({ logo_path: null }).where('id', '=', tenant.id).execute();
+      await deleteOtherTenantFiles(trx, tenant.id, null);
       await ctx.audit({
         action: 'settings.logo_remove',
         entityType: 'tenant',
