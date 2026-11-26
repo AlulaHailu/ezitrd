@@ -28,6 +28,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, Field } from '@/lib/ui';
 import { REASONS } from '../reasons';
 import { DateInput, DateText } from '@/lib/dates';
+import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
 
 interface Adjustment {
   id: string;
@@ -94,6 +95,7 @@ export default function AdjustmentPage({ params }: { params: Promise<{ id: strin
 const blank = (): Line => ({ itemId: '', qtyDelta: '', unitCost: '', batchId: '' });
 
 function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: Adjustment): void }) {
+  const ask = useConfirm();
   const act = useDocFlow<Adjustment>('/adjustments', adj, onSaved);
   const stores = useStores();
   const { items, error: itemsError } = useItems();
@@ -151,8 +153,8 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
 
   const post = () => act.run(saveDraft, step('post'), 'Adjustment posted. Stock is updated.');
 
-  function discard() {
-    if (!adj || !confirm('Discard this draft? It will be kept as cancelled, without a number.')) return;
+  async function discard() {
+    if (!adj || !(await ask(DISCARD_DRAFT))) return;
     void act.run(null, step('discard'), 'Draft discarded.');
   }
 

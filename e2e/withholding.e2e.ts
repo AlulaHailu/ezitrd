@@ -20,7 +20,7 @@ let salePath = '';
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
-  acceptDialogs(page);
+  await acceptDialogs(page);
   await signIn(page, 0);
 });
 

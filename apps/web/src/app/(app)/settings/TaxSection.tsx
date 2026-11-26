@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { Alerts, errorText, Field, fmtDec, trimDec, useAction } from '@/lib/ui';
+import { useConfirm } from '@/lib/confirm';
 
 interface Rate {
   id: string;
@@ -16,6 +17,7 @@ interface Rate {
 const KIND_LABEL = { vat: 'VAT', withholding: 'Withholding', other: 'Other' } as const;
 
 export function TaxSection() {
+  const ask = useConfirm();
   const act = useAction();
   const { setError } = act;
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -54,10 +56,20 @@ export function TaxSection() {
 
   async function toggle() {
     const next = !enabled;
-    const msg = next
-      ? 'Turn tax on? Tax fields will appear on items and, later, on sales and purchases.'
-      : 'Turn tax off? Tax fields disappear everywhere. Rates and item settings are kept for later.';
-    if (!window.confirm(msg)) return;
+    const ok = await ask(
+      next
+        ? {
+            title: 'Turn tax on?',
+            message: 'Tax fields will appear on items, sales and purchases.',
+            confirmLabel: 'Yes, turn tax on',
+          }
+        : {
+            title: 'Turn tax off?',
+            message: 'Tax fields disappear everywhere. Rates and item settings are kept for later.',
+            confirmLabel: 'Yes, turn tax off',
+          },
+    );
+    if (!ok) return;
     let added: { name: string }[] = [];
     const done = await act.run(async () => {
       const r = await api<{ addedRates: { name: string }[] }>('/api/settings/tax', {

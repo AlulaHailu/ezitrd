@@ -22,6 +22,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, Field, fmtMoney, useAction } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { useConfirm } from '@/lib/confirm';
 
 interface Transfer {
   id: string;
@@ -74,6 +75,7 @@ export default function TransferPage({ params }: { params: Promise<{ id: string 
 }
 
 function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSaved(t: Transfer): void }) {
+  const ask = useConfirm();
   const { can } = useSession();
   const act = useDocFlow<Transfer>('/transfers', transfer, onSaved);
   const stores = useStores();
@@ -129,8 +131,17 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
 
   const dispatch = () => act.run(saveDraft, step('dispatch'), 'Dispatched. The goods are in transit.');
 
-  function cancel() {
-    if (!transfer || !confirm('Cancel this draft transfer?')) return;
+  async function cancel() {
+    if (
+      !transfer ||
+      !(await ask({
+        title: 'Cancel this draft transfer?',
+        confirmLabel: 'Cancel transfer',
+        cancelLabel: 'Keep it',
+        danger: true,
+      }))
+    )
+      return;
     void act.run(null, step('cancel'), 'Transfer cancelled.');
   }
 
@@ -268,6 +279,7 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
 }
 
 function TransferView({ t, onChanged }: { t: Transfer; onChanged(t: Transfer): void }) {
+  const ask = useConfirm();
   const { can } = useSession();
   const act = useAction();
   const [receivedDate, setReceivedDate] = useState(today());
@@ -289,7 +301,16 @@ function TransferView({ t, onChanged }: { t: Transfer; onChanged(t: Transfer): v
   }
 
   async function cancel() {
-    if (!confirm(`Cancel this transfer? The goods go back to ${t.fromStore.name}.`)) return;
+    if (
+      !(await ask({
+        title: 'Cancel this transfer?',
+        message: `The goods go back to ${t.fromStore.name}.`,
+        confirmLabel: 'Cancel transfer',
+        cancelLabel: 'Keep it',
+        danger: true,
+      }))
+    )
+      return;
     await act.run(async () => {
       onChanged(
         (await api<{ transfer: Transfer }>(`/api/transfers/${t.id}/cancel`, { method: 'POST' })).transfer,

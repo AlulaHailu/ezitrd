@@ -34,6 +34,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney, trimDec } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 import { WithholdingCard, type WithholdingInfo } from '@/lib/withholding';
+import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
 
 interface Purchase {
   id: string;
@@ -163,6 +164,7 @@ export default function PurchasePage({ params }: { params: Promise<{ id: string 
 const blankLine = (): Line => ({ itemId: '', qty: '', unitPrice: '', orderLineId: null, taxRateId: '' });
 
 function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSaved(p: Purchase): void }) {
+  const ask = useConfirm();
   const { can } = useSession();
   const canPay = can('payments.record');
   const act = useDocFlow<Purchase>('/purchases', purchase, onSaved);
@@ -307,8 +309,8 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
     void act.run(saveDraft, step('post', { payment }), 'Purchase posted. Stock is in.');
   }
 
-  function discard() {
-    if (!purchase || !confirm('Discard this draft? It will be kept as cancelled, without a number.')) return;
+  async function discard() {
+    if (!purchase || !(await ask(DISCARD_DRAFT))) return;
     void act.run(null, step('discard'), 'Draft discarded.');
   }
 

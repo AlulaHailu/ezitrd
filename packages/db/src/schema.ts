@@ -234,10 +234,27 @@ export interface Notification {
   id: Generated<string>;
   is_read: Generated<boolean>;
   kind: string;
+  resolved_at: Timestamp | null;
   severity: Generated<string>;
   tenant_id: string;
   title: string;
+  updated_at: Generated<Timestamp>;
   user_id: string | null;
+}
+
+export interface NotificationDigest {
+  created_at: Generated<Timestamp>;
+  notification_count: number;
+  sent_on: string;
+  tenant_id: string;
+  user_id: string;
+}
+
+export interface NotificationRead {
+  notification_id: string;
+  read_at: Generated<Timestamp>;
+  tenant_id: string;
+  user_id: string;
 }
 
 export interface Payment {
@@ -817,6 +834,8 @@ export interface DB {
   item_store_reorder: ItemStoreReorder;
   item_uom_conversion: ItemUomConversion;
   notification: Notification;
+  notification_digest: NotificationDigest;
+  notification_read: NotificationRead;
   payment: Payment;
   payment_allocation: PaymentAllocation;
   pending_signup: PendingSignup;

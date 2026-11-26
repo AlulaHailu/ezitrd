@@ -6,6 +6,8 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHandler } from '../src/http/handle';
 import { ALL_ROUTES } from '../src/routes/index';
+import { unzipFiles } from '../src/services/zip';
+import { syncReminders } from '../src/insight/reminders';
 import type { RouteDef } from '../src/http/route';
 import {
   addUser,
@@ -101,6 +103,11 @@ const TENANT_TABLES = [
   'sales_return_line',
   'sales_return_line_batch',
   'document_tax_line',
+  // Phase 5
+  'notification',
+  'notification_read',
+  'notification_digest',
+  'reminder_rule',
 ] as const;
 const NO_ID_COLUMN = [
   'role_permission',
@@ -109,6 +116,8 @@ const NO_ID_COLUMN = [
   'item_store_reorder',
   'customer_group_price',
   'stock_balance',
+  'notification_read',
+  'notification_digest',
 ];
 const ID_TABLES = TENANT_TABLES.filter((t) => !NO_ID_COLUMN.includes(t));
 
@@ -381,6 +390,10 @@ beforeAll(async () => {
     usersByRole[code] = code === 'admin' ? A.admin : await addUser(env, A, code);
   aRefs = await seedCatalog(A);
   bRefs = await seedCatalog(B);
+  // Phase 5: both tenants have reminders, and B has at least one notification row for the id tests.
+  for (const t of [A, B]) await withTenant(env.db, t.id, (trx) => syncReminders(trx, t.id));
+  await sql`INSERT INTO notification (tenant_id, kind, severity, title, dedupe_key)
+            VALUES (${B.id}, 'out_of_stock', 'critical', 'Probe B', 'probe-b')`.execute(env.platform);
 }, 120_000);
 afterAll(async () => env?.close());
 
@@ -488,6 +501,30 @@ describe('§8.4 list endpoints never include tenant B data', () => {
     expect(res.json().onHand).toBe(rows[0]!.v);
   });
 
+  it('reports filtered by a tenant B store return nothing', async () => {
+    for (const url of [
+      `/api/reports/fast-movers?storeId=${bRefs.store}`,
+      `/api/reports/abc?storeId=${bRefs.store}`,
+      `/api/reports/slow-stock?storeId=${bRefs.store}&slowDays=1&deadDays=2`,
+    ]) {
+      const res = await call(env.app, { url, host: A.host, token: A.admin.token });
+      expect(res.statusCode, url).toBe(200);
+      expect(res.json().rows, url).toEqual([]);
+    }
+  });
+
+  it('§8.9 reminder generation for A writes only under A; A never lists B notifications', async () => {
+    const before = await snapshotB();
+    await withTenant(env.db, A.id, (trx) => syncReminders(trx, A.id, { today: '2099-01-01' }));
+    expect(await snapshotB()).toBe(before);
+    const { rows } = await sql<{ id: string }>`SELECT id FROM notification WHERE tenant_id = ${B.id}`.execute(
+      env.platform,
+    );
+    const list = (await call(env.app, { url: '/api/notifications', host: A.host, token: A.admin.token })).body;
+    for (const r of rows) expect(list).not.toContain(r.id);
+    await withTenant(env.db, A.id, (trx) => syncReminders(trx, A.id)); // back to today
+  });
+
   it('the same Idempotency-Key in tenant B never replays a tenant A response', async () => {
     const key = { 'idempotency-key': 'shared-key-across-tenants' };
     const body = { name: 'Idem probe' };
@@ -514,11 +551,68 @@ describe('§8.4 list endpoints never include tenant B data', () => {
 
   it('no search / export / report / autocomplete / dashboard endpoints without a leak test here', () => {
     // Covered: GET /api/reports/tax ("the tax summary counts only tenant A ..." below).
-    const covered = new Set(['GET /api/reports/tax']);
+    // Phase 5 reports and dashboard: "Phase 5 reports and dashboard use only tenant A rows" below.
+    const covered = new Set([
+      'GET /api/reports/tax',
+      'GET /api/dashboard',
+      'GET /api/reports/fast-movers',
+      'GET /api/reports/abc',
+      'GET /api/reports/slow-stock',
+      'GET /api/export', // "the data export holds only tenant A rows" below
+    ]);
     const risky = ALL_ROUTES.filter(
       (r) => /search|export|report|autocomplete|dashboard|suggest/i.test(r.url) && !covered.has(label(r)),
     );
     expect(risky.map(label)).toEqual([]);
+  });
+
+  it('the data export holds only tenant A rows (D-142)', async () => {
+    const res = await call(env.app, { url: '/api/export', host: A.host, token: A.admin.token });
+    expect(res.statusCode).toBe(200);
+    const text = unzipFiles(res.rawPayload)
+      .map((e) => e.data.toString('utf8'))
+      .join(' ');
+    expect(text).toContain(A.id);
+    expect(text).not.toContain(B.id);
+    for (const id of await bIds()) expect(text).not.toContain(id);
+    // B's own export (same request shape) holds none of A's ids either.
+    const resB = await call(env.app, { url: '/api/export', host: B.host, token: B.admin.token });
+    const textB = unzipFiles(resB.rawPayload)
+      .map((e) => e.data.toString('utf8'))
+      .join(' ');
+    expect(textB).not.toContain(A.id);
+    // A token on B's host is refused like every signed-in route (§8.5).
+    const cross = await call(env.app, { url: '/api/export', host: B.host, token: A.admin.token });
+    expect([401, 404]).toContain(cross.statusCode);
+  });
+
+  it('Phase 5 reports and dashboard use only tenant A rows', async () => {
+    const get = async (url: string) => (await call(env.app, { url, host: A.host, token: A.admin.token })).json();
+    const aItems = new Set(
+      (await env.platform.selectFrom('item').select('id').where('tenant_id', '=', A.id).execute()).map((r) => r.id),
+    );
+    const fm = await get('/api/reports/fast-movers?limit=500');
+    const abc = await get('/api/reports/abc');
+    const slow = await get('/api/reports/slow-stock?slowDays=1&deadDays=2');
+    expect(fm.rows.length).toBeGreaterThan(0);
+    for (const row of [...fm.rows, ...abc.rows, ...slow.rows]) expect(aItems.has(row.item.id)).toBe(true);
+    const d = await get('/api/dashboard');
+    const { rows } = await sql<{ v: string }>`
+      SELECT coalesce(sum(sb.qty_on_hand * b.unit_cost), 0)::numeric(18,2)::text AS v
+      FROM stock_balance sb JOIN batch b ON b.tenant_id = sb.tenant_id AND b.id = sb.batch_id
+      WHERE sb.tenant_id = ${A.id}`.execute(env.platform);
+    expect(d.stockValue).toBe(rows[0]!.v);
+    expect(d.cashToCollect.total).toBe((await get('/api/receivables')).totals.total);
+    for (const a of d.stockAlerts.rows) expect(aItems.has(a.item.id)).toBe(true);
+    for (const o of d.deliveries.rows) {
+      const own = await env.platform
+        .selectFrom('purchase_order')
+        .select('id')
+        .where('tenant_id', '=', A.id)
+        .where('id', '=', o.id)
+        .executeTakeFirst();
+      expect(own).toBeDefined();
+    }
   });
 
   it('receivables and payables count only tenant A parties and amounts', async () => {

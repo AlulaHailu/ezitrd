@@ -1,7 +1,9 @@
 import type { RouteDef } from '../http/route';
 import { authRoutes } from './auth';
 import { categoryRoutes } from './categories';
+import { exportRoutes } from './export';
 import { importRoutes } from './import';
+import { insightRoutes } from './insight';
 import { adjustmentRoutes } from './adjustments';
 import { itemRoutes } from './items';
 import { partyRoutes } from './parties';
@@ -25,6 +27,7 @@ export const ALL_ROUTES: RouteDef[] = [
   ...authRoutes,
   ...userRoutes,
   ...settingsRoutes,
+  ...exportRoutes,
   ...storeRoutes,
   ...categoryRoutes,
   ...itemRoutes,
@@ -42,4 +45,5 @@ export const ALL_ROUTES: RouteDef[] = [
   ...paymentRoutes,
   ...receivableRoutes,
   ...withholdingRoutes,
+  ...insightRoutes,
 ];

@@ -142,15 +142,15 @@ export function refreshSession(): Promise<SessionPayload | null> {
   return refreshing;
 }
 
-export async function api<T>(
-  path: string,
-  init: { method?: string; body?: unknown; form?: FormData; keepalive?: boolean } = {},
-): Promise<T> {
+type ApiInit = { method?: string; body?: unknown; form?: FormData; keepalive?: boolean };
+
+/** Sends a request with the session's token; refreshes an expired token once and resends. */
+async function send(path: string, init: ApiInit): Promise<Response> {
   // D-95: every signed-in POST carries a fresh Idempotency-Key. One key per call, so the retry after a token
   // refresh below reuses it and the server replays instead of posting the same document twice.
   const method = init.method ?? 'GET';
   const idemKey = method === 'POST' && !path.startsWith('/api/auth/') ? randomKey() : null;
-  const send = () =>
+  const sendOnce = () =>
     fetch(path, {
       method,
       credentials: 'same-origin',
@@ -162,15 +162,20 @@ export async function api<T>(
       body: init.form ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
       keepalive: init.keepalive ?? false,
     });
-  let res = await send();
+  let res = await sendOnce();
   const retryable = !path.startsWith('/api/auth/') || path === HEARTBEAT;
   if (res.status === 401 && accessToken && retryable) {
     // An expired access token is refreshed once; an idle session is not (refreshing would be refused anyway).
     if (errorCode(await parse(res.clone())) !== 'SESSION_IDLE' && (await refreshSession()))
-      res = await send();
+      res = await sendOnce();
   }
   const remaining = res.headers.get('x-session-idle-remaining');
   if (remaining !== null) noteIdleRemaining(Number(remaining));
+  return res;
+}
+
+export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
+  const res = await send(path, init);
   const body = await parse(res);
   if (!res.ok) {
     const err = toError(res.status, body);
@@ -178,6 +183,25 @@ export async function api<T>(
     throw err;
   }
   return body as T;
+}
+
+/** Downloads a file answer (e.g. the data export) and hands it to the browser as a saved file. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const res = await send(path, {});
+  if (!res.ok) {
+    const err = toError(res.status, await parse(res));
+    if (err.code === 'SESSION_IDLE') sessionIdle();
+    throw err;
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 const HEARTBEAT = '/api/auth/activity';

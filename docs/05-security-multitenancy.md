@@ -113,7 +113,7 @@ Logo upload: allow PNG/JPEG/SVG-sanitised (or reject SVG initially), ≤ 1 MB, r
 - TLS everywhere; HSTS; wildcard certificate automation (provider-dependent, OPEN).
 - Encrypt secrets (TOTP secrets, gateway keys) at application level; env/secret store, never in git.
 - Backups: 3-2-1, off-site copy, point-in-time recovery, **monthly restore drill** with a written result. A backup never restored is not a backup.
-- Per-tenant export (CSV/XLSX) as a feature and as the offboarding path.
+- Per-tenant export (CSV/XLSX) as a feature and as the offboarding path. **As built (D-142):** `GET /api/export` (`settings.manage`, a GET so it works while read-only, 3 per minute per IP, audited `tenant.export`) returns one ZIP of CSV files built inside the request's `withTenant` transaction, every query also `WHERE tenant_id = <session tenant>`; password hash, TOTP secret, token version, sign-in tokens, sessions and cached replies are never selected; text that a spreadsheet would run as a formula gets a leading `'`. Tests: `export.int.test.ts` (10, incl. "every tenant table is exported or listed as not exported") and "the data export holds only tenant A rows" in `api.tenancy.test.ts`.
 - Logs must never contain passwords, tokens, or full request bodies; include `tenant_id` and `request_id` in every log line.
 - Dependency scanning and lockfile audit in CI. External penetration test before public launch (budget it).
 - Ethiopian data-protection legal requirements for hosting and personal data were **not researched** — OPEN, get local legal advice before launch.
@@ -128,7 +128,7 @@ Logo upload: allow PNG/JPEG/SVG-sanitised (or reject SVG initially), ≤ 1 MB, r
 6. Pooled-connection test: run requests for A and B interleaved on a pool of size 1; assert no context bleed.
 7. `assert_rls_coverage()` passes after all migrations; CI fails if a new table lacks policy or grants.
 8. Files: A cannot fetch B's logo/attachments by path guessing.
-9. Background jobs: reminder generation for A creates notifications only under A.
+9. Background jobs: reminder generation for A creates notifications only under A. **As built (Phase 5):** `packages/api/src/platform/jobs.ts` lists tenant ids on the platform pool and processes each tenant in `withTenant`; tests: "§8.9 reminder generation for A writes only under A" in `api.tenancy.test.ts` and "scheduled job: every tenant, each on its own" in `insight.int.test.ts` (every notification's entity belongs to its own tenant). Notification visibility is checked on the server per kind (D-137).
 10. `ezitrd_app` cannot read `platform_admin`, cannot insert into `tenant`, cannot UPDATE/DELETE history tables (privilege tests).
 11. Role/permission tests: each endpoint × each preset role matrix (allowed/forbidden), generated from the route metadata.
 

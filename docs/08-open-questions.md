@@ -25,7 +25,7 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q18 | ~~Negative stock toggle in Settings~~ | Phase 1 | **CLOSED 2026-11-23:** no toggle in R1; negative stock always blocked; app role cannot change the column (D-35, migration 0009) |
 | Q19 | Trial length and trial limits (placeholders in Signup mockup) | Phase 6 | Not decided |
 | Q21 | Should CSV import also **update** existing items (match by SKU), e.g. to change prices in bulk? Phase 2 builds create-only (D-89) | Phase 4 or later | Ask before building |
-| Q20 | Email reminders: daily digest only (as drawn) or also immediate emails? | Phase 5 | |
+| Q20 | Email reminders: daily digest only (as drawn) or also immediate emails? | Phase 5 | **Closed (Claude, 2026-11-26): daily digest only, D-138.** |
 
 ## Known risks (blunt)
 1. **Launch-risk stack for one builder.** Self-signup + online payment on day 1 + local data-centre hosting + FIFO costing + RLS multi-tenancy, each hard alone. Recommended mitigation: closed beta after Phase 4 with manual billing; keep manual activation permanently as fallback.

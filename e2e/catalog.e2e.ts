@@ -105,7 +105,7 @@ test("another tenant cannot open this tenant's item", async ({ page }) => {
 });
 
 test('tax fields appear only while tax is on', async ({ page }) => {
-  acceptDialogs(page);
+  await acceptDialogs(page);
   await signIn(page, 0);
   await page.goto(url(alpha(), itemPath));
   await expect(page.getByLabel('SKU')).toHaveValue('SCR-OLED-1');

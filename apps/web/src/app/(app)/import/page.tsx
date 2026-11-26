@@ -8,6 +8,7 @@ import { NoAccess } from '@/components/NoAccess';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Alerts, Field, useAction } from '@/lib/ui';
+import { useConfirm } from '@/lib/confirm';
 
 interface Result {
   dryRun: boolean;
@@ -25,6 +26,7 @@ const KINDS: { kind: ImportKind; label: string; permission: string }[] = [
 const MAX_BYTES = 2_000_000; // the API refuses larger files
 
 export default function ImportPage() {
+  const ask = useConfirm();
   const { can } = useSession();
   const kinds = KINDS.filter((k) => can(k.permission));
   const act = useAction();
@@ -63,7 +65,14 @@ export default function ImportPage() {
 
   async function runImport() {
     if (!result) return;
-    if (!window.confirm(`Import ${result.rowCount} ${current}? This cannot be undone in one step.`)) return;
+    if (
+      !(await ask({
+        title: `Import ${result.rowCount} ${current}?`,
+        message: 'This cannot be undone in one step.',
+        confirmLabel: 'Yes, import',
+      }))
+    )
+      return;
     await act.run(async () => {
       try {
         const r = await send(false);

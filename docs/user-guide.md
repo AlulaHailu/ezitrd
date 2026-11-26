@@ -50,11 +50,43 @@ values it first-in, first-out from what you actually paid.
 Printed invoices are marked "Layout not verified" during the beta: check them with your accountant before giving one
 to a customer.
 
-## 6. Problems and questions
+## 6. Dashboard, reminders and reports
+**Dashboard** is the first screen after sign-in. Each person sees only the parts their role allows: sales this month
+(without tax; returns are not taken off), cash to collect by customer, stock alerts (out of stock, at or below the
+minimum), fast movers of the last 30 days, and deliveries still waiting from vendors.
+
+**Reminders** (the bell at the top, with the number you have not read). EziTrd checks every few minutes and adds a
+reminder once when something needs you; it disappears by itself when the matter is settled:
+
+| Reminder | When it appears | Goes away when |
+|---|---|---|
+| Cash to collect | a credit sale is due in the next few days (3 unless you change it), and again when it is overdue | the customer has paid |
+| Payment to a vendor | a purchase you still owe is due soon, and again when overdue | you have paid |
+| Low stock | an item is at or below the minimum you set for that store (item form → reorder) | stock is above the minimum again |
+| Out of stock | an item is at 0 in a store | stock arrives |
+| Delivery overdue | an order sent to a vendor is past its expected date | the goods are received or the order is closed |
+
+Mark a reminder as read when you have seen it; that changes only your own list, not your colleagues'. Each person
+gets **one email a day** (from about 07:00) listing the reminders still open for them; no open reminders, no email.
+The owner or manager can turn each reminder on or off, choose app and/or email, and set "days before due" in
+**Settings → Reminders**. Set a minimum for each item and store if you want low-stock reminders.
+
+**Reports**:
+- **Fast movers**: what sold most in a period (last 30 days unless you change the dates), per day, and for how many
+  days the stock on hand will last at that speed.
+- **ABC**: items ranked by sales value (last 90 days). **A** = the few items that bring about 80 % of your sales,
+  **B** = the next 15 %, **C** = the rest. Keep A items always in stock.
+- **Slow and dead stock**: items you hold but have not sold for 30 days (slow) or 90 days (dead). Both numbers can
+  be changed on the screen. Money is tied up in these.
+
+Cost, margin and stock value appear only for roles allowed to see costs.
+
+## 7. Problems and questions
 During the beta, report anything that looks wrong, is slow or is confusing:
 - **Email:** support address to be set up (B4) · **Phone/Telegram:** the owner's number (to fill in).
 - Say: your business address (`<name>.ezitrd.com`), what you clicked, what you expected, what happened, and a photo
   of the screen if you can. Never send your password.
 
-Your data stays yours: you can ask for a full copy at any time, and leave the beta whenever you want (see the beta
-agreement).
+Your data stays yours: **Settings → Your data → Download all data** gives you everything (items, stock, purchases,
+sales, payments, customers, vendors, users without passwords, history of changes) as spreadsheets in one ZIP file, at
+any time, even after the trial has ended. You can leave the beta whenever you want (see the beta agreement).

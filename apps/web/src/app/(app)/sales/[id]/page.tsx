@@ -33,6 +33,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 import { WithholdingCard, type WithholdingInfo } from '@/lib/withholding';
+import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
 
 interface SaleLine {
   id: string;
@@ -126,6 +127,7 @@ export default function SalePage({ params }: { params: Promise<{ id: string }> }
 const blank = (): Line => ({ itemId: '', qty: '', unitPrice: '', discountPct: '', taxRateId: '' });
 
 function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }) {
+  const ask = useConfirm();
   const router = useRouter();
   const { can } = useSession();
   const override = can('sales.override_price');
@@ -278,8 +280,8 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
     });
   }
 
-  function discard() {
-    if (!saved || !confirm('Discard this draft? It will be kept as cancelled, without a number.')) return;
+  async function discard() {
+    if (!saved || !(await ask(DISCARD_DRAFT))) return;
     void run(async () => {
       const r = await api<{ sale: Sale }>(`/api/sales/${saved.id}/discard`, { method: 'POST' });
       finish(r.sale, 'notice', 'Draft discarded.');

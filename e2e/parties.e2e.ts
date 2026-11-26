@@ -11,7 +11,7 @@ const notice = (page: Page) => page.getByRole('status');
 const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 
 test.beforeEach(async ({ page }) => {
-  acceptDialogs(page);
+  await acceptDialogs(page);
   await signIn(page, 1);
 });
 

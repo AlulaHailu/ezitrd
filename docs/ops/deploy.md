@@ -83,6 +83,9 @@ version. Create a business: `pnpm tenant:create --subdomain x --company "X PLC" 
 6. Release: `git pull && pnpm install --frozen-lockfile && pnpm db:migrate && pnpm --filter @ezitrd/web build &&
    systemctl restart ezitrd` (a few seconds down; tell beta users the release window).
 
+## Scheduled jobs (Phase 5, D-140)
+The web server itself runs reminders, the daily email digest (from 07:00 Addis Ababa time) and the 24 h Idempotency-Key purge every `JOBS_INTERVAL_MINUTES` (default 10). Nothing to install. Check the log for `scheduled jobs done` (and `scheduled job step failed` with a tenant id). If the platform ever runs more than one copy of the app, that is safe (per-tenant lock). To run the jobs from an outside scheduler instead, set `JOBS_INTERVAL_MINUTES=0` there and call `pnpm jobs:run`. Email (B4) must work for the digest.
+
 ## Monitoring (B5)
 | What | How |
 |---|---|

@@ -2,11 +2,14 @@
 // Settings (settings.manage): company name, brand colour, logo (Phase 1); tax on/off and rates (Phase 2).
 // Stock (Phase 3, D-92): backdating window and closed period. Preferences (D-110): calendar for dates.
 // Q18 (DECIDED): no "negative stock" toggle in R1; negative stock is always blocked.
+// Reminders (Phase 5) need reminders.manage, so a user with only that permission (Manager) sees only that section.
 import { useEffect, useState, type FormEvent } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api, ApiError, type Branding } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { ExportSection } from './ExportSection';
 import { PreferencesSection } from './PreferencesSection';
+import { RemindersSection } from './RemindersSection';
 import { SalesSection } from './SalesSection';
 import { StockSection } from './StockSection';
 import { TaxSection } from './TaxSection';
@@ -14,6 +17,7 @@ import { TaxSection } from './TaxSection';
 export default function SettingsPage() {
   const { can } = useSession();
   const allowed = can('settings.manage');
+  const reminders = can('reminders.manage');
   const [b, setB] = useState<Branding | null>(null);
   const [companyName, setCompanyName] = useState('');
   const [brandColor, setBrandColor] = useState('#0F6E56');
@@ -35,7 +39,14 @@ export default function SettingsPage() {
         .catch((e: ApiError) => setError(e.message));
   }, [allowed]);
 
-  if (!allowed) return <NoAccess />;
+  if (!allowed && !reminders) return <NoAccess />;
+  if (!allowed)
+    return (
+      <>
+        <h1>Settings</h1>
+        <RemindersSection />
+      </>
+    );
 
   async function run(action: () => Promise<Branding>, success: string) {
     setBusy(true);
@@ -161,6 +172,8 @@ export default function SettingsPage() {
       <TaxSection />
       <StockSection />
       <SalesSection />
+      {reminders && <RemindersSection />}
+      <ExportSection />
     </>
   );
 }

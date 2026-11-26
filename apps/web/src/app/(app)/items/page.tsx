@@ -16,6 +16,7 @@ import {
 } from '@/lib/categories';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtMoney, useAction } from '@/lib/ui';
+import { useConfirm } from '@/lib/confirm';
 
 interface ItemRow {
   id: string;
@@ -354,6 +355,7 @@ function CategoryPanel({
   run: Run;
   onChanged(): Promise<void>;
 }) {
+  const ask = useConfirm();
   const c = detail.category;
   const [name, setName] = useState(c.name);
   const [parentId, setParentId] = useState(c.parentId ?? '');
@@ -383,7 +385,15 @@ function CategoryPanel({
   }
 
   async function removeAttribute(a: Attribute) {
-    if (!window.confirm(`Delete the attribute "${a.name}"?`)) return;
+    if (
+      !(await ask({
+        title: `Delete the attribute "${a.name}"?`,
+        confirmLabel: 'Delete attribute',
+        cancelLabel: 'Keep it',
+        danger: true,
+      }))
+    )
+      return;
     if (
       await run(() => api(`/api/attributes/${a.id}`, { method: 'DELETE' }), `Attribute "${a.name}" deleted.`)
     )

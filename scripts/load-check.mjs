@@ -2,7 +2,7 @@
 // Measured, not promised: write the numbers into docs/ops/load-check.md with the server size and date.
 //
 // node scripts/load-check.mjs --url https://ezitrd.com --tenants loadtest --email a@b.c --password '...' \
-//      [--users 5] [--seconds 60] [--think-ms 1000] [--write]
+//      [--users 5] [--seconds 60] [--think-ms 1000] [--write] [--insight]
 //
 //   --url       where the server listens (scheme + host + port). The tenant goes in the Host header as
 //               <tenant>.<host>, so --url http://127.0.0.1:3000 works locally with BASE_DOMAIN=localhost
@@ -10,6 +10,8 @@
 //   --tenants   comma-separated subdomains; every tenant gets --users users, all signing in as --email.
 //   --write     also posts a cash sale of 1 unit of an item that has stock every 5th step (changes stock and money:
 //               use a tenant made for the test, never a real business).
+//   --insight   also open the dashboard, the reminder count and the three reports (fast movers, ABC, slow stock)
+//               every step (Phase 5).
 //
 // Each simulated user signs in once, then repeats: open the item list, stock on hand, sales list, receivables,
 // one item, /api/me; waits --think-ms between steps (a person reading the screen).
@@ -28,6 +30,7 @@ const { values: a } = parseArgs({
     seconds: { type: 'string', default: '60' },
     'think-ms': { type: 'string', default: '1000' },
     write: { type: 'boolean', default: false },
+    insight: { type: 'boolean', default: false },
   },
 });
 if (!a.tenants || !a.email || !a.password) {
@@ -127,6 +130,17 @@ async function user(tenant, n) {
     if (first) await call(tenant, 'one item', 'GET', `/api/items/${first.id}`, o);
     await call(tenant, 'me', 'GET', '/api/me', o);
     await sleep(think);
+    if (a.insight) {
+      await call(tenant, 'dashboard', 'GET', '/api/dashboard', o);
+      await call(tenant, 'reminder count', 'GET', '/api/notifications/count', o);
+      await sleep(think);
+      await call(tenant, 'fast movers', 'GET', '/api/reports/fast-movers', o);
+      await sleep(think);
+      await call(tenant, 'abc', 'GET', '/api/reports/abc', o);
+      await sleep(think);
+      await call(tenant, 'slow stock', 'GET', '/api/reports/slow-stock', o);
+      await sleep(think);
+    }
     if (a.write && step % 5 === 0) {
       const row = list(onHand?.json).find((r) => Number(r.qty) >= 1);
       const customers = await call(tenant, 'customer list', 'GET', '/api/customers?limit=1', o);
@@ -159,7 +173,7 @@ for (const r of results) if (r.status === 'rejected') fail(`user stopped: ${r.re
 const secs = (Date.now() - started) / 1000;
 const total = [...times.values()].reduce((s, v) => s + v.length, 0);
 console.log(`\nLoad check ${new Date().toISOString()}  ${a.url}  tenants=${tenants.join(',')}  users/tenant=${users}  ` +
-  `think=${think} ms  write=${a.write}  ran ${secs.toFixed(0)} s, ${total} requests (${(total / secs).toFixed(1)}/s)`);
+  `think=${think} ms  write=${a.write}  insight=${a.insight}  ran ${secs.toFixed(0)} s, ${total} requests (${(total / secs).toFixed(1)}/s)`);
 console.log('request'.padEnd(16), 'count'.padStart(6), 'median'.padStart(8), 'p95'.padStart(8), 'max'.padStart(8), '(ms)');
 for (const [name, v] of [...times.entries()].sort()) {
   const s = [...v].sort((x, y) => x - y);

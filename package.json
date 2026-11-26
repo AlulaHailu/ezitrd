@@ -15,6 +15,7 @@
     "db:restore-drill": "pnpm --filter @ezitrd/db run restore-drill",
     "tenant:create": "pnpm --filter @ezitrd/api run tenant:create",
     "ops:check": "pnpm --filter @ezitrd/api run ops:check",
+    "jobs:run": "pnpm --filter @ezitrd/api run jobs:run",
     "dev": "pnpm --filter @ezitrd/web run dev",
     "test": "vitest run",
     "test:tenancy": "vitest run --project tenancy",

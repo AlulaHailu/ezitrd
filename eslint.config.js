@@ -22,4 +22,9 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
+  {
+    // D-144: no browser pop-ups in the web app. Use useConfirm() (lib/confirm.tsx) or an in-app message.
+    files: ['apps/web/**/*.{ts,tsx}'],
+    rules: { 'no-alert': 'error' },
+  },
 );

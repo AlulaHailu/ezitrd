@@ -92,7 +92,8 @@ export type IdTable =
   | 'purchase_return'
   | 'sale'
   | 'sales_return'
-  | 'payment';
+  | 'payment'
+  | 'notification';
 
 /** 'signed-in' = any active user of the tenant; otherwise the named permission is required. */
 export type Access = { auth: 'public' } | { auth: 'user'; permission: PermissionKey | 'signed-in' };

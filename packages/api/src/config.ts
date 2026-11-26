@@ -31,6 +31,9 @@ const schema = z.object({
    *  Each hash stores its own cost: older hashes still verify and are re-hashed at the next sign-in. */
   ARGON2_MEMORY_KIB: z.coerce.number().int().min(1024).default(19456),
   ARGON2_TIME_COST: z.coerce.number().int().min(1).default(2),
+  /** Phase 5 (D-140): how often the server runs the scheduled jobs (reminders, digest, purge). 0 = never
+   *  (browser tests; or when `pnpm jobs:run` is run by an outside scheduler instead). 10 is ESTIMATED. */
+  JOBS_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(10),
 });
 
 export type Config = {
@@ -50,6 +53,7 @@ export type Config = {
     secure: boolean;
   };
   ops: { alertEmail: string; dbLimitMb: number };
+  jobsIntervalMin: number;
   publicWebUrlTemplate: string;
   cookieSecure: boolean;
   argon2: { memoryCost: number; timeCost: number };
@@ -81,6 +85,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
       secure: e.SMTP_SECURE === 'true',
     },
     ops: { alertEmail: e.OPS_ALERT_EMAIL, dbLimitMb: e.OPS_DB_LIMIT_MB },
+    jobsIntervalMin: e.JOBS_INTERVAL_MINUTES,
     publicWebUrlTemplate: e.PUBLIC_WEB_URL_TEMPLATE,
     cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === 'true' : e.NODE_ENV === 'production',
     argon2: { memoryCost: e.ARGON2_MEMORY_KIB, timeCost: e.ARGON2_TIME_COST },

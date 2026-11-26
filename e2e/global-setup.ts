@@ -114,6 +114,7 @@ export default async function globalSetup() {
         PORT: String(WEB_PORT),
         PG_DATABASE: created.database,
         MAIL_TRANSPORT: 'console', // emails go to e2e/.logs/app.log
+        JOBS_INTERVAL_MINUTES: '0', // tests run the jobs themselves (e2e/support/jobs.ts), never on a timer
         PUBLIC_WEB_URL_TEMPLATE: `http://{subdomain}.localhost:${WEB_PORT}`,
       }),
     );

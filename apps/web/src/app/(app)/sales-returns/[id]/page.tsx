@@ -20,6 +20,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
 
 interface Return {
   id: string;
@@ -86,6 +87,7 @@ export default function SalesReturnPage({ params }: { params: Promise<{ id: stri
 const isZero = (s: string) => s.trim() === '' || /^0*(\.0*)?$/.test(s.trim());
 
 function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): void }) {
+  const ask = useConfirm();
   const router = useRouter();
   const stores = useStores();
   const [busy, setBusy] = useState(false);
@@ -194,8 +196,8 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
         finish(r, errorText(e), 'error');
       }
     });
-  function discard() {
-    if (!ret || !confirm('Discard this draft? It will be kept as cancelled, without a number.')) return;
+  async function discard() {
+    if (!ret || !(await ask(DISCARD_DRAFT))) return;
     void run(async () =>
       finish(
         (await api<{ salesReturn: Return }>(`/api/sales-returns/${ret.id}/discard`, { method: 'POST' }))

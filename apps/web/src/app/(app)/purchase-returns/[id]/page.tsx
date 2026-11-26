@@ -29,6 +29,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
 
 interface Return {
   id: string;
@@ -96,6 +97,7 @@ export default function PurchaseReturnPage({ params }: { params: Promise<{ id: s
 const blank = (): Line => ({ itemId: '', batchId: '', purchaseLineId: null, qty: '', creditAmount: '' });
 
 function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): void }) {
+  const ask = useConfirm();
   const act = useDocFlow<Return>('/purchase-returns', ret, onSaved);
   const vendors = useVendors();
   const stores = useStores();
@@ -186,8 +188,8 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
   const post = () =>
     act.run(saveDraft, step('post'), 'Return posted. The stock is out and the vendor balance is reduced.');
 
-  function discard() {
-    if (!ret || !confirm('Discard this draft? It will be kept as cancelled, without a number.')) return;
+  async function discard() {
+    if (!ret || !(await ask(DISCARD_DRAFT))) return;
     void act.run(null, step('discard'), 'Draft discarded.');
   }
 

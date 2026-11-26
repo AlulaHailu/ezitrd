@@ -10,6 +10,7 @@ import { loadConfig } from './config';
 import { openAppDb } from './db';
 import { createHandler, type Handler } from './http/handle';
 import type { Deps } from './http/route';
+import { startJobScheduler } from './platform/jobs';
 import { createMailer } from './services/mail';
 
 type Shared = { deps: Deps; logger: Logger };
@@ -41,4 +42,11 @@ export function liveHandler(): Handler {
     handler = createHandler(deps, { logger });
   }
   return handler;
+}
+
+/** Starts the scheduled jobs (reminders, digest, purge) in this process, every JOBS_INTERVAL_MINUTES (D-140).
+ *  Called once from apps/web/src/instrumentation.ts when the Node.js server starts. */
+export function startScheduledJobs(): void {
+  const { deps, logger } = shared();
+  startJobScheduler({ db: deps.db, mailer: deps.mailer, config: deps.config, logger });
 }

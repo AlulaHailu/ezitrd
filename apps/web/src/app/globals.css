@@ -14,14 +14,16 @@ a { color: var(--link); }
 a:hover { color: #042c53; }
 h1 { margin: 0; font-size: 22px; font-weight: 600; }
 .app { display: flex; min-height: 100vh; }
-.side { flex: 0 0 232px; background: #fff; border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; }
+.side { flex: 0 0 232px; background: #fff; border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 28px; background: #fff; border-bottom: 1px solid var(--line); }
 .content { padding: 28px; flex: 1; display: flex; flex-direction: column; gap: 20px; max-width: 1100px; width: 100%; }
 .brandrow { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; font-weight: 600; }
 .logo { width: 36px; height: 36px; border-radius: 9px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; overflow: hidden; flex: none; }
 .logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.nav a { display: block; padding: 9px 12px; margin-bottom: 2px; border-radius: 8px; color: #3a4350; text-decoration: none; }
+.nav-section + .nav-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef0f2; }
+.nav-title { padding: 0 12px 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.nav a { display: block; padding: 7px 12px; margin-bottom: 1px; border-radius: 8px; color: #3a4350; text-decoration: none; }
 .nav a:hover { background: #f0f2f4; }
 .nav a.active { background: color-mix(in srgb, var(--brand) 12%, white); color: var(--brand); font-weight: 600; }
 .powered { margin-top: auto; padding: 12px; font-size: 12px; color: var(--muted); }
@@ -80,7 +82,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .banner { padding: 10px 28px; background: #faeeda; color: #633806; }
 @media (max-width: 720px) {
   .app { flex-direction: column; }
-  .side { flex: none; border-right: none; border-bottom: 1px solid var(--line); }
+  .side { flex: none; border-right: none; border-bottom: 1px solid var(--line); position: static; height: auto; }
   .content, .topbar { padding: 16px; }
   .split-brand, .split-form { padding: 32px 16px; }
 }
@@ -99,3 +101,31 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .app, .main, .content { display: block; padding: 0; margin: 0; }
   .printdoc { padding: 0; max-width: none; }
 }
+
+/* Phase 5: dashboard tiles, reminders list, header bell */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.kpis.wide { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.kpi .v { font-size: 22px; font-weight: 600; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
+.kpi .v a { color: inherit; text-decoration: none; }
+.small { font-size: 12px; }
+.notes { list-style: none; margin: 0; padding: 0; }
+.notes li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid #eef0f2; }
+.notes li:last-child { border-bottom: 0; }
+.notes li .grow { flex: 1 1 auto; min-width: 0; }
+.notes li .t { font-weight: 600; }
+.notes li.read .t { font-weight: 400; }
+.bell { display: inline-flex; align-items: center; gap: 6px; color: var(--text); text-decoration: none; font-weight: 500; }
+.bell .count { background: #a32d2d; color: #fff; border-radius: 999px; font-size: 12px; padding: 1px 7px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; font: inherit; color: var(--muted); cursor: pointer; }
+.tabs button.active { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
+
+/* D-144: in-app confirmation box and form messages (instead of browser pop-ups and validation bubbles). */
+.overlay { position: fixed; inset: 0; z-index: 40; background: rgba(20, 26, 33, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.confirm-box { background: #fff; border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.25); padding: 22px; width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.confirm-box h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.confirm-box p { margin: 0; color: #3a4350; }
+.confirm-actions { justify-content: flex-end; margin-top: 8px; }
+.form-check { position: fixed; z-index: 45; max-width: 340px; background: #fcebeb; color: #791f1f; border: 1px solid #e4a5a5; border-radius: 8px; padding: 8px 11px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,0.12); pointer-events: none; }
+.form-check::before { content: ''; position: absolute; top: -6px; left: 14px; width: 10px; height: 10px; background: #fcebeb; border-left: 1px solid #e4a5a5; border-top: 1px solid #e4a5a5; transform: rotate(45deg); }
+[aria-invalid='true'] { border-color: #a32d2d !important; box-shadow: 0 0 0 3px rgba(163, 45, 45, 0.15); }

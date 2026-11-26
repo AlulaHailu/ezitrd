@@ -25,6 +25,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, Field, fmtDec, fmtMoney, trimDec, useAction } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { useConfirm } from '@/lib/confirm';
 
 interface Order {
   id: string;
@@ -77,6 +78,7 @@ export default function PurchaseOrderPage({ params }: { params: Promise<{ id: st
 }
 
 function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order): void }) {
+  const ask = useConfirm();
   const { can } = useSession();
   const act = useDocFlow<Order>('/purchase-orders', order, onSaved, (o) => EDITABLE.includes(o.status));
   const vendors = useVendors();
@@ -135,8 +137,18 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
 
   const send = () => act.run(saveDraft, step('send'), 'Order marked as sent.');
 
-  function cancel() {
-    if (!order || !confirm('Cancel this order? This cannot be undone.')) return;
+  async function cancel() {
+    if (
+      !order ||
+      !(await ask({
+        title: 'Cancel this order?',
+        message: 'This cannot be undone.',
+        confirmLabel: 'Cancel order',
+        cancelLabel: 'Keep order',
+        danger: true,
+      }))
+    )
+      return;
     void act.run(null, step('cancel'), 'Order cancelled.');
   }
 
@@ -319,12 +331,21 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
 }
 
 function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): void }) {
+  const ask = useConfirm();
   const { can } = useSession();
   const act = useAction();
   const open = order.status === 'partially_received';
 
   async function close() {
-    if (!confirm('Close this order? What was not delivered will no longer be expected.')) return;
+    if (
+      !(await ask({
+        title: 'Close this order?',
+        message: 'What was not delivered will no longer be expected.',
+        confirmLabel: 'Close order',
+        cancelLabel: 'Keep it open',
+      }))
+    )
+      return;
     await act.run(async () => {
       onChanged(
         (await api<{ order: Order }>(`/api/purchase-orders/${order.id}/close`, { method: 'POST' })).order,

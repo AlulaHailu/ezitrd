@@ -8,7 +8,7 @@ These are measured numbers, not promises. Each run records the machine, the data
    It prints the database name and the load-check command.
 2. Start a **production** server on that database (the browser suite's build works: `pnpm test:e2e` makes `apps/web/.next-e2e`):
    PowerShell: `$env:NEXT_DIST_DIR='.next-e2e'; $env:PORT='3200'; $env:PG_DATABASE='<name>'; $env:MAIL_TRANSPORT='console'; pnpm --filter @ezitrd/web run start`
-3. `node scripts/load-check.mjs --url http://127.0.0.1:3200 --tenants load1,load2 --email owner@example.com --password 'load-check password 1' [--users 5] [--seconds 60] [--think-ms 1000] [--write]`
+3. `node scripts/load-check.mjs --url http://127.0.0.1:3200 --tenants load1,load2 --email owner@example.com --password 'load-check password 1' [--users 5] [--seconds 60] [--think-ms 1000] [--write] [--insight]` (`--insight` adds the dashboard, the reminder count and the three reports to every step)
 4. Sample the server's memory meanwhile (Windows: `Get-Process -Id <pid>` once a second; Linux: `ps -o rss= -p <pid>`).
 5. Drop the database: `pnpm exec tsx e2e/support/db.ts drop <name>`.
 
@@ -50,3 +50,30 @@ Slowest single request across all runs: 257 ms (sales list, run a).
 - For 2 businesses with 5–10 people each, all active at once, the app answers in well under a quarter of a second on this PC, and stock posting stays correct under contention.
 - It does not say how the beta server behaves: the managed database is reached over a network (each query pays a round trip), and the Pro app's CPU share is unknown. **Run the same three runs on the server before the first business goes live** and add them below.
 - 58 requests per second is far above what 20 real people produce (a person makes about one request every few seconds). Run c is a stress run, not a normal day.
+
+## Run 2 — owner's PC, 2026-11-26 (session 24): dashboard and reports (Phase 5)
+**Machine and data:** as run 1 (fresh seed, same sizes), production build, heap cap 256 MB, scheduled jobs off during the run (`pnpm jobs:run` once before: no reminders open, because the seed sets no minimums). `--insight` on: every step also opens the dashboard, the reminder count, fast movers, ABC and slow stock.
+
+| Run | Users | Think | Writes | Requests | Errors |
+|---|---|---|---|---|---|
+| a (cold) | 2 × 5 | 1 s | no | 670 in 61 s | none |
+| a2 (warm) | 2 × 5 | 1 s | no | 780 in 67 s (12/s) | none |
+| c | 2 × 10 | 0.3 s | cash sale every 5th round | 6,370 in 123 s (52/s) | none |
+
+Median / p95 (ms):
+
+| Request | a2 | c |
+|---|---|---|
+| dashboard | 62 / 108 | 78 / 200 |
+| fast movers | 35 / 62 | 48 / 124 |
+| ABC | 51 / 100 | 55 / 136 |
+| slow stock | 21 / 33 | 27 / 98 |
+| reminder count | 16 / 34 | 19 / 85 |
+| item list | 19 / 28 | 19 / 69 |
+| sale post | – | 87 / 318 |
+
+**Cold start:** the first run right after the server started had p95 up to 1.4 s (receivables 1,438 ms, one item 985 ms, dashboard 391 ms): the first request to each route loads its code while 10 users arrive at once. Warm runs did not show it. On the server, expect the same after every deploy or restart.
+
+**Memory:** start 112 MB; median working set 228 MB; **peak 285 MB working set, 308 MB private bytes** (higher than run 1's 232 / 265: the report queries return larger results). In the 512 MiB Pro app that still leaves ≈ 200 MB. **ESTIMATED** for Linux, as in run 1.
+
+**Target (D-141):** dashboard and each report p95 ≤ 300 ms at 2 × 5 users and ≤ 500 ms in the stress run on this PC (met); ≤ 1 s on the beta server (not measured yet). No indexes were added.

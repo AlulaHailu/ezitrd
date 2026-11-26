@@ -40,9 +40,14 @@ export async function signInAs(page: Page, subdomain: string, email: string, pas
   await expect(signedIn).toBeVisible();
 }
 
-/** Accept every window.confirm() on this page (tax switch, import, delete). */
-export function acceptDialogs(page: Page) {
-  page.on('dialog', (d) => void d.accept());
+/**
+ * Say yes to the app's own confirmation box (D-144) whenever it appears on this page (tax switch, import,
+ * delete, discard, cancel). Playwright clicks it before the next action or check while it is open.
+ */
+export async function acceptDialogs(page: Page) {
+  await page.addLocatorHandler(page.locator('.confirm-box'), async (box) => {
+    await box.locator('[data-answer="yes"]').click();
+  });
 }
 
 /**

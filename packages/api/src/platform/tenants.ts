@@ -8,8 +8,8 @@ import { NO_PASSWORD } from '../auth/crypto';
 import { createInvite } from '../services/invites';
 import type { MailMessage } from '../services/mail';
 
-export function openPlatformDb(config: Config): PlatformDb {
-  return createPlatformDb({ database: config.database, max: 2 });
+export function openPlatformDb(config: Config, max = 2): PlatformDb {
+  return createPlatformDb({ database: config.database, max });
 }
 
 export interface NewTenant {
