@@ -43,14 +43,18 @@ export function createApexHandler(deps: ApexDeps): ApexHandler {
   const db = () => (platform ??= openPlatformDb(deps.config, 2));
   const log = deps.logger ?? null;
 
-  async function send(outbox: Outbox) {
+  /** Sends after the transaction committed. Returns false if any email failed (logged, never thrown). */
+  async function send(outbox: Outbox): Promise<boolean> {
+    let ok = true;
     for (const m of outbox.mails) {
       try {
         await deps.mailer.send(m);
       } catch (e) {
+        ok = false;
         log?.error({ err: e }, 'after-commit task failed');
       }
     }
+    return ok;
   }
 
   return async function apex(request, ip) {
@@ -86,7 +90,14 @@ export function createApexHandler(deps: ApexDeps): ApexHandler {
           return err(422, 'VALIDATION', issue.message, field);
         }
         await requestSignup(db(), deps.config, p.data, ip, outbox);
-        await send(outbox);
+        // The confirmation email IS the next step: if it did not go out, say so instead of "check your email".
+        // The request stays stored; the same person sending the form again replaces it with a new link.
+        if (!(await send(outbox)))
+          return err(
+            503,
+            'EMAIL_NOT_SENT',
+            'We could not send the confirmation email just now. Try again in a few minutes.',
+          );
         return json(202, { ok: true });
       }
       if (key === 'POST /api/signup/confirm') {

@@ -31,6 +31,7 @@ window.EZITRD = {
       create: "Create my workspace",
       srv_ws_taken: "That address is taken. Try another.",
       srv_email: "Use a different email address.",
+      srv_mail: "We could not send the confirmation email just now. Try again in a few minutes.",
       srv_rate: "Too many attempts. Wait a while and try again.",
       srv_generic: "We could not create your workspace. Check your details and try again.",
       net_error: "We could not reach EziTrd. Check your internet connection and try again.",

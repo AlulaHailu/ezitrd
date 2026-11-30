@@ -340,3 +340,34 @@ describe('hosts', () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe('email could not be sent', () => {
+  it('signup answers 503 with a clear message (not "check your email"); a retry with the same details works', async () => {
+    const failing = createHandler(env.deps, {
+      apex: createApexHandler({
+        config: env.config,
+        platform: env.platform,
+        mailer: {
+          send: async () => {
+            throw new Error('connect ECONNREFUSED 127.0.0.1:1025');
+          },
+        },
+      }),
+    });
+    const f = form();
+    const res = await call(failing, {
+      method: 'POST',
+      url: '/api/signup',
+      host: APEX,
+      body: f,
+      ip: freshIp(),
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.code).toBe('EMAIL_NOT_SENT');
+    expect(res.json().error.message).toMatch(/could not send/i);
+
+    // Mail works again: the same person signs up again with the same address (their old request is replaced).
+    expect((await signup(f)).statusCode).toBe(202);
+    expect((await confirm(tokenFromMail(env.mailer, f.email))).statusCode).toBe(200);
+  });
+});

@@ -6,7 +6,11 @@ import { useBranding } from '@/lib/branding';
 export function AuthFrame({ children }: { children: ReactNode }) {
   const { branding, notFound } = useBranding();
   const [host, setHost] = useState('');
-  useEffect(() => setHost(window.location.host), []);
+  const [home, setHome] = useState('');
+  useEffect(() => {
+    setHost(window.location.host);
+    setHome(landingUrl(window.location));
+  }, []);
 
   if (notFound) {
     return (
@@ -20,6 +24,11 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           <p>
             <a href="/workspace">Find your workspace</a>
           </p>
+          {home && (
+            <p>
+              <a href={home}>Back to EziTrd home</a>
+            </p>
+          )}
         </div>
       </div>
     );
@@ -35,11 +44,28 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           <div style={{ fontSize: 36, fontWeight: 600, lineHeight: 1.15, marginBottom: 12 }}>{name}</div>
           <div style={{ fontSize: 16, opacity: 0.9 }}>{host}</div>
         </div>
-        <div style={{ fontSize: 14, opacity: 0.9 }}>Powered by EziTrd</div>
+        <div style={{ fontSize: 14, opacity: 0.9, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+          <span>Powered by EziTrd</span>
+          {home && (
+            <a href={home} style={{ color: '#fff' }}>
+              ← Back to EziTrd home
+            </a>
+          )}
+        </div>
       </div>
       <div className="split-form">{children}</div>
     </div>
   );
+}
+
+/**
+ * The landing page (D-147) lives on the main address: the workspace address without its first label
+ * (abc.ezitrd.com -> ezitrd.com, abc.localhost:3000 -> localhost:3000). Empty when there is no label to drop.
+ */
+export function landingUrl(loc: { protocol: string; host: string }): string {
+  const dot = loc.host.indexOf('.');
+  if (dot <= 0) return '';
+  return `${loc.protocol}//${loc.host.slice(dot + 1)}/`;
 }
 
 export function TenantNote() {

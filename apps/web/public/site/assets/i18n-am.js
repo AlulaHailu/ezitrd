@@ -223,6 +223,7 @@ window.EZITRD = window.EZITRD || {}; EZITRD.messages = EZITRD.messages || {}; EZ
  "menu_open": "ዝርዝር ክፈት",
  "menu_close": "ዝርዝር ዝጋ",
  "money": "{n} ብር",
+ "srv_mail": "የማረጋገጫ ኢሜይሉን አሁን መላክ አልቻልንም። ከጥቂት ደቂቃዎች በኋላ እንደገና ይሞክሩ።",
  "srv_rate": "በጣም ብዙ ሙከራዎች። ትንሽ ቆይተው እንደገና ይሞክሩ።",
  "was_price": "የመክፈቻ ዋጋ። የተለመደው ዋጋ በወር {n}"
 };

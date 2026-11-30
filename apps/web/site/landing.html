@@ -438,6 +438,7 @@
         /* The server's messages are English; in Amharic show our own translated message for the field. */
         var am = EZITRD.lang !== "en";
         if (r.status === 429) showMsg(T("srv_rate"), "error");
+        else if (e.code === "EMAIL_NOT_SENT") showMsg(T("srv_mail"), "error");
         else if (e.field === "workspace") setErr("workspace", r.status === 409 ? T("srv_ws_taken") : (am ? T("ws_chars") : e.message));
         else if (e.field === "email") setErr("email", am ? T("e_email") : (e.message || T("srv_email")));
         else showMsg(am ? T("srv_generic") : (e.message || T("srv_generic")), "error");
