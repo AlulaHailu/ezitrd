@@ -11,6 +11,34 @@ try {
   /* no .env: fine in CI */
 }
 
+// D-145, production builds only (`next dev` needs eval and a websocket for hot reload):
+// - CSP: scripts, styles, images and API calls only from this site; never framed; forms post only here. Next.js
+//   writes small inline scripts into each page, so script-src keeps 'unsafe-inline' (a nonce would make every
+//   page dynamic); still no script or data can come from or go to another site.
+// - HSTS: after the first visit the browser uses HTTPS only for a year (browsers ignore it over plain http, so
+//   the localhost browser tests are not affected).
+const productionHeaders =
+  process.env.NODE_ENV === 'production'
+    ? [
+        {
+          key: 'Content-Security-Policy',
+          value: [
+            "default-src 'self'",
+            "script-src 'self' 'unsafe-inline'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+          ].join('; '),
+        },
+        { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+      ]
+    : [];
+
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -31,6 +59,7 @@ const config: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'same-origin' },
+          ...productionHeaders,
         ],
       },
     ];

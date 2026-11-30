@@ -53,21 +53,31 @@ export function Alerts({ error, notice }: { error: string; notice: string }) {
   );
 }
 
-/** A label above its input. `grow` lets it share a .row with other fields. */
+/** A label above its input. `grow` lets it share a .row with other fields. `required` adds a red "*" (owner's
+ * reference "Input 3"); it is hidden from screen readers, which hear "required" from the input itself. */
 export function Field({
   label,
   children,
   grow = true,
   width,
+  required = false,
 }: {
   label: string;
   children: ReactNode;
   grow?: boolean;
   width?: number;
+  required?: boolean;
 }) {
   return (
     <label className={grow ? 'grow' : ''} style={{ display: 'block', minWidth: width }}>
-      <span className="lbl">{label}</span>
+      <span className="lbl">
+        {label}
+        {required && (
+          <span className="req" aria-hidden="true">
+            *
+          </span>
+        )}
+      </span>
       {children}
     </label>
   );

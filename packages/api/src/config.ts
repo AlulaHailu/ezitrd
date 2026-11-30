@@ -34,7 +34,40 @@ const schema = z.object({
   /** Phase 5 (D-140): how often the server runs the scheduled jobs (reminders, digest, purge). 0 = never
    *  (browser tests; or when `pnpm jobs:run` is run by an outside scheduler instead). 10 is ESTIMATED. */
   JOBS_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(10),
+  /** D-145: a production build on this PC (browser tests, load check) may use localhost, http links and console
+   *  mail. Refused on a real domain, so it can never switch the production check off on the server. */
+  ALLOW_LOCAL_SETTINGS: z.enum(['true', 'false']).default('false'),
 });
+
+type Env = z.infer<typeof schema>;
+
+const isLocalHost = (host: string) => host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local');
+
+/** D-145: settings a production server must have. A forgotten variable would otherwise fall back to a dev default
+ *  and only show later: email links to localhost, invites that stay in the log, no business found at all. */
+function productionProblems(e: Env): string[] {
+  const domain = e.BASE_DOMAIN.toLowerCase();
+  if (e.ALLOW_LOCAL_SETTINGS === 'true') {
+    return isLocalHost(domain)
+      ? []
+      : [`ALLOW_LOCAL_SETTINGS=true is only for a production build on this PC (BASE_DOMAIN=localhost), not ${domain}`];
+  }
+  const p: string[] = [];
+  if (isLocalHost(domain)) p.push(`BASE_DOMAIN must be the real domain (e.g. ezitrd.com), not ${domain}`);
+  const t = e.PUBLIC_WEB_URL_TEMPLATE;
+  if (!t.startsWith('https://')) p.push(`PUBLIC_WEB_URL_TEMPLATE must start with https:// (now ${t})`);
+  if (!t.includes('{subdomain}')) p.push('PUBLIC_WEB_URL_TEMPLATE must contain {subdomain}');
+  else if (!t.toLowerCase().includes(`{subdomain}.${domain}`))
+    p.push(`PUBLIC_WEB_URL_TEMPLATE must point at {subdomain}.${domain} (BASE_DOMAIN), now ${t}`);
+  if (e.MAIL_TRANSPORT !== 'smtp') p.push('MAIL_TRANSPORT must be smtp (console only writes emails to the log)');
+  if (isLocalHost(e.SMTP_HOST.toLowerCase())) p.push(`SMTP_HOST must be the sending service, not ${e.SMTP_HOST}`);
+  if (!e.SMTP_USER || !e.SMTP_PASSWORD) p.push('SMTP_USER and SMTP_PASSWORD must be set (the sending service login)');
+  if (/@[^>\s]*\.(local|localhost)>?$/i.test(e.MAIL_FROM.trim()))
+    p.push(`MAIL_FROM must be an address on the real domain, not ${e.MAIL_FROM}`);
+  if (e.COOKIE_SECURE === 'false') p.push('COOKIE_SECURE=false is not allowed in production (cookies over HTTPS only)');
+  if (e.JWT_SECRET.length < 48) p.push('JWT_SECRET must be at least 48 characters (openssl rand -base64 48)');
+  return p;
+}
 
 export type Config = {
   env: 'development' | 'test' | 'production';
@@ -68,6 +101,12 @@ export type Config = {
 export function loadConfig(overrides: Record<string, string | undefined> = {}): Config {
   loadEnv();
   const e = schema.parse({ ...process.env, ...overrides });
+  if (e.NODE_ENV === 'production') {
+    const problems = productionProblems(e);
+    if (problems.length > 0) {
+      throw new Error(`Production settings are incomplete; the server will not start:\n- ${problems.join('\n- ')}`);
+    }
+  }
   return {
     env: e.NODE_ENV,
     database: e.PG_DATABASE,
@@ -102,4 +141,9 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
 
 export function webUrl(config: Config, subdomain: string, path: string): string {
   return config.publicWebUrlTemplate.replace('{subdomain}', subdomain) + path;
+}
+
+/** The landing site (apex) URL: the tenant template without "{subdomain}." -> https://ezitrd.com + path. */
+export function apexUrl(config: Config, path: string): string {
+  return config.publicWebUrlTemplate.replace('{subdomain}.', '') + path;
 }

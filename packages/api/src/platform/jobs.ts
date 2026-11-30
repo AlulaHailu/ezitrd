@@ -5,6 +5,7 @@
 //   1. reminders: syncReminders (open / refresh / resolve)       -> packages/api/src/insight/reminders.ts
 //   2. daily email digest (from 07:00 local, once per user/day)   -> packages/api/src/insight/digest.ts
 //   3. purge Idempotency-Key rows older than 24 h (D-95)
+//   0. (platform, before the tenants) trials past their end -> read-only; old signup rows deleted (D-147)
 //
 // Run by the web server every JOBS_INTERVAL_MINUTES (startJobScheduler, from apps/web/src/instrumentation.ts) or
 // once by `pnpm jobs:run`.
@@ -14,6 +15,7 @@ import type { Config } from '../config';
 import { sendDigests } from '../insight/digest';
 import { syncReminders } from '../insight/reminders';
 import type { Mailer } from '../services/mail';
+import { expireTrials } from './signup';
 import { openPlatformDb } from './tenants';
 
 export interface JobDeps {
@@ -30,6 +32,7 @@ export interface JobSummary {
   resolved: number;
   digests: number;
   purgedKeys: number;
+  trialsEnded: number;
   failed: { tenantId: string; step: string; error: string }[];
   ms: number;
 }
@@ -42,6 +45,15 @@ export async function runJobsOnce(
   opts: { now?: Date; only?: string[] } = {},
 ): Promise<JobSummary> {
   const started = Date.now();
+  // Before listing tenants, so a trial that just ended already counts as read-only below.
+  let trialsEnded = 0;
+  if (!opts.only) {
+    try {
+      trialsEnded = await expireTrials(deps.platform);
+    } catch (e) {
+      deps.logger?.error({ err: e }, 'scheduled job step failed: trials');
+    }
+  }
   // Closed tenants are skipped. read_only / grace tenants still get reminders (they can read).
   let q = deps.platform.selectFrom('tenant').select('id').where('status', '<>', 'closed').orderBy('id');
   if (opts.only)
@@ -54,6 +66,7 @@ export async function runJobsOnce(
     resolved: 0,
     digests: 0,
     purgedKeys: 0,
+    trialsEnded,
     failed: [],
     ms: 0,
   };

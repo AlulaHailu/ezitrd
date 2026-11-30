@@ -22,6 +22,12 @@ export function subdomainFromHost(hostname: string, baseDomain: string): string 
   return SUBDOMAIN_RE.test(label) ? label : null;
 }
 
+/** The host is the landing site (D-147): exactly the base domain or www.<base domain>. */
+export function isApexHost(hostname: string, baseDomain: string): boolean {
+  const h = hostname.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  return h === baseDomain || h === `www.${baseDomain}`;
+}
+
 export async function resolveTenant(db: AppDb, subdomain: string): Promise<ResolvedTenant | null> {
   // resolve_tenant() is SECURITY DEFINER: works with no tenant context, returns branding + status only,
   // and never returns closed tenants.

@@ -171,6 +171,28 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
       .catch((e) => setError(errorText(e)));
   }, [customerId, itemKey]);
 
+  // Stock left in the chosen store for the items on the lines (owner's reference "Input 1", D-146). Shown as a
+  // hint only: posting still checks stock on the server and refuses a sale that would go negative.
+  const seeStock = can('stock.view');
+  const [avail, setAvail] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!seeStock || !storeId || !itemKey) return setAvail(new Map());
+    api<{ rows: { item: { id: string }; qty: string }[] }>(
+      `/api/stock/on-hand?storeId=${storeId}&includeZero=true&itemIds=${itemKey}`,
+    )
+      .then((b) => setAvail(new Map(b.rows.map((r) => [r.item.id, r.qty]))))
+      .catch(() => setAvail(new Map()));
+  }, [seeStock, storeId, itemKey]);
+  /** Quantity asked for an item over all lines, or null while a quantity is not a number yet. */
+  function asked(itemId: string) {
+    let t = dec('0');
+    for (const l of lines.filter((x) => x.itemId === itemId)) {
+      if (!/^\d+(\.\d+)?$/.test(l.qty.trim())) return null;
+      t = t.plus(l.qty.trim());
+    }
+    return t;
+  }
+
   // Lines without their own price take the customer's price (always, for users who may not change it).
   const shown = lines.map((l) => {
     const p = prices.get(l.itemId);
@@ -325,7 +347,7 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
       )}
       <div className="card stack">
         <div className="row">
-          <Field label="Customer">
+          <Field label="Customer" required>
             <select className="in" required value={customerId} onChange={(e) => pickCustomer(e.target.value)}>
               <option value="">Choose customer…</option>
               {customers.rows.map((c) => (
@@ -335,7 +357,7 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
               ))}
             </select>
           </Field>
-          <Field label="From store">
+          <Field label="From store" required>
             <select className="in" required value={storeId} onChange={(e) => setStoreId(e.target.value)}>
               <option value="">Choose store…</option>
               {stores.rows.map((s) => (
@@ -345,12 +367,12 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
               ))}
             </select>
           </Field>
-          <Field label="Date" grow={false} width={160}>
+          <Field label="Date" grow={false} width={160} required>
             <DateInput label="Date" required value={date} onChange={setDate} />
           </Field>
         </div>
         <div className="row">
-          <Field label="Payment" grow={false} width={160}>
+          <Field label="Payment" grow={false} width={160} required>
             <select
               className="in"
               aria-label="Payment type"
@@ -404,6 +426,13 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
                       value={l.qty}
                       onChange={(e) => setLines(setAt(lines, i, { qty: e.target.value }))}
                     />
+                    {l.itemId && avail.has(l.itemId) && (
+                      <div
+                        className={`line-hint${asked(l.itemId)?.greaterThan(avail.get(l.itemId)!) ? ' short' : ''}`}
+                      >
+                        Available: {fmtDec(avail.get(l.itemId)!)}
+                      </div>
+                    )}
                   </td>
                   <td style={{ width: 130 }}>
                     <input

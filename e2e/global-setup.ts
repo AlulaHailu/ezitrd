@@ -116,6 +116,7 @@ export default async function globalSetup() {
         MAIL_TRANSPORT: 'console', // emails go to e2e/.logs/app.log
         JOBS_INTERVAL_MINUTES: '0', // tests run the jobs themselves (e2e/support/jobs.ts), never on a timer
         PUBLIC_WEB_URL_TEMPLATE: `http://{subdomain}.localhost:${WEB_PORT}`,
+        ALLOW_LOCAL_SETTINGS: 'true', // production build on localhost: http links, console mail (D-145)
       }),
     );
     await waitFor(`http://127.0.0.1:${WEB_PORT}/health`, 60_000);

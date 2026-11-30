@@ -507,6 +507,17 @@ describe('Idempotency-Key (D-95)', () => {
   });
 });
 
+describe('on hand for chosen items (sale lines show stock left, D-146)', () => {
+  it('itemIds limits the rows to those items; a bad id list is refused', async () => {
+    const rows = (
+      await ok('GET', `/api/stock/on-hand?storeId=${ids.main}&includeZero=true&itemIds=${ids.oled}`)
+    ).rows as { item: { id: string } }[];
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.item.id).toBe(ids.oled);
+    expect((await api('GET', '/api/stock/on-hand?itemIds=not-a-uuid')).statusCode).toBe(400);
+  });
+});
+
 describe('cost visibility (D-100) and payment permission', () => {
   it('storekeeper sees quantities but no landed cost, batch cost or stock value', async () => {
     const list = (await ok('GET', '/api/purchases?status=posted', undefined, keeper.token)).purchases;

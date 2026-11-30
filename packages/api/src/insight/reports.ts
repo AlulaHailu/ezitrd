@@ -227,3 +227,113 @@ export async function stockValue(trx: TenantTx, tenantId: string): Promise<strin
     WHERE sb.tenant_id = ${tenantId} AND sb.qty_on_hand > 0`.execute(trx);
   return money(rows[0]!.v);
 }
+
+// ---- Dashboard sales period (D-146) ----
+// Posted sales in the last `days` days ending `to`, compared with the same number of days just before. Amounts
+// are without tax and before returns (the same basis as the old "sales this month" tile; returns show in the
+// reports). Shares are one decimal, rounded half up, so they may not add to exactly 100.0.
+
+export interface SalesShare {
+  id: string;
+  name: string;
+  total: string;
+  count: number;
+  pct: string;
+}
+
+function pctOf(part: Dec, whole: Dec): string {
+  return whole.isZero() ? '0.0' : part.times(100).div(whole).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
+}
+
+export async function salesPeriod(
+  trx: TenantTx,
+  tenantId: string,
+  opts: { to: string; days: number; bucketDays: number; withSellers: boolean },
+) {
+  const { to, days, bucketDays } = opts;
+  const from = addDays(to, -(days - 1));
+  const prevTo = addDays(from, -1);
+  const prevFrom = addDays(prevTo, -(days - 1));
+  const net = sql`(s.grand_total - s.tax_total)`;
+  const inPeriod = sql`s.tenant_id = ${tenantId} AND s.status = 'posted'
+    AND s.sale_date BETWEEN ${from}::date AND ${to}::date`;
+
+  const { rows: tot } = await sql<{ net: string; n: number; pnet: string; pn: number }>`
+    SELECT coalesce(sum(${net}) FILTER (WHERE s.sale_date >= ${from}::date), 0)::text AS net,
+           count(*) FILTER (WHERE s.sale_date >= ${from}::date)::int AS n,
+           coalesce(sum(${net}) FILTER (WHERE s.sale_date < ${from}::date), 0)::text AS pnet,
+           count(*) FILTER (WHERE s.sale_date < ${from}::date)::int AS pn
+    FROM sale s WHERE s.tenant_id = ${tenantId} AND s.status = 'posted'
+      AND s.sale_date BETWEEN ${prevFrom}::date AND ${to}::date`.execute(trx);
+  const total = dec(tot[0]!.net);
+  const prev = dec(tot[0]!.pnet);
+
+  const { rows: big } = await sql<{
+    id: string;
+    number: string;
+    date: string;
+    customer: string;
+    net: string;
+  }>`
+    SELECT s.id, s.number, s.sale_date::text AS date, c.name AS customer, ${net}::text AS net
+    FROM sale s JOIN customer c ON c.tenant_id = s.tenant_id AND c.id = s.customer_id
+    WHERE ${inPeriod} ORDER BY ${net} DESC, s.sale_date DESC, s.number LIMIT 1`.execute(trx);
+
+  // Buckets of bucketDays, the last one ending `to`; days is always a multiple of bucketDays.
+  const { rows: daily } = await sql<{ d: string; net: string; n: number }>`
+    SELECT s.sale_date::text AS d, sum(${net})::text AS net, count(*)::int AS n
+    FROM sale s WHERE ${inPeriod} GROUP BY s.sale_date`.execute(trx);
+  const buckets = Array.from({ length: days / bucketDays }, (_, i) => {
+    const bFrom = addDays(from, i * bucketDays);
+    return { from: bFrom, to: addDays(bFrom, bucketDays - 1), sum: new D(0), count: 0 };
+  });
+  for (const r of daily) {
+    const b = buckets[Math.floor((periodDays(from, r.d) - 1) / bucketDays)]!;
+    b.sum = b.sum.plus(r.net);
+    b.count += r.n;
+  }
+
+  const shares = async (key: 'store' | 'customer' | 'seller', limit: number): Promise<SalesShare[]> => {
+    const join =
+      key === 'store'
+        ? sql`JOIN store x ON x.tenant_id = s.tenant_id AND x.id = s.store_id`
+        : key === 'customer'
+          ? sql`JOIN customer x ON x.tenant_id = s.tenant_id AND x.id = s.customer_id`
+          : sql`JOIN app_user x ON x.tenant_id = s.tenant_id AND x.id = s.created_by`;
+    const name = key === 'seller' ? sql`x.full_name` : sql`x.name`;
+    const { rows } = await sql<{ id: string; name: string; net: string; n: number }>`
+      SELECT x.id, ${name} AS name, sum(${net})::text AS net, count(*)::int AS n
+      FROM sale s ${join} WHERE ${inPeriod}
+      GROUP BY x.id, ${name} ORDER BY sum(${net}) DESC, ${name} LIMIT ${limit}`.execute(trx);
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      total: money(r.net),
+      count: r.n,
+      pct: pctOf(dec(r.net), total),
+    }));
+  };
+
+  return {
+    days,
+    from,
+    to,
+    total: money(total),
+    count: tot[0]!.n,
+    previous: { from: prevFrom, to: prevTo, total: money(prev), count: tot[0]!.pn },
+    changePct: prev.isZero() ? null : pctOf(total.minus(prev), prev),
+    biggestSale: big[0]
+      ? {
+          id: big[0].id,
+          number: big[0].number,
+          date: big[0].date,
+          customer: big[0].customer,
+          total: money(big[0].net),
+        }
+      : null,
+    buckets: buckets.map((b) => ({ from: b.from, to: b.to, total: money(b.sum), count: b.count })),
+    byStore: await shares('store', 6),
+    topCustomers: await shares('customer', 5),
+    ...(opts.withSellers ? { bySeller: await shares('seller', 6) } : {}),
+  };
+}

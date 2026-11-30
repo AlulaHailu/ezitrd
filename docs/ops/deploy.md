@@ -43,6 +43,23 @@ First time only, on a machine that can reach the database as superuser: `pnpm db
 `pnpm db:migrate` (as migrator; one transaction per file, then `assert_rls_coverage()`) **before** starting the new
 version. Create a business: `pnpm tenant:create --subdomain x --company "X PLC" --admin-email a@b.c`.
 
+**Production settings check (D-145).** With `NODE_ENV=production` the server refuses to start, and prints every
+missing setting, when: `BASE_DOMAIN` is localhost; `PUBLIC_WEB_URL_TEMPLATE` is not `https://{subdomain}.<BASE_DOMAIN>`;
+`MAIL_TRANSPORT` is not `smtp`; `SMTP_HOST` is local; `SMTP_USER`/`SMTP_PASSWORD` are empty; `MAIL_FROM` is a
+`.local` address; `COOKIE_SECURE=false`; `JWT_SECRET` is shorter than 48 characters. Check the first start's log.
+`ALLOW_LOCAL_SETTINGS=true` (browser tests, local load check) is refused on any real domain.
+
+**Commands run from the owner's PC against the live database** (`db:migrate`, `tenant:create`, `ops:check`) must
+use the production settings, not the dev `.env`: keep them in a separate file (e.g. `C:\ezitrd-prod\.env`, never in
+the repo) and set them in the PowerShell window first, including `$env:NODE_ENV='production'`, so the same check
+applies. Otherwise `tenant:create` sends the invite through the local Mailpit with a localhost link. After
+`tenant:create`, check its output: `sent via` must be the sending service, `link to` must be
+`https://<subdomain>.ezitrd.com`.
+
+**Security headers (D-145).** Production builds send `Content-Security-Policy` (everything from this site only,
+never framed) and `Strict-Transport-Security` (one year, subdomains). Serve the app **only over HTTPS** from the
+first day: after one visit a browser refuses plain http for that address for a year.
+
 ### A: Alet app platform (Pro app 512 MiB + managed DB Pro, D-136)
 - Build command `corepack enable && pnpm install --frozen-lockfile && pnpm --filter @ezitrd/web build`; start
   command `pnpm --filter @ezitrd/web start`; Node 24; health check path `/health`.
@@ -80,6 +97,7 @@ version. Create a business: `pnpm tenant:create --subdomain x --company "X PLC" 
    ```
    Caddy keeps `Host` and appends the client IP to `X-Forwarded-For`, so `TRUSTED_PROXY_HOPS=1`.
 5. DNS: `A ezitrd.com` and `A *.ezitrd.com` → the server IP. Firewall: only 22, 80, 443 open.
+   The apex (`ezitrd.com`, and `www`) serves the landing site and signup (D-147); `www` needs its own A/CNAME record and certificate if used. Set `OPS_ALERT_EMAIL`: paid signups waiting for payment are sent there with the `pnpm billing:activate` command to run.
 6. Release: `git pull && pnpm install --frozen-lockfile && pnpm db:migrate && pnpm --filter @ezitrd/web build &&
    systemctl restart ezitrd` (a few seconds down; tell beta users the release window).
 

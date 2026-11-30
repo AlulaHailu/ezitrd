@@ -16,9 +16,7 @@ const config = loadConfig();
 const backupDir = process.env.BACKUP_DIR ? resolve(REPO_ROOT, process.env.BACKUP_DIR) : null;
 const db = openPlatformDb(config);
 try {
-  const findings = evaluate(
-    await gatherFacts(db, { dbLimitMb: config.ops.dbLimitMb, backupDir }),
-  );
+  const findings = evaluate(await gatherFacts(db, { dbLimitMb: config.ops.dbLimitMb, backupDir }));
   const report = findings.map((f) => `${f.level === 'warn' ? 'WARN' : 'ok  '}  ${f.text}`).join('\n');
   console.log(report);
   const warn = findings.some((f) => f.level === 'warn');

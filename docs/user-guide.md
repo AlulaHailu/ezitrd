@@ -51,9 +51,15 @@ Printed invoices are marked "Layout not verified" during the beta: check them wi
 to a customer.
 
 ## 6. Dashboard, reminders and reports
-**Dashboard** is the first screen after sign-in. Each person sees only the parts their role allows: sales this month
-(without tax; returns are not taken off), cash to collect by customer, stock alerts (out of stock, at or below the
-minimum), fast movers of the last 30 days, and deliveries still waiting from vendors.
+**Dashboard** is the first screen after sign-in. Each person sees only the parts their role allows. At the top: sales
+for the period you choose (7 days, 30 days, 13 weeks or 52 weeks, always ending today), without tax and before returns,
+with the change against the same number of days just before; top customer, biggest sale, gross margin and stock value;
+sales per store; a bar chart of sales per day / week ("Show as table" lists the figures); top customers and, for
+managers, sales by seller. Below: cash to collect by customer, payables due, stock alerts (out of stock, at or below
+the minimum), fast movers of the last 30 days, and deliveries still waiting from vendors.
+
+On a new sale, each line shows **Available** — the stock left in the chosen store (red when you ask for more). It is
+a guide only; posting checks the stock again.
 
 **Reminders** (the bell at the top, with the number you have not read). EziTrd checks every few minutes and adds a
 reminder once when something needs you; it disappears by itself when the matter is settled:

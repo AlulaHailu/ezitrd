@@ -16,6 +16,10 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           <p className="muted">
             There is no EziTrd workspace at this address. Check the spelling of your company address.
           </p>
+          {/* /workspace is the log-in page on ezitrd.com (D-147); on any other address it sends you there. */}
+          <p>
+            <a href="/workspace">Find your workspace</a>
+          </p>
         </div>
       </div>
     );

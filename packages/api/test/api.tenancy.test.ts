@@ -480,6 +480,7 @@ describe('§8.4 list endpoints never include tenant B data', () => {
   it('stock views filtered by tenant B item / store / batch return nothing', async () => {
     for (const url of [
       `/api/stock/on-hand?storeId=${bRefs.store}&includeZero=true`,
+      `/api/stock/on-hand?itemIds=${bRefs.item}&includeZero=true`,
       `/api/stock/batches?itemId=${bRefs.item}`,
       `/api/stock/movements?itemId=${bRefs.item}`,
       `/api/stock/movements?storeId=${bRefs.store}`,
@@ -520,7 +521,8 @@ describe('§8.4 list endpoints never include tenant B data', () => {
     const { rows } = await sql<{ id: string }>`SELECT id FROM notification WHERE tenant_id = ${B.id}`.execute(
       env.platform,
     );
-    const list = (await call(env.app, { url: '/api/notifications', host: A.host, token: A.admin.token })).body;
+    const list = (await call(env.app, { url: '/api/notifications', host: A.host, token: A.admin.token }))
+      .body;
     for (const r of rows) expect(list).not.toContain(r.id);
     await withTenant(env.db, A.id, (trx) => syncReminders(trx, A.id)); // back to today
   });
@@ -587,9 +589,12 @@ describe('§8.4 list endpoints never include tenant B data', () => {
   });
 
   it('Phase 5 reports and dashboard use only tenant A rows', async () => {
-    const get = async (url: string) => (await call(env.app, { url, host: A.host, token: A.admin.token })).json();
+    const get = async (url: string) =>
+      (await call(env.app, { url, host: A.host, token: A.admin.token })).json();
     const aItems = new Set(
-      (await env.platform.selectFrom('item').select('id').where('tenant_id', '=', A.id).execute()).map((r) => r.id),
+      (await env.platform.selectFrom('item').select('id').where('tenant_id', '=', A.id).execute()).map(
+        (r) => r.id,
+      ),
     );
     const fm = await get('/api/reports/fast-movers?limit=500');
     const abc = await get('/api/reports/abc');

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+
+<html lang="en" data-tenant-url="{{TENANT_URL}}">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>EziTrd: trade, stock and credit software for Ethiopian wholesalers and importers</title>
+<meta content="EziTrd gives Ethiopian wholesalers and importers one system for purchases, batch-costed stock, credit sales and collections, in birr. Free for 30 days." name="description"/>
+<meta content="#0a3f2f" name="theme-color"/>
+<link href="{{CANONICAL}}" rel="canonical"/>
+<link href="{{APEX}}/" hreflang="en" rel="alternate"/>
+<link href="{{APEX}}/am" hreflang="am" rel="alternate"/>
+<link href="{{APEX}}/" hreflang="x-default" rel="alternate"/>
+<link href="/site/assets/favicon.png" rel="icon" sizes="64x64" type="image/png"/>
+<link href="/site/assets/apple-touch-icon.png" rel="apple-touch-icon"/>
+<meta content="EziTrd: easy trade for Ethiopian traders" property="og:title"/>
+<meta content="Know what every batch cost and what it earned. Purchases, stock, credit sales and collections in one place, in birr." property="og:description"/>
+<meta content="website" property="og:type"/>
+<meta content="{{CANONICAL}}" property="og:url"/>
+<link href="/site/fonts/fonts.css" rel="stylesheet"/>
+<link href="/site/assets/v2.css" rel="stylesheet"/>
+<link href="/site/assets/v3.css" rel="stylesheet"/>
+</head>
+<body>
+<a class="skip" data-i18n="0" href="#main">Skip to content</a>
+<div class="login-strip" id="loginStrip"><div class="wrap"><span class="ls-ask" data-i18n="1">Already have a workspace?</span><span class="ls-back" data-i18n="2">Welcome back</span><form class="ls-form" id="stripForm" novalidate=""><label class="x-sr" data-i18n="3" for="stripWs">Your workspace address</label><div class="ws-input"><input autocapitalize="none" autocomplete="off" class="input" id="stripWs" placeholder="abebe-trading" spellcheck="false" type="text"/><span>.ezitrd.com</span></div><button class="btn btn-sm" data-i18n="4" type="submit">Log in</button></form><div class="ls-known"><b class="ls-name" id="stripName"></b><button class="btn btn-sm" data-i18n="4" id="stripGo" type="button">Log in</button><button class="ls-other" data-i18n="5" id="stripOther" type="button">Use another workspace</button></div><p class="ls-err" id="stripErr" role="alert"></p></div></div>
+<header class="site-header">
+<div class="wrap">
+<a aria-label="EziTrd home" class="brand" href="#top"><img alt="" height="34" src="/site/assets/logo.svg" width="34"/><span class="brand-name">EziTrd</span></a>
+<div aria-label="Language" class="lang lang-bar" role="group"><button aria-pressed="true" data-lang="en" lang="en" type="button">EN</button><button aria-pressed="false" data-lang="am" lang="am" type="button">አማ</button></div><button aria-controls="nav" aria-expanded="false" aria-label="Open menu" class="menu-toggle" id="menuToggle"><span></span></button>
+<nav aria-label="Main" class="nav" id="nav">
+<a class="link" data-i18n="6" href="#features">Features</a>
+<a class="link" data-i18n="7" href="#why">Why EziTrd</a>
+<a class="link" data-i18n="8" href="#pricing">Pricing</a>
+<a class="link" data-i18n="9" href="#faq">FAQ</a>
+<div aria-label="Language" class="lang" role="group"><button aria-pressed="true" data-lang="en" lang="en" type="button">EN</button><button aria-pressed="false" data-lang="am" lang="am" type="button">አማ</button></div><div class="login-wrap"><a class="btn btn-outline btn-sm login" href="/workspace" id="loginLink"><span data-i18n="4">Log in</span><em class="login-ws" hidden="" id="loginWs"></em></a><div aria-labelledby="popTitle" class="login-pop" hidden="" id="loginPop" role="group"><h3 data-i18n="10" id="popTitle">Log in to your workspace</h3><form id="popForm" novalidate=""><label data-i18n="3" for="popWs">Your workspace address</label><div class="ws-input"><input autocapitalize="none" autocomplete="off" class="input" id="popWs" placeholder="abebe-trading" spellcheck="false" type="text"/><span>.ezitrd.com</span></div><p class="pop-err" id="popErr" role="alert"></p><button class="btn btn-primary btn-block" data-i18n="11" type="submit">Continue</button><a class="pop-find" data-i18n="12" href="/workspace#find">Find my workspace</a></form></div></div>
+<a class="btn btn-primary btn-sm" data-i18n="13" href="#start">Start free trial</a>
+</nav>
+</div>
+</header>
+<main id="main">
+<a id="top"></a>
+<!-- ============ HERO ============ -->
+<section class="x-hero">
+<div class="wrap">
+<div class="x-hero-copy">
+<h1 data-i18n="14">Know what it cost, what it earned, and who still owes you easily.</h1>
+<p class="x-lead" data-i18n="15">EziTrd gives Ethiopian wholesalers and importers one system for buying, stock, credit sales and collections. Priced in birr, dated your way.</p>
+<form class="x-heroform" id="heroForm">
+<label class="x-sr" data-i18n="16" for="heroEmail">Your business email</label>
+<input autocomplete="email" id="heroEmail" inputmode="email" placeholder="Your business email" type="email"/>
+<button class="btn btn-primary" type="submit"><span data-i18n="13">Start free trial</span> <svg aria-hidden="true" class="x-arrow" viewbox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"></path></svg></button>
+</form>
+<p class="x-fine" data-i18n="17">30 days free. Set up in minutes. Run it alone or add your team.</p>
+<div class="x-trades">
+<p data-i18n="18">Made for importers and wholesalers of</p>
+<ul><li data-i18n="19">Edible oil and food staples</li><li data-i18n="20">Sugar, grain and coffee</li><li data-i18n="21">Building materials</li></ul>
+</div>
+</div>
+<div class="x-hero-art">
+<div aria-label="Sample EziTrd sales invoice and stock batch, with made-up data" class="x-mock" data-keep-en="" role="img">
+<div class="x-invoice">
+<div class="x-inv-head"><i>A</i><div><b>Abebe Trading</b><span>sales@abebe-trading.example</span></div></div>
+<div class="x-inv-body">
+<small>Invoice INV-0231</small>
+<strong>ETB 1,876,580</strong>
+<small>27 Nov 2026 · Hidar 18, 2019</small>
+<div class="x-opt on"><span class="ic"></span>Credit, 30 days<em></em></div>
+<div class="x-opt"><span class="ic"></span>Cash or bank transfer<em></em></div>
+</div>
+<div class="x-pay">Record sale</div>
+</div>
+<div class="x-batch"><small>Batch B-0412</small><b>234 bags left</b><span>Sugar 50 kg</span><div class="x-batch-foot"><span>Landed cost <b>ETB 6,420</b> per bag</span><em>FIFO</em></div></div>
+</div>
+<p class="x-caption" data-i18n="22">Sample screen with made-up data.</p>
+</div>
+</div>
+</section>
+<!-- ============ FEATURES CARD ============ -->
+<section class="x-features" id="features">
+<div class="wrap">
+<div class="x-card">
+<div class="x-card-head">
+<div><span class="x-eyebrow" data-i18n="23">What you get</span><h2 data-i18n="24">Software that grows with your trade.</h2></div>
+<p data-i18n="25">One system for purchases, batch-costed stock, credit sales and collections, all in birr.</p>
+</div>
+<div class="x-cols">
+<div class="x-col"><svg aria-hidden="true" class="x-ico" viewbox="0 0 24 24"><rect height="16" rx="3" width="18" x="3" y="4"></rect><path d="M8 10h8m0 0-2.5-2.5M16 10l-2.5 2.5M16 15H8m0 0 2.5-2.5M8 15l2.5 2.5"></path></svg><h3 data-i18n="26">Batch-costed stock</h3><p data-i18n="27">Every purchase becomes a batch with its landed cost, so you sell and value stock at what it really cost.</p></div>
+<div class="x-col"><svg aria-hidden="true" class="x-ico" viewbox="0 0 24 24"><path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"></path></svg><h3 data-i18n="28">Credit and collections</h3><p data-i18n="29">Set credit limits, see who is overdue and by how long, and record each payment against the invoices it settles.</p></div>
+<div class="x-col"><svg aria-hidden="true" class="x-ico" viewbox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.5 3 8 7 9.5 4-1.5 7-5 7-9.5V6z"></path><path d="m9 12 2 2 4-4"></path></svg><h3 data-i18n="30">Roles and an audit trail</h3><p data-i18n="31">Give each person the access they need, limited to their stores. Important changes are logged with who and when.</p></div>
+</div>
+</div>
+</div>
+</section>
+<!-- ============ WHY ============ -->
+<section class="x-why" id="why">
+<div class="wrap">
+<div class="x-head center"><span class="x-eyebrow" data-i18n="7">Why EziTrd</span><h2 data-i18n="32">Why EziTrd fits your trade.</h2></div>
+<div class="x-bento">
+<div class="x-tile">
+<div class="x-big">30</div>
+<p data-i18n="33">days free, with every Business feature</p>
+</div>
+<div class="x-tile">
+<h3 data-i18n="34">Dates your way. Switch between the Ethiopian and Gregorian calendar.</h3>
+<div aria-hidden="true" class="x-swap"><span class="a" data-keep-en="">EC</span><svg viewbox="0 0 60 30"><path d="M4 9h52m0 0-5-5m5 5-5 5M56 21H4m0 0 5-5m-5 5 5 5"></path></svg><span class="b" data-keep-en="">GC</span></div>
+</div>
+<div class="x-tile wide">
+<div class="x-tile-text">
+<h3 data-i18n="35">Know what your stock is worth</h3>
+<p data-i18n="36">Stock is valued at the cost of each batch, not an average, so your margins are real.</p>
+</div>
+<div aria-label="Sample chart of stock value rising over six months, made-up data" class="x-chart" data-keep-en="" role="img">
+<div class="x-chart-top"><div><small>Stock value</small><b>ETB 1,876,580</b></div><span>6 months</span></div>
+<svg aria-hidden="true" preserveaspectratio="none" viewbox="0 0 420 150"><defs><lineargradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0f5b43" stop-opacity=".22"></stop><stop offset="1" stop-color="#0f5b43" stop-opacity="0"></stop></lineargradient></defs><path d="M0 118 84 92 168 80 252 68 336 48 420 34V150H0Z" fill="url(#cg)"></path><path d="M0 118 84 92 168 80 252 68 336 48 420 34" fill="none" stroke="#0f5b43" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"></path></svg>
+<div class="x-months"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ============ STEPS (dark) ============ -->
+<section class="x-steps" id="how">
+<div class="wrap">
+<span class="x-eyebrow light" data-i18n="37">How it works</span>
+<h2 data-i18n="38">Start trading in three steps.</h2>
+<div class="x-step-grid">
+<div class="x-step"><i aria-hidden="true">1</i><h3 data-i18n="39">Create your workspace</h3><p data-i18n="40">Tell us your business name and email, then confirm the link we send. Your workspace gets its own address, like abebe-trading.ezitrd.com.</p></div>
+<div class="x-step"><i aria-hidden="true">2</i><h3 data-i18n="41">Add your items and opening stock</h3><p data-i18n="42">Set up categories, items, stores and customers. Enter what you hold today, with its cost, as your first batches.</p></div>
+<div class="x-step"><i aria-hidden="true">3</i><h3 data-i18n="43">Record your first purchase and sale</h3><p data-i18n="44">From now on every receipt, sale, transfer and return moves stock and updates what customers owe.</p></div>
+</div>
+</div>
+</section>
+<!-- ============ MISSION / TRUST ============ -->
+<section class="x-mission" id="trust">
+<div class="wrap">
+<div class="x-head center"><span class="x-eyebrow" data-i18n="45">Built for Ethiopian trade</span><h2 data-i18n="46">Your records stay yours.</h2><p data-i18n="47">EziTrd is built for several businesses on one platform, with each business walled off from the rest.</p></div>
+<div class="x-stats">
+<div><b>30</b><span data-i18n="33">days free, with every Business feature</span></div>
+<div><b>5</b><span data-i18n="48">ready-made roles you can adjust</span></div>
+<div><b>2</b><span data-i18n="49">calendars to choose from, Ethiopian and Gregorian</span></div>
+</div>
+<ul class="x-pills">
+<li data-i18n="50">Separate workspaces</li><li data-i18n="51">Right access for each person</li><li data-i18n="52">An audit trail</li><li data-i18n="53">Hosted in Ethiopia</li>
+</ul>
+</div>
+</section>
+<!-- ============ PRICING ============ -->
+<section class="pricing" id="pricing">
+<div class="wrap">
+<div class="pricing-top">
+<div class="sec-head"><span class="x-eyebrow" data-i18n="54">Choose a plan</span><h2 data-i18n="55">Simple pricing in birr.</h2><p data-i18n="56">Try everything free for a month. Then pick the plan that fits your trade.</p></div>
+<div aria-label="Billing period" class="billing-toggle" role="group">
+<button aria-pressed="true" data-i18n="57" id="billMonthly" type="button">Monthly</button>
+<button aria-pressed="false" data-i18n="58" id="billYearly" type="button">Yearly <small>2 months free</small></button>
+</div>
+</div>
+<div class="trial-banner">
+<strong data-i18n="59">30 days free</strong>
+<span data-i18n="60">Every new workspace starts on Business with all features unlocked. You do not need payment details to start. Choose a plan any time before the month ends.</span>
+<a class="btn btn-primary" data-i18n="13" href="#start">Start free trial</a>
+</div>
+<p class="launch-note" data-i18n="61"><strong>Launch prices.</strong> The first 100 businesses to subscribe keep these prices for their first year.</p>
+<div class="plans">
+<article class="plan">
+<h3 data-i18n="62">Starter</h3>
+<p class="for" data-i18n="63">For a one- or two-person trader getting off paper.</p>
+<div class="price"><span class="cur" data-i18n="64">ETB</span><span class="amount num" data-lm="1200" data-ly="12000" data-m="990" data-y="9900">990</span><span class="per" data-i18n="65">per month</span></div>
+<p class="was num" data-was=""></p><p class="billed num" data-billed=""></p>
+<a class="btn btn-outline btn-block" data-i18n="13" href="#start">Start free trial</a>
+<ul>
+<li data-i18n="66">1 store</li><li data-i18n="67">2 users</li><li data-i18n="68">Up to 1,000 items</li><li data-i18n="69">Purchases, sales and stock ledger</li><li data-i18n="70">FIFO batch costing</li><li data-i18n="71">Credit limits and aging report</li><li data-i18n="72">Ethiopian calendar and VAT switch</li><li data-i18n="73">Email reminders</li>
+</ul>
+</article>
+<article class="plan featured">
+<span class="badge" data-i18n="74">Most traders choose this</span>
+<h3 data-i18n="75">Business</h3>
+<p class="for" data-i18n="76">For growing wholesalers and importers with staff and more than one store.</p>
+<div class="price"><span class="cur" data-i18n="64">ETB</span><span class="amount num" data-lm="3500" data-ly="35000" data-m="2490" data-y="24900">2,490</span><span class="per" data-i18n="65">per month</span></div>
+<p class="was num" data-was=""></p><p class="billed num" data-billed=""></p>
+<a class="btn btn-primary btn-block" data-i18n="13" href="#start">Start free trial</a>
+<ul>
+<li data-i18n="77">Up to 3 stores</li><li data-i18n="78">Up to 10 users</li><li data-i18n="79">Unlimited items</li><li data-i18n="80">Everything in Starter</li><li data-i18n="81">Purchase orders with partial deliveries</li><li data-i18n="82">Landed cost on imports</li><li data-i18n="83">Transfers between stores</li><li data-i18n="84">Customer price groups</li><li data-i18n="85">Adjustable roles and store-level access</li><li data-i18n="86">Audit log</li><li data-i18n="87">Priority support</li><li class="soon" data-i18n="88">SMS reminders (coming soon)</li>
+</ul>
+</article>
+<article class="plan">
+<h3 data-i18n="89">Enterprise</h3>
+<p class="for" data-i18n="90">For multi-branch operations that need custom limits and hands-on help.</p>
+<div class="price"><span class="amount" data-i18n="91" style="font-size:2.6rem">Let's talk</span></div>
+<p class="billed" data-i18n="92">Priced to your size</p>
+<a class="btn btn-outline btn-block" data-i18n="93" href="mailto:sales@ezitrd.com?subject=EziTrd%20Enterprise">Contact sales</a>
+<ul>
+<li data-i18n="94">Unlimited stores and users</li><li data-i18n="95">Everything in Business</li><li data-i18n="96">Help importing your items, customers and opening stock</li><li data-i18n="97">Training for your team</li><li data-i18n="98">A named contact at EziTrd</li>
+</ul>
+<p class="num" style="font-size:.9rem;color:var(--ink-soft);margin-top:16px">sales@ezitrd.com</p>
+</article>
+</div>
+<div class="pricing-notes">
+<span data-i18n="99">Prices are in Ethiopian birr and exclude VAT.</span>
+<span data-i18n="100">Pay online with Chapa: mobile money, bank transfer or card. Need another way to pay? Ask us.</span>
+<span data-i18n="101">Change or cancel your plan at any time.</span>
+</div>
+</div>
+</section>
+<!-- ============ FAQ ============ -->
+<section class="faq" id="faq">
+<div class="wrap">
+<div class="sec-head"><h2 data-i18n="102">Questions traders ask first.</h2></div>
+<div class="list">
+<details><summary data-i18n="103">How does the free month work?</summary><p data-i18n="104">You get 30 days with every Business feature unlocked. You do not need payment details to start. We email you before the month ends so you can choose a plan.</p></details>
+<details><summary data-i18n="105">What happens when the free month ends?</summary><p data-i18n="106">Until you choose a plan, your workspace stops accepting new entries. Your records are kept, so you can pick a plan and carry on where you stopped.</p></details>
+<details><summary data-i18n="107">Can I use EziTrd on my own?</summary><p data-i18n="108">Yes. The Admin can do everything, so one person can buy, sell and collect without setting up any other user.</p></details>
+<details><summary data-i18n="109">Can I buy in dollars or another foreign currency?</summary><p data-i18n="110">Yes. Record the purchase in the foreign currency with your exchange rate. EziTrd converts the cost to birr and adds your freight and customs costs to the batch.</p></details>
+<details><summary data-i18n="111">Do I have to charge VAT?</summary><p data-i18n="112">Tax is off until you switch it on in settings. If you are VAT-registered, turn on VAT and withholding and EziTrd adds them to your documents. Check the rates for your business with your accountant.</p></details>
+<details><summary data-i18n="113">Is there a counter or till screen?</summary><p data-i18n="114">Not yet. EziTrd is built first for wholesale and import: purchases, stock, credit sales and collections. A counter screen is planned as a later module.</p></details>
+<details><summary data-i18n="115">Is EziTrd available in Amharic?</summary><p data-i18n="116">Yes. EziTrd is available in English and Amharic. Dates can follow the Ethiopian calendar.</p></details>
+<details><summary data-i18n="117">How do I pay for a plan?</summary><p data-i18n="118">You pay online inside EziTrd through Chapa, with mobile money, bank transfer or card. If you need another way to pay, write to <a href="mailto:support@ezitrd.com">support@ezitrd.com</a> and we will activate your plan by hand.</p></details>
+<details><summary data-i18n="119">Where is my data kept?</summary><p data-i18n="120">On servers in Addis Ababa, hosted with Alet Cloud. The database is backed up every day.</p></details>
+<details><summary data-i18n="121">Can other businesses see my data?</summary><p data-i18n="122">No. Each business has its own workspace address, and the database separates every business's records. Every important change is also written to an audit log.</p></details>
+</div>
+</div>
+</section>
+<!-- ============ CLOSING CTA + SIGNUP ============ -->
+<section class="start" id="start">
+<div class="wrap"><div class="grid x-cta">
+<div class="pitch">
+<span class="x-eyebrow light" data-i18n="123">Try it now</span>
+<h2 data-i18n="124">Open your workspace today.</h2>
+<p data-i18n="125">Tell us about your business and we will email you a link. Your workspace is created when you confirm it.</p>
+<ol class="steps">
+<li><div><b data-i18n="126">Fill in this form</b><span data-i18n="127">It takes about a minute.</span></div></li>
+<li><div><b data-i18n="128">Confirm your email</b><span data-i18n="129">We create your workspace when you click the link.</span></div></li>
+<li><div><b data-i18n="130">Add your items and start trading</b><span data-i18n="131">Set a password and log in at your own address.</span></div></li>
+</ol>
+</div>
+<div class="form-card">
+<form id="signupForm" novalidate="">
+<h3 data-i18n="39">Create your workspace</h3>
+<p class="sub" data-i18n="132">30 days free. No payment details needed.</p>
+<div class="form-grid">
+<div class="field full" data-field="business"><label data-i18n="133" for="business">Business name</label><input autocomplete="organization" class="input" id="business" name="business" placeholder="Abebe Trading PLC" type="text"/><span class="err" data-err=""></span></div>
+<div class="field" data-field="name"><label data-i18n="134" for="name">Your name</label><input autocomplete="name" class="input" id="name" name="name" type="text"/><span class="err" data-err=""></span></div>
+<div class="field" data-field="phone"><label data-i18n="135" for="phone">Phone <span class="opt">(optional)</span></label><div class="phone-input"><span>+251</span><input autocomplete="tel-national" class="input" id="phone" inputmode="numeric" name="phone" placeholder="911 234 567" type="tel"/></div><span class="err" data-err=""></span></div>
+<div class="field full" data-field="email"><label data-i18n="136" for="email">Email</label><input autocomplete="email" class="input" id="email" name="email" placeholder="you@company.com" type="email"/><span class="hint" data-i18n="137">We send your confirmation link here.</span><span class="err" data-err=""></span></div>
+<div class="field full" data-field="workspace"><label data-i18n="3" for="workspace">Your workspace address</label><div class="ws-input"><input aria-describedby="wsHint" autocapitalize="none" autocomplete="off" class="input" id="workspace" name="workspace" placeholder="abebe-trading" spellcheck="false" type="text"/><span>.ezitrd.com</span></div><span class="hint" data-i18n="138" id="wsHint">You and your team will log in here. Use letters, numbers and hyphens.</span><span class="err" data-err=""></span></div>
+<div class="field full" data-field="plan"><label data-i18n="p1" for="plan">How do you want to start?</label><select class="input" id="plan" name="plan"><option data-i18n="p2" value="trial">30 days free, no payment (all Business features)</option><option data-i18n="p3" value="starter:month">Pay now: Starter, monthly (ETB 990 a month)</option><option data-i18n="p4" value="starter:year">Pay now: Starter, yearly (ETB 9,900 a year)</option><option data-i18n="p5" value="business:month">Pay now: Business, monthly (ETB 2,490 a month)</option><option data-i18n="p6" value="business:year">Pay now: Business, yearly (ETB 24,900 a year)</option></select><span class="hint" data-i18n="p7">A paid plan opens as soon as the payment is confirmed. Prices exclude VAT.</span><span class="err" data-err=""></span></div>
+<div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><label for="website">Website</label><input autocomplete="off" id="website" name="website" tabindex="-1" type="text"/></div>
+<div class="field full" data-field="terms"><label class="check"><input id="terms" name="terms" type="checkbox"/><span data-i18n="139">I agree to the <a href="#" rel="noopener" target="_blank">Terms of Service</a> and <a href="#" rel="noopener" target="_blank">Privacy Policy</a>.</span></label><span class="err" data-err=""></span></div>
+<div class="full"><button class="btn btn-primary btn-block" data-i18n="140" id="signupBtn" type="submit">Create my workspace</button></div>
+</div>
+<div class="form-msg" id="signupMsg" role="alert"></div>
+</form>
+<div class="success" id="signupDone" tabindex="-1">
+<div aria-hidden="true" class="tick"></div>
+<h3 data-i18n="141">Check your email</h3>
+<p data-i18n="142" id="doneTrial">We sent a confirmation link to <span class="mail" id="doneMail"></span>. Click it to create <b id="doneWs"></b> and set your password.</p>
+<p data-i18n="p8" hidden="" id="donePaid">We sent a confirmation link to <span class="mail" id="doneMail2"></span>. After you confirm, we hold <b id="doneWs2"></b> for you and email the payment details. Your workspace opens when the payment is confirmed.</p>
+<p data-i18n="143">The link works for 24 hours. If you do not see it in a few minutes, check your spam folder.</p>
+</div>
+</div>
+</div></div>
+</section>
+</main>
+<footer class="site-footer x-foot">
+<div class="wrap">
+<div class="top">
+<div>
+<a aria-label="EziTrd home" class="brand" href="#top"><img alt="" height="34" src="/site/assets/logo.svg" width="34"/><span class="brand-name">EziTrd</span></a>
+<p class="eth" lang="am">ቀላል ንግድ</p>
+<p data-i18n="145">Easy trade for Ethiopian wholesalers and importers.</p>
+</div>
+<div><h4 data-i18n="146">Product</h4><ul><li><a data-i18n="6" href="#features">Features</a></li><li><a data-i18n="7" href="#why">Why EziTrd</a></li><li><a data-i18n="8" href="#pricing">Pricing</a></li><li><a data-i18n="9" href="#faq">FAQ</a></li></ul></div>
+<div><h4 data-i18n="147">Account</h4><ul><li><a data-i18n="4" href="/workspace">Log in</a></li><li><a data-i18n="13" href="#start">Start free trial</a></li><li><a data-i18n="12" href="/workspace#find">Find my workspace</a></li></ul></div>
+<div><h4 data-i18n="148">Contact</h4><ul><li><a href="mailto:support@ezitrd.com">support@ezitrd.com</a></li><li><a href="mailto:sales@ezitrd.com">sales@ezitrd.com</a></li><li data-i18n="149">Addis Ababa, Ethiopia</li></ul></div>
+</div>
+<div class="legal">
+<p data-i18n="150">Tax figures in EziTrd depend on the rates you enter. Confirm tax treatment with a qualified accountant. Sample data on this page is fictional.</p>
+<div class="bottom"><span data-i18n="151">© <span id="yr">2026</span> EziTrd. All rights reserved.</span><span><a data-i18n="152" href="#">Terms</a> <a data-i18n="153" href="#">Privacy</a></span></div>
+</div>
+</div>
+</footer>
+<script src="/site/assets/shared.js"></script><script src="/site/assets/i18n-am.js"></script><script src="/site/assets/lang.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (n) { return Math.round(n).toLocaleString("en-US"); };
+  var T = function (k, v) { return EZITRD.t(k, v); };
+  function setYear() { var y = $("yr"); if (y) y.textContent = new Date().getFullYear(); }
+  setYear();
+
+  /* Mobile menu */
+  var toggle = $("menuToggle"), nav = $("nav");
+  toggle.addEventListener("click", function () {
+    var open = nav.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", open);
+    toggle.setAttribute("aria-label", T(open ? "menu_close" : "menu_open"));
+  });
+  nav.addEventListener("click", function (e) {
+    if (e.target.tagName === "A" && !e.target.closest("#loginLink")) { nav.classList.remove("open"); toggle.setAttribute("aria-expanded", "false"); toggle.setAttribute("aria-label", T("menu_open")); }
+  });
+
+
+  /* Quick log in: one click for a returning workspace, one field for a new device */
+  var loginLink = $("loginLink"), loginPop = $("loginPop"), loginWs = $("loginWs"), popForm = $("popForm"), popWs = $("popWs"), popErr = $("popErr");
+  function closeMenu() { nav.classList.remove("open"); toggle.setAttribute("aria-expanded", "false"); toggle.setAttribute("aria-label", T("menu_open")); }
+  function goLogin(slug) {
+    EZITRD.rememberWorkspace(slug);
+    if ($("loginOverlay")) { window.EZITRD_PENDING_WS = slug; location.hash = "#login"; }
+    else location.href = EZITRD.loginPageFor(slug);
+  }
+  function showLast() { var last = EZITRD.lastWorkspace(); loginWs.textContent = last; loginWs.hidden = !last; }
+  function closePop(focus) { loginPop.hidden = true; loginLink.setAttribute("aria-expanded", "false"); if (focus) loginLink.focus(); }
+  function openPop() { loginPop.hidden = false; loginLink.setAttribute("aria-expanded", "true"); popErr.textContent = ""; popWs.focus(); }
+  showLast();
+  loginLink.addEventListener("click", function (e) {
+    e.preventDefault();
+    var last = EZITRD.lastWorkspace();
+    if (last) { closeMenu(); return goLogin(last); }
+    if (loginPop.hidden) openPop(); else closePop(true);
+  });
+  popForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = EZITRD.cleanWorkspace(popWs.value);
+    var m = EZITRD.checkWorkspace(v);
+    if (m) { popErr.textContent = m; popWs.setAttribute("aria-invalid", "true"); return popWs.focus(); }
+    closePop(false); closeMenu(); goLogin(v);
+  });
+  popWs.addEventListener("input", function () { popErr.textContent = ""; popWs.removeAttribute("aria-invalid"); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !loginPop.hidden) closePop(true); });
+  document.addEventListener("click", function (e) { if (!loginPop.hidden && !loginPop.contains(e.target) && !loginLink.contains(e.target)) closePop(false); });
+  window.addEventListener("pageshow", showLast);
+  window.addEventListener("hashchange", showLast);
+
+  /* Top bar: same quick log in, visible without any click */
+  var strip = $("loginStrip"), stripWs = $("stripWs"), stripErr = $("stripErr");
+  function showStrip() {
+    var last = EZITRD.lastWorkspace();
+    strip.classList.toggle("known", !!last);
+    $("stripName").textContent = last ? last + "." + EZITRD.rootDomain : "";
+  }
+  showStrip();
+  $("stripForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = EZITRD.cleanWorkspace(stripWs.value);
+    var m = EZITRD.checkWorkspace(v);
+    if (m) { stripErr.textContent = m; stripWs.setAttribute("aria-invalid", "true"); return stripWs.focus(); }
+    goLogin(v);
+  });
+  stripWs.addEventListener("input", function () { stripErr.textContent = ""; stripWs.removeAttribute("aria-invalid"); });
+  $("stripGo").addEventListener("click", function () { var last = EZITRD.lastWorkspace(); if (last) goLogin(last); });
+  $("stripOther").addEventListener("click", function () { EZITRD.forgetWorkspace(); showLast(); showStrip(); stripWs.focus(); });
+  ["pageshow", "hashchange"].forEach(function (n) { window.addEventListener(n, showStrip); });
+
+  /* Hero email box: carry the address into the signup form and jump there */
+  var heroForm = $("heroForm");
+  heroForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = $("heroEmail").value.trim();
+    if (v) { $("email").value = v; }
+    location.hash = "#start";
+    setTimeout(function () { try { $("business").focus({ preventScroll: true }); } catch (x) {} }, 600);
+  });
+
+  /* Pricing toggle */
+  var mBtn = $("billMonthly"), yBtn = $("billYearly"), yearlyOn = false;
+  function setBilling(yearly) {
+    yearlyOn = yearly;
+    mBtn.setAttribute("aria-pressed", !yearly); yBtn.setAttribute("aria-pressed", yearly);
+    document.querySelectorAll(".amount[data-m]").forEach(function (el) {
+      var m = +el.dataset.m, y = +el.dataset.y;
+      el.textContent = fmt(yearly ? y / 12 : m);
+      var was = el.closest(".plan").querySelector("[data-was]"), lp = +(yearly ? el.dataset.ly : el.dataset.lm); if (was && lp) was.innerHTML = T("was_price", { n: "<s>ETB " + fmt(yearly ? lp / 12 : lp) + "</s>" });
+      el.closest(".plan").querySelector("[data-billed]").textContent = yearly ? T("bill_yearly", { n: fmt(y) }) : T("bill_monthly");
+    });
+  }
+  mBtn.addEventListener("click", function () { setBilling(false); });
+  yBtn.addEventListener("click", function () { setBilling(true); });
+  setBilling(false);
+
+  /* Signup */
+  var form = $("signupForm"), wsEl = $("workspace"), bizEl = $("business"), wsTouched = false;
+  var doneMail = "", doneWs = "";
+  bizEl.addEventListener("input", function () { if (!wsTouched) wsEl.value = EZITRD.slugify(bizEl.value); });
+  wsEl.addEventListener("input", function () { wsTouched = true; wsEl.value = wsEl.value.toLowerCase().replace(/\s+/g, "-"); });
+  function setErr(name, msg) {
+    var f = form.querySelector('[data-field="' + name + '"]');
+    f.classList.toggle("invalid", !!msg);
+    f.querySelector("[data-err]").textContent = msg || "";
+    var input = f.querySelector("input"); if (input) input.setAttribute("aria-invalid", msg ? "true" : "false");
+    return !msg;
+  }
+  function validate() {
+    var ok = true, first = null;
+    function check(name, msg) { if (!setErr(name, msg)) { ok = false; if (!first) first = name; } }
+    check("business", bizEl.value.trim() ? "" : T("e_business"));
+    check("name", $("name").value.trim() ? "" : T("e_name"));
+    var ph = $("phone").value.replace(/[\s-]/g, "").replace(/^0/, "");
+    check("phone", (!ph || /^[79]\d{8}$/.test(ph)) ? "" : T("e_phone"));
+    check("email", EZITRD.checkEmail($("email").value) ? "" : T("e_email"));
+    check("workspace", EZITRD.checkWorkspace(wsEl.value));
+    check("terms", $("terms").checked ? "" : T("e_terms"));
+    if (first) { var el = form.querySelector('[data-field="' + first + '"] input'); if (el) el.focus(); }
+    return ok;
+  }
+  var msg = $("signupMsg");
+  function showMsg(text, kind) { msg.textContent = text; msg.className = "form-msg show " + kind; }
+  var donePaid = false;
+  function fillDone() {
+    ["doneMail", "doneMail2"].forEach(function (id) { if ($(id)) $(id).textContent = doneMail; });
+    ["doneWs", "doneWs2"].forEach(function (id) { if ($(id)) $(id).textContent = doneWs; });
+    $("doneTrial").hidden = donePaid; $("donePaid").hidden = !donePaid;
+  }
+  function done() {
+    doneMail = $("email").value.trim();
+    doneWs = wsEl.value.trim().toLowerCase() + "." + EZITRD.rootDomain;
+    EZITRD.rememberWorkspace(wsEl.value.trim().toLowerCase());
+    donePaid = $("plan").value !== "trial";
+    fillDone();
+    form.style.display = "none";
+    var d = $("signupDone"); d.classList.add("show");
+    d.focus();
+  }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault(); msg.className = "form-msg";
+    if (!validate()) return;
+    var btn = $("signupBtn"); btn.disabled = true; btn.textContent = T("creating");
+    var ph = $("phone").value.replace(/[\s-]/g, "").replace(/^0/, "");
+    var plan = $("plan").value.split(":");
+    EZITRD.post(EZITRD.signupUrl, {
+      business: bizEl.value.trim(), name: $("name").value.trim(), phone: ph ? "+251" + ph : "",
+      email: $("email").value.trim(), workspace: wsEl.value.trim().toLowerCase(), acceptedTerms: true, language: EZITRD.lang,
+      plan: plan[0], period: plan[1] || "month", website: $("website").value
+    }).then(function (r) {
+      if (r.ok) return done();
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        var e = j.error || {};
+        /* The server's messages are English; in Amharic show our own translated message for the field. */
+        var am = EZITRD.lang !== "en";
+        if (r.status === 429) showMsg(T("srv_rate"), "error");
+        else if (e.field === "workspace") setErr("workspace", r.status === 409 ? T("srv_ws_taken") : (am ? T("ws_chars") : e.message));
+        else if (e.field === "email") setErr("email", am ? T("e_email") : (e.message || T("srv_email")));
+        else showMsg(am ? T("srv_generic") : (e.message || T("srv_generic")), "error");
+      });
+    }).catch(function () {
+      showMsg(T("net_error"), "error");
+    }).then(function () { btn.disabled = false; btn.textContent = T("create"); });
+  });
+
+  /* Language switch: redraw the parts that are built by script */
+  document.addEventListener("ezitrd:lang", function () {
+    setYear(); setBilling(yearlyOn); fillDone();
+    toggle.setAttribute("aria-label", T(nav.classList.contains("open") ? "menu_close" : "menu_open"));
+    ["business", "name", "phone", "email", "workspace", "terms"].forEach(function (n) { setErr(n, ""); });
+    msg.className = "form-msg";
+  });
+  /* The page may already have been switched to Amharic before this script ran. */
+  if (EZITRD.lang !== "en") document.dispatchEvent(new CustomEvent("ezitrd:lang"));
+})();
+</script>
+</body>
+</html>

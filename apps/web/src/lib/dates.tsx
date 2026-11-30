@@ -129,7 +129,7 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
       <span style={{ display: 'flex', gap: 4 }}>
         <select
           className={cls}
-          style={{ width: 64 }}
+          style={{ width: 78 }}
           aria-label={`${label} day`}
           required={required}
           value={parts.d}
@@ -144,7 +144,7 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
         </select>
         <select
           className={cls}
-          style={{ width: 120 }}
+          style={{ width: 132 }}
           aria-label={`${label} month`}
           required={required}
           value={parts.m}
@@ -159,7 +159,7 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
         </select>
         <select
           className={cls}
-          style={{ width: 84 }}
+          style={{ width: 98 }}
           aria-label={`${label} year`}
           required={required}
           value={parts.y}

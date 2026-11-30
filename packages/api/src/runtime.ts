@@ -6,10 +6,13 @@
 // (route table, rate-limit counters) is rebuilt with the module, so a code change takes effect without a restart.
 import { pino, type Logger } from 'pino';
 import { Passwords } from './auth/crypto';
-import { loadConfig } from './config';
+import { apexUrl, loadConfig } from './config';
+import { requestHost } from './http/client';
+import { isApexHost } from './http/tenant';
 import { openAppDb } from './db';
 import { createHandler, type Handler } from './http/handle';
 import type { Deps } from './http/route';
+import { createApexHandler } from './platform/apex';
 import { startJobScheduler } from './platform/jobs';
 import { createMailer } from './services/mail';
 
@@ -39,7 +42,10 @@ let handler: Handler | null = null;
 export function liveHandler(): Handler {
   if (!handler) {
     const { deps, logger } = shared();
-    handler = createHandler(deps, { logger });
+    handler = createHandler(deps, {
+      logger,
+      apex: createApexHandler({ config: deps.config, mailer: deps.mailer, logger }),
+    });
   }
   return handler;
 }
@@ -49,4 +55,16 @@ export function liveHandler(): Handler {
 export function startScheduledJobs(): void {
   const { deps, logger } = shared();
   startJobScheduler({ db: deps.db, mailer: deps.mailer, config: deps.config, logger });
+}
+
+/** For the landing-site pages in apps/web (D-147): is this request on ezitrd.com / www (not a tenant), and the
+ *  addresses the pages link to. Same host rule as the API (Host only, unless TRUST_FORWARDED_HOST, D-129). */
+export function siteInfo(request: Request): { apex: boolean; tenantUrl: string; apexUrl: string } {
+  const { config } = shared().deps;
+  const host = requestHost(request.headers, config.trustForwardedHost);
+  return {
+    apex: isApexHost(host, config.baseDomain),
+    tenantUrl: config.publicWebUrlTemplate,
+    apexUrl: apexUrl(config, ''),
+  };
 }

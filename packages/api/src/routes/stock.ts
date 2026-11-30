@@ -53,6 +53,7 @@ export const stockRoutes: RouteDef[] = [
         .where('i.is_active', '=', true)
         .where('s.is_active', '=', true);
       if (query.storeId) q = q.where('s.id', '=', query.storeId);
+      if (query.itemIds) q = q.where('i.id', 'in', query.itemIds);
       if (query.q) {
         const p = likePattern(query.q);
         q = q.where((eb) => eb.or([eb(sql`lower(i.name)`, 'like', p), eb(sql`lower(i.sku)`, 'like', p)]));

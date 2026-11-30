@@ -102,9 +102,10 @@ describe('GET /api/export', () => {
   });
 
   it('defuses a formula typed as a name, keeps the phone number', () => {
+    // Rows are ordered by (random) uuid and every tenant also has its "Walk-in customer": find ours by phone.
     const c = table('customer');
-    expect(c[1]![c[0]!.indexOf('name')]).toBe(`'=HYPERLINK("x")`);
-    expect(c[1]![c[0]!.indexOf('phone')]).toBe('+251911000000');
+    const row = c.slice(1).find((r) => r[c[0]!.indexOf('phone')] === '+251911000000');
+    expect(row?.[c[0]!.indexOf('name')]).toBe(`'=HYPERLINK("x")`);
   });
 
   it('never contains password hashes, TOTP secrets or token hashes', () => {

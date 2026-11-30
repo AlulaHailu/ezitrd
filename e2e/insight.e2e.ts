@@ -46,6 +46,13 @@ test('dashboard shows the stock alert; the header shows unread reminders', async
   await expect(page.getByRole('heading', { name: 'Fast movers, last 30 days' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Deliveries waiting/ })).toBeVisible();
   await expect(page.getByText('Cash to collect (ETB)')).toBeVisible();
+  // D-146: sales over a chosen period; the labels follow the figures shown
+  await expect(page.getByText('Sales, last 30 days')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sales per day' })).toBeVisible();
+  await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: '13 weeks' }).click();
+  await expect(page.getByText('Sales, last 13 weeks')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sales per week' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Top customers' })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Reminders, [1-9]\d* unread$/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/phase5/dashboard.png', fullPage: true });
 });

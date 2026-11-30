@@ -32,6 +32,12 @@ try {
   });
   await createMailer(config).send(r.mail);
   console.log(`Created tenant ${values.subdomain} (${r.tenantId}). Invite sent to ${values['admin-email']}.`);
+  // Show where the email went and where its link points (without the token), so an invite sent with dev
+  // settings (Mailpit, localhost link) is seen at once, not when the new Admin says nothing arrived.
+  const via =
+    config.mail.transport === 'console' ? 'console (not emailed)' : `${config.mail.host}:${config.mail.port}`;
+  console.log(`  sent via: ${via}`);
+  console.log(`  link to:  ${new URL(r.inviteLink).origin}`);
   if (config.mail.transport === 'console') console.log(`Invite link (dev): ${r.inviteLink}`);
 } catch (e) {
   console.error(e instanceof TenantInputError ? `Cannot create tenant: ${e.message}` : e);

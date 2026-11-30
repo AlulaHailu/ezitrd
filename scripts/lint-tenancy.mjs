@@ -54,7 +54,7 @@ const RULES = [
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name)) continue;
+    if (SKIP_DIRS.has(name) || name.startsWith('.next-')) continue; // .next-e2e, .next-golive ... build output
     const p = join(dir, name);
     if (statSync(p).isDirectory()) yield* walk(p);
     else if (/\.(ts|tsx|mts|js|mjs)$/.test(name)) yield p;

@@ -4,7 +4,9 @@ import tseslint from 'typescript-eslint';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/.next/**', '**/.next-e2e/**', 'playwright-report/**', 'test-results/**', 'e2e/.logs/**', 'docs/**', 'db/**', '**/next-env.d.ts'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', '**/.next/**', '**/.next-*/**', 'playwright-report/**', 'test-results/**', 'e2e/.logs/**', 'docs/**', 'db/**', '**/next-env.d.ts',
+    // Landing-site browser scripts (plain ES5 from the design hand-off, D-147) and the hand-off folder itself.
+    'apps/web/public/site/**', 'ezitrd-landing-handoff/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

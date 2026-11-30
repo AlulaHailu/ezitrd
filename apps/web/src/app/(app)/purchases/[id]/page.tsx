@@ -330,7 +330,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
 
       <div className="card stack">
         <div className="row">
-          <Field label="Vendor">
+          <Field label="Vendor" required>
             <select
               className="in"
               required
@@ -346,7 +346,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
               ))}
             </select>
           </Field>
-          <Field label="Receiving store">
+          <Field label="Receiving store" required>
             <select className="in" required value={storeId} onChange={(e) => setStoreId(e.target.value)}>
               <option value="">Choose store…</option>
               {stores.rows.map((s) => (
@@ -356,7 +356,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
               ))}
             </select>
           </Field>
-          <Field label="Date" grow={false} width={160}>
+          <Field label="Date" grow={false} width={160} required>
             <DateInput label="Date" required value={date} onChange={setDate} />
           </Field>
         </div>

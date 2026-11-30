@@ -291,15 +291,20 @@ export interface PaymentAllocation {
 }
 
 export interface PendingSignup {
+  billing_period: string | null;
   company_name: string;
   consumed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
+  created_tenant_id: string | null;
   email: string;
+  email_confirmed_at: Timestamp | null;
   expires_at: Timestamp;
   full_name: string;
   id: Generated<string>;
   ip: string | null;
-  password_hash: string;
+  language: Generated<string>;
+  phone: string | null;
+  plan_code: string | null;
   subdomain: string;
   token_hash: string;
 }
@@ -315,6 +320,7 @@ export interface Plan {
   max_users: number | null;
   name: string;
   price_monthly: Generated<Numeric>;
+  price_yearly: Numeric | null;
 }
 
 export interface PlatformAdmin {

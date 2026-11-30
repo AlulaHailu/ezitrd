@@ -87,3 +87,31 @@ test('logo upload goes through Next, is stored in the database under the tenant 
   await expect(page.getByRole('status')).toContainText('Logo removed.');
   expect(await filesPerTenant()).toEqual({});
 });
+
+// D-145: production builds send a Content-Security-Policy and HSTS. Walk the main screens and fail on any
+// policy violation, so a blocked script, style, image or call can never pass unnoticed.
+test('security headers are sent and no screen breaks the content security policy', async ({ page }) => {
+  const violations: string[] = [];
+  page.on('console', (m) => {
+    if (/content security policy/i.test(m.text())) violations.push(m.text());
+  });
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      console.error(`Content Security Policy violation: ${e.violatedDirective} ${e.blockedURI}`);
+    });
+  });
+
+  const res = await page.goto(url(alpha(), '/login'));
+  const csp = res?.headers()['content-security-policy'] ?? '';
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(res?.headers()['strict-transport-security']).toContain('max-age=31536000');
+
+  await signIn(page, 0);
+  for (const path of ['/dashboard', '/items', '/stock', '/reports', '/receivables', '/sales', '/purchases', '/settings']) {
+    await page.goto(url(alpha(), path));
+    await expect(page.locator('main')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+  }
+  expect(violations).toEqual([]);
+});

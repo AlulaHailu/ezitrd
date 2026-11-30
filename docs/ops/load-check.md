@@ -7,7 +7,7 @@ These are measured numbers, not promises. Each run records the machine, the data
    `pnpm exec tsx scripts/load-seed.ts [--tenants 2] [--items 500] [--customers 50] [--sales 300]`.
    It prints the database name and the load-check command.
 2. Start a **production** server on that database (the browser suite's build works: `pnpm test:e2e` makes `apps/web/.next-e2e`):
-   PowerShell: `$env:NEXT_DIST_DIR='.next-e2e'; $env:PORT='3200'; $env:PG_DATABASE='<name>'; $env:MAIL_TRANSPORT='console'; pnpm --filter @ezitrd/web run start`
+   PowerShell: `$env:NEXT_DIST_DIR='.next-e2e'; $env:PORT='3200'; $env:PG_DATABASE='<name>'; $env:MAIL_TRANSPORT='console'; $env:ALLOW_LOCAL_SETTINGS='true'; pnpm --filter @ezitrd/web run start` (`ALLOW_LOCAL_SETTINGS`: a production build on this PC may use localhost settings, D-145)
 3. `node scripts/load-check.mjs --url http://127.0.0.1:3200 --tenants load1,load2 --email owner@example.com --password 'load-check password 1' [--users 5] [--seconds 60] [--think-ms 1000] [--write] [--insight]` (`--insight` adds the dashboard, the reminder count and the three reports to every step)
 4. Sample the server's memory meanwhile (Windows: `Get-Process -Id <pid>` once a second; Linux: `ps -o rss= -p <pid>`).
 5. Drop the database: `pnpm exec tsx e2e/support/db.ts drop <name>`.

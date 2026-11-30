@@ -17,6 +17,18 @@ export const fastMoversQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(50),
 });
 export const abcQuery = z.object(period);
+
+/** Dashboard sales periods (D-146): days ending today -> chart bucket length in days. Calendar-neutral on
+ * purpose (Gregorian and Ethiopian tenants see the same windows), so no "this month". */
+export const DASHBOARD_PERIODS = { 7: 1, 30: 1, 91: 7, 364: 28 } as const;
+export type DashboardDays = keyof typeof DASHBOARD_PERIODS;
+export const dashboardQuery = z.object({
+  days: z.coerce
+    .number()
+    .int()
+    .refine((n) => n in DASHBOARD_PERIODS, { message: 'Choose 7, 30, 91 or 364 days' })
+    .default(30),
+});
 export const slowStockQuery = z.object({
   storeId: uuid.optional(),
   /** No sale for this many days while holding stock = slow (D-139). */

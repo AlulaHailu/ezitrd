@@ -10,6 +10,7 @@
     "tenant:create": "tsx src/platform/create-tenant-cli.ts",
     "ops:check": "tsx src/platform/ops-check-cli.ts",
     "jobs:run": "tsx src/platform/jobs-cli.ts",
+    "billing:activate": "tsx src/platform/billing-activate-cli.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

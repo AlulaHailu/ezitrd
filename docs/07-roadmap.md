@@ -51,6 +51,7 @@ Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain: **`ezi
 - B6: run locally (`docs/ops/load-check.md`): 2 tenants × 5–10 users, p95 ≤ 151 ms, no wrong answers, peak 232 MB working set. Seed script `scripts/load-seed.ts`. **The server run is still to do.**
 - B7: done, test first (D-131).
 - B9: `docs/user-guide.md` (draft for the owner to review; support address and phone to fill in).
+- **Go-live test (session 26, 2026-11-27):** local deploy rehearsal on a fresh database + production build (`scripts/go-live-rehearsal.sh`, 40 checks) and the full suites; 5 problems found and fixed (D-145: production settings check, stop on refused start, CSP + HSTS, zod jitless, `tenant:create` shows where the invite went). Report and the remaining server/owner steps: `docs/reports/go-live-test.md`.
 
 ## Phase 5 — Insight
 **Build:** dashboard widgets by permission; reminders engine (cash collection, payable due, min stock, out of stock, PO overdue) generating in-app notifications and emails (dedupe via `dedupe_key`); fast-mover velocity, ABC, slow/dead stock; scheduled jobs processing tenants through `withTenant`.
@@ -62,6 +63,8 @@ Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain: **`ezi
 **Build:** self-signup with email verification and bot protection; trial and lifecycle jobs (trial → active → grace → read-only → closed); plans and limits; online payment integration + manual activation fallback; platform admin console; tenant data export; backups + restore drill; monitoring/alerting; rate limiting; security hardening; external penetration test; legal pages (terms, privacy) reviewed locally; production deployment on the chosen Ethiopian data centre.
 **Accept when:** a stranger can sign up, verify, use the trial, pay (or be manually activated), and be correctly restricted after expiry; restore drill documented; pen-test findings resolved or consciously accepted in writing.
 **Status (session 24):** tenant data export built (D-142: Settings -> Your data, ZIP of CSV, tested incl. cross-tenant and in the browser). Backups + restore drill, monitoring and rate limiting came with the beta work (B3, B5). **Waiting on the owner:** plans, limits and trial rules (Q4, Q19), grace length and what happens to a closed tenant's data (Q5), the payment provider, legal pages, the pen-test. Self-signup waits too (D-70: closed beta first).
+
+**Status (session 27, 2026-11-30):** owner changed D-70: self-signup now. Built (D-147): landing site on ezitrd.com (English/Amharic, self-hosted fonts), signup with email confirmation, 30-day trial or pay first, manual activation `pnpm billing:activate`, trial end -> read-only job, find my workspace. Still to build: Chapa payment, "first 100" price lock, trial-ending email, subscription expiry, plan limits (Q4/Q19), legal pages, CAPTCHA if abused.
 
 ## Later
 POS/touch sales, Amharic UI, barcode scanning, customer portal, dated price lists, multi-currency sales, bank/cash accounts and light accounting, expiry/serial tracking, mobile app.

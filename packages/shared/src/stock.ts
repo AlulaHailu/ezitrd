@@ -185,6 +185,13 @@ export const updateStockSettingsBody = z
 // ---- Stock views ----
 export const stockQuery = z.object({
   storeId: uuid.optional(),
+  /** Only these items (comma separated, at most 100): the sales form shows stock left per line (D-146). */
+  itemIds: z
+    .string()
+    .max(100 * 37)
+    .transform((s) => s.split(',').filter(Boolean))
+    .pipe(z.array(uuid).min(1).max(100))
+    .optional(),
   q: z.string().trim().max(100).optional(),
   includeZero: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(200),

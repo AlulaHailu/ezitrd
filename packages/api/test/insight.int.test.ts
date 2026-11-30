@@ -550,19 +550,79 @@ describe('dashboard widgets by permission', () => {
     expect(d.deliveries.rows).toHaveLength(1);
     expect(d.deliveries.rows[0]).toMatchObject({ ordered: '10.000', received: '0.000', overdue: true });
     expect(d.fastMovers.rows[0]).toMatchObject({ item: { name: 'Q Quebec' } });
-    expect(d.salesThisMonth).toBeDefined();
+    expect(d.sales).toBeDefined();
     expect(d.grossMargin).toBeDefined();
     expect(d.stockValue).toBeDefined();
   });
 
-  it('sales preset: cash to collect + stock alerts, no payables, deliveries, reports or cost', async () => {
+  it('sales preset: cash to collect + sales + stock alerts, no payables, deliveries, reports or cost', async () => {
     const d = await ok(M, 'GET', '/api/dashboard', undefined, seller.token);
-    expect(Object.keys(d).sort()).toEqual(['cashToCollect', 'salesThisMonth', 'stockAlerts']);
+    expect(Object.keys(d).sort()).toEqual(['cashToCollect', 'sales', 'stockAlerts']);
+    expect(d.sales.bySeller).toBeUndefined(); // ranking people needs reports.view (D-146)
   });
 
   it('storekeeper preset: stock alerts + deliveries only', async () => {
     const d = await ok(M, 'GET', '/api/dashboard', undefined, keeper.token);
     expect(Object.keys(d).sort()).toEqual(['deliveries', 'stockAlerts']);
+  });
+});
+
+// D-146: sales over a chosen period vs the period just before it. Tenant R sales (no tax, one store, one
+// customer, all by the admin): day -5 2,000.00; day -10 600.00; day -40 2,000.00; day -60 300.00.
+describe('dashboard sales period (D-146)', () => {
+  it('30 days (default): total, previous period, change, biggest sale, buckets, shares', async () => {
+    const d = await ok(R, 'GET', '/api/dashboard');
+    const s = d.sales;
+    expect(s.days).toBe(30);
+    expect(s.from).toBe(day(-29));
+    expect(s.to).toBe(today);
+    expect(s.previous).toEqual({ from: day(-59), to: day(-30), total: '2000.00', count: 1 });
+    expect(s.total).toBe('2600.00');
+    expect(s.count).toBe(2);
+    expect(s.changePct).toBe('30.0');
+    expect(s.biggestSale).toMatchObject({ total: '2000.00', customer: 'Walk-in buyer', date: day(-5) });
+    expect(s.buckets).toHaveLength(30);
+    expect(s.buckets[0]).toEqual({ from: day(-29), to: day(-29), total: '0.00', count: 0 });
+    expect(s.buckets.find((b: { from: string }) => b.from === day(-5))).toMatchObject({ total: '2000.00' });
+    expect(s.byStore).toEqual([expect.objectContaining({ total: '2600.00', pct: '100.0' })]);
+    expect(s.topCustomers).toEqual([
+      expect.objectContaining({ name: 'Walk-in buyer', total: '2600.00', count: 2, pct: '100.0' }),
+    ]);
+    expect(s.bySeller).toEqual([expect.objectContaining({ total: '2600.00', count: 2, pct: '100.0' })]);
+    // gross margin follows the same period, before returns (like the sales figure): A 40 x 10 + B 5 x 20 +
+    // C 4 x 5 = 520 cost on 2,600
+    expect(d.grossMargin).toMatchObject({
+      revenue: '2600.00',
+      cost: '520.00',
+      margin: '2080.00',
+      pct: '80.0',
+    });
+  });
+
+  it('13 weeks: 13 buckets of 7 days; no sales before -> no change figure', async () => {
+    const s = (await ok(R, 'GET', '/api/dashboard?days=91')).sales;
+    expect(s.from).toBe(day(-90));
+    expect(s.total).toBe('4900.00');
+    expect(s.previous.total).toBe('0.00');
+    expect(s.changePct).toBeNull();
+    expect(s.buckets).toHaveLength(13);
+    expect(s.buckets[0]).toMatchObject({ from: day(-90), to: day(-84) });
+    expect(s.buckets[12]).toMatchObject({ from: day(-6), to: today, total: '2000.00' });
+    const sum = s.buckets.reduce((t: number, b: { total: string }) => t + Number(b.total) * 100, 0);
+    expect(sum).toBe(490000);
+  });
+
+  it('52 weeks: 13 buckets of 28 days; any other period is refused', async () => {
+    const s = (await ok(R, 'GET', '/api/dashboard?days=364')).sales;
+    expect(s.buckets).toHaveLength(13);
+    expect(s.buckets[12]).toMatchObject({ from: day(-27), to: today });
+    expect((await api(R, 'GET', '/api/dashboard?days=45')).statusCode).toBe(400);
+  });
+
+  it('tenant M sees only its own sales in every list', async () => {
+    const s = (await ok(M, 'GET', '/api/dashboard')).sales;
+    expect(s.topCustomers.map((c: { name: string }) => c.name)).toEqual(['Kebede Hardware']);
+    expect(s.total).toBe('400.00');
   });
 });
 

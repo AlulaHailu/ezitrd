@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en" data-tenant-url="{{TENANT_URL}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in to EziTrd</title>
+<meta name="description" content="Log in to your EziTrd workspace.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f5b43">
+<link rel="icon" href="/site/assets/favicon.png" sizes="64x64" type="image/png">
+<link rel="stylesheet" href="/site/fonts/fonts.css">
+<link rel="stylesheet" href="/site/assets/styles.css">
+<style>
+  /* Self-hosted Inter (the landing page's font) instead of Familjen Grotesk / Public Sans from Google Fonts. */
+  :root { --font-head: "Inter", "Segoe UI", system-ui, sans-serif; --font-body: "Inter", "Segoe UI", system-ui, sans-serif; }
+  body { min-height: 100vh; }
+  .auth { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); min-height: 100vh; }
+  .auth-side { background: var(--forest); color: #fff; padding: 40px 56px; display: flex; flex-direction: column; justify-content: space-between; gap: 48px; position: relative; overflow: hidden; }
+  .auth-side .brand { color: #fff; }
+  .auth-side .brand:hover { color: #fff; }
+  .auth-side h1 { font-size: clamp(2.2rem, 3.6vw, 3.4rem); margin-bottom: 20px; max-width: 12em; }
+  .auth-side .eth { font-family: var(--font-eth); font-weight: 600; color: var(--marigold); margin-bottom: 14px; font-size: 1.15rem; }
+  .assure { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 30em; }
+  .assure li { padding-left: 30px; position: relative; opacity: .93; }
+  .assure li::before { content: ""; position: absolute; left: 0; top: .5em; width: 15px; height: 8px; border-left: 3px solid var(--marigold); border-bottom: 3px solid var(--marigold); transform: rotate(-45deg); }
+  .auth-side > *:not(.bars) { position: relative; z-index: 1; }
+  .auth-side .small { font-size: .88rem; opacity: .75; }
+  /* stacked-bars motif echoing the logo */
+  .bars { position: absolute; right: -60px; bottom: 28px; display: grid; gap: 14px; opacity: .14; pointer-events: none; }
+  .bars i { display: block; height: 34px; border-radius: 10px; background: #fff; }
+  .bars i:nth-child(1) { width: 300px; } .bars i:nth-child(2) { width: 210px; background: var(--marigold); } .bars i:nth-child(3) { width: 300px; }
+
+  .auth-main { display: flex; flex-direction: column; padding: 32px 40px; background: var(--chalk); }
+  .auth-top { display: flex; justify-content: space-between; align-items: center; font-size: .95rem; color: var(--ink-soft); margin-bottom: 8px; }
+  .auth-top .brand-m { display: none; }
+  .auth-center { flex: 1; display: grid; place-items: center; padding: 24px 0; }
+  .panel { width: 100%; max-width: 420px; }
+  .panel h2 { font-size: 2rem; margin-bottom: 8px; }
+  .panel .sub { color: var(--ink-soft); margin-bottom: 26px; }
+  .stack { display: grid; gap: 18px; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .link-btn { background: none; border: 0; padding: 4px 0; font: 600 .95rem var(--font-body); color: var(--forest); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .link-btn:hover { color: var(--forest-deep); }
+  .pw { position: relative; }
+  .pw .input { padding-right: 76px; }
+  .pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; font: 600 .9rem var(--font-body); color: var(--forest); cursor: pointer; padding: 8px 10px; border-radius: 6px; }
+  .caps { display: none; font-size: .88rem; color: #8a5a00; margin-top: 6px; font-weight: 500; }
+  .caps.show { display: block; }
+  .tenant { display: flex; align-items: center; gap: 14px; padding: 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; margin-bottom: 24px; }
+  .tenant .logo { width: 48px; height: 48px; border-radius: 10px; background: var(--forest); color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 1.5rem; display: grid; place-items: center; flex: none; overflow: hidden; }
+  .tenant .logo img { width: 100%; height: 100%; object-fit: cover; }
+  .tenant .t-name { font-family: var(--font-head); font-weight: 700; font-size: 1.15rem; line-height: 1.2; }
+  .tenant .t-url { font-size: .88rem; color: var(--ink-soft); word-break: break-all; }
+  .tenant .link-btn { margin-left: auto; font-size: .9rem; }
+  .divider { height: 1px; background: var(--line); margin: 28px 0 20px; }
+  .alt { font-size: .98rem; color: var(--ink-soft); }
+  .auth-foot { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: .88rem; color: var(--ink-soft); justify-content: center; padding-top: 12px; }
+  .auth-foot a { color: var(--ink-soft); }
+  .okbox { background: var(--mist); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .okbox b { display: block; font-family: var(--font-head); font-size: 1.2rem; margin-bottom: 6px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) {
+    .auth { grid-template-columns: 1fr; }
+    .auth-side { display: none; }
+    .auth-main { padding: 20px 20px 28px; }
+    .auth-top .brand-m { display: inline-flex; }
+  }
+</style>
+</head>
+<body>
+<div class="auth">
+  <aside class="auth-side">
+    <!-- LOGO: replace assets/logo.svg with the official logo. -->
+    <a class="brand" href="/" aria-label="EziTrd home"><img src="/site/assets/logo-light.svg" alt="" width="34" height="34"><span class="brand-name">EziTrd</span></a>
+    <div>
+      <p class="eth" lang="am">ቀላል ንግድ</p>
+      <h1>Your stock, your customers, your cash. All in one place.</h1>
+      <ul class="assure">
+        <li>Each business has its own workspace. Nobody else can see your records.</li>
+        <li>Every important change is logged with who made it and when.</li>
+        <li>Your data is stored in a data center in Ethiopia.</li>
+      </ul>
+    </div>
+    <p class="small">New to EziTrd? <a href="/#start" style="color:var(--marigold)">Start a free 30-day trial</a>.</p>
+    <div class="bars" aria-hidden="true"><i></i><i></i><i></i></div>
+  </aside>
+
+  <div class="auth-main">
+    <div class="auth-top">
+      <a class="brand brand-m" href="/"><img src="/site/assets/logo.svg" alt="" width="30" height="30"><span class="brand-name" style="font-size:1.25rem">EziTrd</span></a>
+      <span style="margin-left:auto"><a href="/">Back to ezitrd.com</a></span>
+    </div>
+
+    <main class="auth-center" id="main">
+      <!-- STEP 1: workspace -->
+      <section class="panel" id="pWorkspace">
+        <h2>Log in</h2>
+        <p class="sub">Enter your workspace address to continue.</p>
+        <form id="fWorkspace" class="stack" novalidate>
+          <div class="field" data-field="workspace">
+            <label for="ws">Workspace address</label>
+            <div class="ws-input"><input class="input" id="ws" type="text" autocomplete="organization" autocapitalize="none" spellcheck="false" placeholder="abebe-trading" aria-describedby="wsHelp"><span>.ezitrd.com</span></div>
+            <span class="hint" id="wsHelp">The address you chose when you signed up.</span>
+            <span class="err" data-err></span>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">Continue</button>
+        </form>
+        <div class="divider"></div>
+        <p class="alt">Don't remember your address? <button class="link-btn" type="button" id="goFind">Find my workspace</button></p>
+        <p class="alt" style="margin-top:8px">New to EziTrd? <a href="/#start">Start your free month</a></p>
+      </section>
+
+      <!-- Find workspace -->
+      <section class="panel" id="pFind" hidden>
+        <h2>Find your workspace</h2>
+        <p class="sub">Enter the email you use at work. We will email you the workspace addresses linked to it.</p>
+        <form id="fFind" class="stack" novalidate>
+          <div class="field" data-field="fnemail">
+            <label for="fnemail">Email</label>
+            <input class="input" id="fnemail" type="email" autocomplete="email" autocapitalize="none">
+            <span class="err" data-err>Enter a valid email address.</span>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">Email me my workspaces</button>
+          <button class="btn btn-ghost btn-block" type="button" data-back>Back</button>
+        </form>
+        <div class="okbox" id="findDone" hidden>
+          <b>Check your email</b>
+          If <span id="findMail" style="font-weight:700"></span> belongs to a workspace, we have sent its address.
+          <p style="margin-top:14px"><button class="link-btn" type="button" data-back>Back</button></p>
+        </div>
+      </section>
+    </main>
+
+    <div class="auth-foot">
+      <a href="mailto:support@ezitrd.com">Help: support@ezitrd.com</a>
+      <a href="#">Terms</a>
+      <a href="#">Privacy</a>
+    </div>
+  </div>
+</div>
+
+<script src="/site/assets/shared.js"></script>
+<script>
+/* Workspace log-in on ezitrd.com (D-147). The password is entered on the workspace's own address
+   (https://<workspace>.ezitrd.com/login), so the session cookie lives there and never on ezitrd.com.
+   This page only finds the address: typed, remembered on this device, or emailed by "Find my workspace". */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function show(id) {
+    ["pWorkspace", "pFind"].forEach(function (p) { $(p).hidden = p !== id; });
+    var first = $(id).querySelector("input"); if (first) first.focus();
+  }
+  function setErr(form, name, msg) {
+    var f = form.querySelector('[data-field="' + name + '"]');
+    f.classList.toggle("invalid", !!msg);
+    if (msg) f.querySelector("[data-err]").textContent = msg;
+    var i = f.querySelector("input"); if (i) i.setAttribute("aria-invalid", msg ? "true" : "false");
+    return !msg;
+  }
+  function go(slug) { EZITRD.rememberWorkspace(slug); location.href = EZITRD.loginPageFor(slug); }
+
+  var wsForm = $("fWorkspace");
+  wsForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = EZITRD.cleanWorkspace($("ws").value);
+    $("ws").value = v;
+    var msg = EZITRD.checkWorkspace(v);
+    if (!setErr(wsForm, "workspace", msg)) return $("ws").focus();
+    go(v);
+  });
+  $("ws").addEventListener("input", function () { setErr(wsForm, "workspace", ""); });
+  $("goFind").addEventListener("click", function () { show("pFind"); });
+  document.querySelectorAll("[data-back]").forEach(function (b) {
+    b.addEventListener("click", function () { $("fFind").hidden = false; $("findDone").hidden = true; show("pWorkspace"); });
+  });
+
+  /* Always the same answer, so nobody can probe which emails have a workspace. */
+  var f = $("fFind");
+  f.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = $("fnemail").value.trim();
+    if (!setErr(f, "fnemail", EZITRD.checkEmail(v) ? "" : "Enter a valid email address.")) return $("fnemail").focus();
+    var btn = f.querySelector("button[type=submit]"); btn.disabled = true;
+    EZITRD.post(EZITRD.findWorkspaceUrl, { email: v }).then(function (r) {
+      if (r.status === 429) return setErr(f, "fnemail", "Too many attempts. Wait a few minutes, then try again.");
+      $("findMail").textContent = v; f.hidden = true; $("findDone").hidden = false;
+    }).catch(function () {
+      setErr(f, "fnemail", "We could not reach EziTrd. Check your internet connection and try again.");
+    }).then(function () { btn.disabled = false; });
+  });
+  $("fnemail").addEventListener("input", function () { setErr(f, "fnemail", ""); });
+
+  /* ?workspace=abc or a remembered workspace fills the box; #find opens "Find my workspace". */
+  var q = new URLSearchParams(location.search).get("workspace");
+  var start = q ? EZITRD.cleanWorkspace(q) : EZITRD.lastWorkspace();
+  if (start) $("ws").value = start;
+  if (location.hash === "#find") show("pFind"); else show("pWorkspace");
+})();
+</script>
+</body>
+</html>

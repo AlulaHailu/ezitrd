@@ -6,6 +6,9 @@ import { aging } from '@ezitrd/stock-engine';
 import {
   abcQuery,
   D,
+  DASHBOARD_PERIODS,
+  dashboardQuery,
+  type DashboardDays,
   DUE_REMINDER_KINDS,
   fastMoversQuery,
   MAX_REPORT_DAYS,
@@ -21,7 +24,15 @@ import {
 import { z } from 'zod';
 import { badRequest, notFound } from '../http/errors';
 import { route, type Ctx, type RouteDef } from '../http/route';
-import { abcAnalysis, addDays, fastMovers, periodDays, slowStock, stockValue } from '../insight/reports';
+import {
+  abcAnalysis,
+  addDays,
+  fastMovers,
+  periodDays,
+  salesPeriod,
+  slowStock,
+  stockValue,
+} from '../insight/reports';
 import {
   loadRules,
   openOrders,
@@ -48,7 +59,7 @@ async function period(ctx: Ctx<unknown, { from?: string; to?: string }, unknown>
 const has = (ctx: Ctx<unknown, unknown, unknown>, ...p: PermissionKey[]) =>
   p.every((k) => ctx.user!.permissions.has(k));
 
-async function dashboard(ctx: Ctx<unknown, unknown, unknown>) {
+async function dashboard(ctx: Ctx<unknown, z.infer<typeof dashboardQuery>, unknown>) {
   const { trx, tenant } = ctx;
   const today = await tenantToday(trx, tenant.id);
   const out: Record<string, unknown> = {};
@@ -87,21 +98,25 @@ async function dashboard(ctx: Ctx<unknown, unknown, unknown>) {
     };
   }
 
-  const monthStart = `${today.slice(0, 8)}01`;
   if (has(ctx, 'sales.view')) {
-    const { rows } = await sql<{ net: string; cogs: string; n: number }>`
-      SELECT coalesce(sum(grand_total - tax_total), 0)::text AS net, coalesce(sum(cogs_total), 0)::text AS cogs,
-             count(*)::int AS n
-      FROM sale WHERE tenant_id = ${tenant.id} AND status = 'posted'
-        AND sale_date BETWEEN ${monthStart}::date AND ${today}::date`.execute(trx);
-    const r = rows[0]!;
-    out.salesThisMonth = { from: monthStart, to: today, total: money(r.net), count: r.n };
+    const days = ctx.query.days as DashboardDays;
+    const sales = await salesPeriod(trx, tenant.id, {
+      to: today,
+      days,
+      bucketDays: DASHBOARD_PERIODS[days],
+      withSellers: has(ctx, 'reports.view'),
+    });
+    out.sales = sales;
     if (has(ctx, 'reports.cost_margin')) {
-      const net = new D(r.net);
-      const margin = net.minus(r.cogs);
+      const { rows } = await sql<{ cogs: string }>`
+        SELECT coalesce(sum(cogs_total), 0)::text AS cogs
+        FROM sale WHERE tenant_id = ${tenant.id} AND status = 'posted'
+          AND sale_date BETWEEN ${sales.from}::date AND ${today}::date`.execute(trx);
+      const net = new D(sales.total);
+      const margin = net.minus(rows[0]!.cogs);
       out.grossMargin = {
         revenue: money(net),
-        cost: money(r.cogs),
+        cost: money(rows[0]!.cogs),
         margin: money(margin),
         pct: net.isZero() ? null : margin.times(100).div(net).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1),
       };
@@ -173,6 +188,7 @@ export const insightRoutes: RouteDef[] = [
     url: '/api/dashboard',
     auth: 'user',
     permission: 'dashboard.view',
+    query: dashboardQuery,
     handler: dashboard,
   }),
 

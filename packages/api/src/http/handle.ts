@@ -2,6 +2,7 @@
 // No framework and no listener: Next.js calls it from app/api/[...path]/route.ts, tests call it directly.
 // For each request, in order:
 //   /health                                   -> { ok: true }
+//   apex host (ezitrd.com, www)               -> platform/apex.ts: signup, find workspace (D-147)
 //   tenant from the Host header (D-129)       -> unknown/closed: 404, before anything else runs
 //   route match (method + path)               -> no match: the same 404
 //   per-IP rate limit for the route           -> 429 with Retry-After
@@ -19,7 +20,8 @@ import { applySecurityHeaders } from './headers';
 import { parseWindow, RateLimiter } from './rate-limit';
 import { BadPath, createRouter } from './router';
 import { ReplyState, runRoute, type Deps, type RouteDef } from './route';
-import { resolveTenant, subdomainFromHost } from './tenant';
+import { isApexHost, resolveTenant, subdomainFromHost } from './tenant';
+import type { ApexHandler } from '../platform/apex';
 import { ALL_ROUTES } from '../routes/index';
 
 export type Handler = (request: Request) => Promise<Response>;
@@ -90,6 +92,8 @@ export interface HandlerOptions {
   /** pino logger; null = silent (tests). Never logs headers, cookies or bodies (docs/05 §7). */
   logger?: Logger | null;
   routes?: RouteDef[];
+  /** The landing-site API (signup, find workspace) for requests on the apex host (D-147). None = 404 there. */
+  apex?: ApexHandler;
 }
 
 export function createHandler(deps: Deps, opts: HandlerOptions = {}): Handler {
@@ -125,6 +129,8 @@ export function createHandler(deps: Deps, opts: HandlerOptions = {}): Handler {
       res = await (async () => {
         const host = requestHost(request.headers, deps.config.trustForwardedHost);
         const sub = subdomainFromHost(host, deps.config.baseDomain);
+        if (opts.apex && isApexHost(host, deps.config.baseDomain))
+          return opts.apex(request, clientIp(request.headers, deps.config.trustedProxyHops));
         const tenant = sub ? await resolveTenant(deps.db, sub) : null;
         if (!tenant) return json(404, NOT_FOUND_BODY);
         // docs/05 §7: tenant_id on every log line, including "request completed".

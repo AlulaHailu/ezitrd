@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" data-tenant-url="{{TENANT_URL}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirm your email · EziTrd</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f5b43">
+<link rel="icon" href="/site/assets/favicon.png" sizes="64x64" type="image/png">
+<link rel="stylesheet" href="/site/fonts/fonts.css">
+<link rel="stylesheet" href="/site/assets/styles.css">
+<style>
+  :root { --font-head: "Inter", "Segoe UI", system-ui, sans-serif; --font-body: "Inter", "Segoe UI", system-ui, sans-serif; }
+  body { min-height: 100vh; }
+  [hidden] { display: none !important; }
+  .wrap-c { max-width: 520px; margin: 0 auto; padding: 28px 20px 40px; }
+  .wrap-c .brand { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 36px; text-decoration: none; color: inherit; }
+  .okbox b { display: block; font-family: var(--font-head); font-size: 1.2rem; margin-bottom: 6px; }
+  .paid-facts { margin: 14px 0 0; padding: 0; list-style: none; line-height: 1.8; }
+  .paid-facts span { color: var(--ink-soft, #555); display: inline-block; min-width: 9em; }
+</style>
+</head>
+<body>
+<div class="wrap-c">
+  <a class="brand" href="/"><img src="/site/assets/logo.svg" alt="" width="30" height="30"><span class="brand-name" style="font-size:1.25rem">EziTrd</span></a>
+  <main id="main">
+    <!-- 1. Confirm (a button, never on page load: mail scanners open links in emails) -->
+    <section class="panel" id="pAsk">
+      <h2>Confirm your email</h2>
+      <p class="sub">Press the button to confirm your email address and continue with your EziTrd workspace.</p>
+      <div class="form-msg" id="askMsg" role="alert"></div>
+      <button class="btn btn-primary btn-block" type="button" id="confirmBtn">Confirm my email</button>
+    </section>
+
+    <!-- 2a. Trial: workspace created, on to choosing a password -->
+    <section class="panel" id="pTrial" hidden>
+      <h2>Your workspace is ready</h2>
+      <div class="okbox">
+        <b id="trialWs"></b>
+        Your free trial runs until <span id="trialEnd"></span>. Next, choose your password.
+      </div>
+      <p style="margin-top:18px"><a class="btn btn-primary btn-block" id="trialNext" href="#">Choose my password</a></p>
+      <p class="alt" style="margin-top:10px">We also emailed you this link.</p>
+    </section>
+
+    <!-- 2b. Pay first: address held until the payment is confirmed -->
+    <section class="panel" id="pPaid" hidden>
+      <h2>Your email is confirmed</h2>
+      <div class="okbox">
+        <b id="paidWs"></b>
+        We hold this address for you. Your workspace opens as soon as the payment is confirmed.
+      </div>
+      <ul class="paid-facts">
+        <li><span>Plan</span><b id="paidPlan"></b></li>
+        <li><span>Amount</span><b id="paidAmount"></b> <small>(excluding VAT)</small></li>
+        <li><span>Address held until</span><b id="paidHold"></b></li>
+      </ul>
+      <p style="margin-top:18px">We will contact you within one working day with the payment details. You can also write to
+        <a href="mailto:sales@ezitrd.com">sales@ezitrd.com</a>. When the payment is confirmed, we email you a link to choose your password.</p>
+    </section>
+
+    <!-- 3. Link expired or used -->
+    <section class="panel" id="pGone" hidden>
+      <h2>This link no longer works</h2>
+      <p class="sub" id="goneMsg">This link has expired or was already used.</p>
+      <p><a class="btn btn-primary btn-block" href="/#start">Sign up again</a></p>
+      <p class="alt" style="margin-top:10px">Already have a workspace? <a href="/workspace">Log in</a></p>
+    </section>
+  </main>
+</div>
+<script src="/site/assets/shared.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var token = new URLSearchParams(location.search).get("token") || "";
+  /* Keep the one-time token out of the address bar, history and any later Referer. */
+  if (token && history.replaceState) history.replaceState(null, "", location.pathname);
+
+  function show(id) { ["pAsk", "pTrial", "pPaid", "pGone"].forEach(function (p) { $(p).hidden = p !== id; }); }
+  function day(iso) { return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); }
+  function money(s) { return "ETB " + Number(s).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function msg(t) { var m = $("askMsg"); m.textContent = t; m.className = "form-msg show error"; }
+
+  if (!token) { show("pGone"); return; }
+  $("confirmBtn").addEventListener("click", function () {
+    var btn = this; btn.disabled = true; btn.textContent = "Confirming...";
+    EZITRD.post("/api/signup/confirm", { token: token }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.ok && j.status === "trial") {
+          EZITRD.rememberWorkspace(j.workspace);
+          $("trialWs").textContent = EZITRD.tenantUrl.replace("{subdomain}", j.workspace).replace(/^https?:\/\//, "");
+          $("trialEnd").textContent = day(j.trialEndsAt);
+          $("trialNext").href = j.next;
+          show("pTrial");
+          return;
+        }
+        if (r.ok && j.status === "awaiting_payment") {
+          $("paidWs").textContent = EZITRD.tenantUrl.replace("{subdomain}", j.workspace).replace(/^https?:\/\//, "");
+          $("paidPlan").textContent = j.plan + ", paid " + (j.period === "year" ? "yearly" : "monthly");
+          $("paidAmount").textContent = money(j.amount) + (j.period === "year" ? " a year" : " a month");
+          $("paidHold").textContent = day(j.holdUntil);
+          show("pPaid");
+          return;
+        }
+        if (r.status === 410) { show("pGone"); return; }
+        if (r.status === 429) msg("Too many attempts. Wait a while and try again.");
+        else msg((j.error && j.error.message) || "Something went wrong. Try again in a moment.");
+        btn.disabled = false; btn.textContent = "Confirm my email";
+      });
+    }).catch(function () {
+      msg("We could not reach EziTrd. Check your internet connection and try again.");
+      btn.disabled = false; btn.textContent = "Confirm my email";
+    });
+  });
+})();
+</script>
+</body>
+</html>
