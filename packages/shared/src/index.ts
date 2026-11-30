@@ -9,3 +9,4 @@ export * from './ethiopic';
 export * from './sales';
 export * from './insight';
 export * from './signup';
+export * from './i18n';

@@ -1,5 +1,7 @@
 // Browser-side API client. The access token lives only in memory (never localStorage); the refresh token is
 // an httpOnly cookie the browser sends to /api/auth/* automatically. On a 401 we refresh once and retry.
+import type { Language } from '@ezitrd/shared';
+
 export interface SessionUser {
   id: string;
   email: string;
@@ -16,6 +18,9 @@ export interface SessionPayload {
   permissions: string[];
   /** D-04 / D-110: the calendar every screen uses to show and take dates. Storage is always Gregorian. */
   calendar: 'gregorian' | 'ethiopian';
+  /** D-149: the language this user sees the screens in, and the languages offered (Amharic only with AMHARIC_UI). */
+  language: Language;
+  languages: Language[];
 }
 
 export class ApiError extends Error {
@@ -224,4 +229,6 @@ export interface Branding {
   brandColor: string;
   logoUrl: string | null;
   status: string;
+  /** D-149: languages offered on the sign-in pages. */
+  languages?: Language[];
 }

@@ -8,6 +8,7 @@ import { newOneTimeToken, sha256, signAccessToken } from '../auth/crypto';
 import { endIdleSession, idleLimitSec, idleSecondsSql, revokeFamily } from '../auth/session';
 import { badRequest, sessionIdle, unauthorized } from '../http/errors';
 import { route, type Ctx, type RouteDef } from '../http/route';
+import { offeredLanguages, screenLanguage } from '../services/language';
 import { calendarPref } from './settings';
 
 export const REFRESH_COOKIE = 'ezitrd_rt';
@@ -77,7 +78,7 @@ async function sessionPayload(ctx: Ctx, userId: string, sid: string, idleRemaini
   const u = await ctx.trx
     .selectFrom('app_user as u')
     .innerJoin('role as r', (j) => j.onRef('r.id', '=', 'u.role_id').onRef('r.tenant_id', '=', 'u.tenant_id'))
-    .select(['u.id', 'u.email', 'u.full_name', 'u.token_version', 'r.id as role_id', 'r.code', 'r.name'])
+    .select(['u.id', 'u.email', 'u.full_name', 'u.token_version', 'u.language', 'r.id as role_id', 'r.code', 'r.name'])
     .where('u.tenant_id', '=', ctx.tenant.id)
     .where('u.id', '=', userId)
     .executeTakeFirstOrThrow();
@@ -109,6 +110,9 @@ async function sessionPayload(ctx: Ctx, userId: string, sid: string, idleRemaini
     permissions: perms.map((p) => p.permission_key),
     /** D-110: the web app formats and takes every date in this calendar from the first screen on. */
     calendar: await calendarPref(ctx.trx, ctx.tenant.id),
+    /** D-149: the first screen is already in the user's language. */
+    language: screenLanguage(u.language, ctx.deps.config),
+    languages: offeredLanguages(ctx.deps.config),
   };
 }
 

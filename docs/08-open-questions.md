@@ -26,6 +26,7 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q19 | Trial length and trial limits (placeholders in Signup mockup) | Phase 6 | Not decided |
 | Q21 | Should CSV import also **update** existing items (match by SKU), e.g. to change prices in bulk? Phase 2 builds create-only (D-89) | Phase 4 or later | Ask before building |
 | Q20 | Email reminders: daily digest only (as drawn) or also immediate emails? | Phase 5 | **Closed (Claude, 2026-11-26): daily digest only, D-138.** |
+| Q22 | Amharic UI (D-149, `docs/plans/amharic.md` §6): (1) who reviews the Amharic (native speaker, trade/bookkeeping); (2) timing (recommended: plumbing + text extraction now, Amharic text when the reviewer is available, before the paid launch); (3) accountant: must printed invoices be in Amharic or bilingual? (with Q15, OPEN, legal); (4) landing FAQ says "available in English and Amharic": only the landing site is, today | before paid launch | Ask the owner |
 
 ## Known risks (blunt)
 1. **Launch-risk stack for one builder.** Self-signup + online payment on day 1 + local data-centre hosting + FIFO costing + RLS multi-tenancy, each hard alone. Recommended mitigation: closed beta after Phase 4 with manual billing; keep manual activation permanently as fallback.

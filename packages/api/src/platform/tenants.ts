@@ -2,7 +2,7 @@
 // Phase 6 self-signup will call the same function after email confirmation.
 // Everything happens in ONE transaction: tenant row, provision_tenant_defaults, first Admin, invite, audit.
 import { createPlatformDb, sql, withPlatform, type PlatformDb, type PlatformTx } from '@ezitrd/db';
-import { email as emailSchema, SUBDOMAIN_RE } from '@ezitrd/shared';
+import { email as emailSchema, SUBDOMAIN_RE, type Language } from '@ezitrd/shared';
 import type { Config } from '../config';
 import { NO_PASSWORD } from '../auth/crypto';
 import { createInvite } from '../services/invites';
@@ -28,6 +28,8 @@ export interface TenantStart {
   planId?: string | null;
   /** Written into the audit row: 'platform' (CLI), 'signup' (self-signup), 'activation' (billing:activate). */
   via?: string;
+  /** D-149: the signup language; the company default and the first Admin's language. */
+  language?: Language;
 }
 
 export interface CreatedTenant {
@@ -86,6 +88,7 @@ export async function createTenantInTx(
       status: start.status ?? 'trial',
       trial_ends_at: start.trialEndsAt ?? null,
       plan_id: start.planId ?? null,
+      default_language: start.language ?? 'en',
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -102,6 +105,7 @@ export async function createTenantInTx(
       full_name: input.adminName.trim() || adminEmail.data,
       password_hash: NO_PASSWORD,
       role_id: adminRoleId,
+      language: start.language ?? 'en',
     })
     .returning('id')
     .executeTakeFirstOrThrow();

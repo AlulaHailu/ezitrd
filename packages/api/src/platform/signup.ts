@@ -263,7 +263,7 @@ export async function confirmSignup(
         adminEmail: row.email,
         adminName: row.full_name,
       },
-      { status: 'trial', trialEndsAt, via: 'signup' },
+      { status: 'trial', trialEndsAt, via: 'signup', language: row.language === 'am' ? 'am' : 'en' },
     );
     await trx
       .updateTable('pending_signup')
@@ -360,7 +360,12 @@ export async function activatePlan(
           adminEmail: held.email,
           adminName: held.full_name,
         },
-        { status: 'active', planId: price.id, via: 'activation' },
+        {
+          status: 'active',
+          planId: price.id,
+          via: 'activation',
+          language: held.language === 'am' ? 'am' : 'en',
+        },
       );
       await trx
         .updateTable('pending_signup')

@@ -133,6 +133,12 @@ export const userRoutes: RouteDef[] = [
         .executeTakeFirst();
       if (exists) throw conflict('A user with this email already exists in this workspace.');
 
+      // D-149: new users start in the company's default language (from the signup language).
+      const { default_language } = await trx
+        .selectFrom('tenant')
+        .select('default_language')
+        .where('id', '=', tenant.id)
+        .executeTakeFirstOrThrow();
       const created = await trx
         .insertInto('app_user')
         .values({
@@ -142,6 +148,7 @@ export const userRoutes: RouteDef[] = [
           phone: body.phone ?? null,
           password_hash: NO_PASSWORD,
           role_id: role.id,
+          language: default_language,
         })
         .returning('id')
         .executeTakeFirstOrThrow();

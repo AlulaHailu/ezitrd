@@ -3,9 +3,15 @@
 import { createHash } from 'node:crypto';
 import type { TenantTx } from '@ezitrd/db';
 import sharp from 'sharp';
-import { updateBrandingBody, updatePreferencesBody, type CalendarPref } from '@ezitrd/shared';
-import { badRequest, notFound } from '../http/errors';
+import {
+  updateBrandingBody,
+  updateLanguageBody,
+  updatePreferencesBody,
+  type CalendarPref,
+} from '@ezitrd/shared';
+import { badRequest, HttpError, notFound } from '../http/errors';
 import { route, type RouteDef } from '../http/route';
+import { offeredLanguages, screenLanguage } from '../services/language';
 import {
   deleteOtherTenantFiles,
   getTenantFile,
@@ -43,8 +49,9 @@ export const settingsRoutes: RouteDef[] = [
     method: 'GET',
     url: '/api/public/branding',
     auth: 'public',
-    async handler({ tenant }) {
-      return brandingOf(tenant);
+    async handler({ tenant, deps }) {
+      // D-149: the sign-in pages show the language switch only when Amharic is offered.
+      return { ...brandingOf(tenant), languages: offeredLanguages(deps.config) };
     },
   }),
 
@@ -206,12 +213,20 @@ export const settingsRoutes: RouteDef[] = [
     url: '/api/me',
     auth: 'user',
     permission: 'signed-in',
-    async handler({ user, tenant, trx }) {
+    async handler({ user, tenant, trx, deps }) {
       const u = user!;
+      const row = await trx
+        .selectFrom('app_user')
+        .select('language')
+        .where('tenant_id', '=', tenant.id)
+        .where('id', '=', u.id)
+        .executeTakeFirstOrThrow();
       return {
         /** D-42: when false, the web app shows no tax fields, columns or menus at all. */
         taxEnabled: await taxEnabled(trx, tenant.id),
         calendar: await calendarPref(trx, tenant.id),
+        language: screenLanguage(row.language, deps.config),
+        languages: offeredLanguages(deps.config),
         user: {
           id: u.id,
           email: u.email,
@@ -221,6 +236,44 @@ export const settingsRoutes: RouteDef[] = [
         permissions: [...u.permissions].sort(),
         tenant: { subdomain: tenant.subdomain, ...brandingOf(tenant) },
       };
+    },
+  }),
+
+  // D-149: every signed-in user picks their own language. Only their own row: no user id is taken from the client.
+  route({
+    method: 'PATCH',
+    url: '/api/me/language',
+    auth: 'user',
+    permission: 'signed-in',
+    body: updateLanguageBody,
+    async handler(ctx) {
+      const { trx, tenant, body, deps } = ctx;
+      const userId = ctx.user!.id;
+      if (!offeredLanguages(deps.config).includes(body.language)) {
+        throw new HttpError(400, 'LANGUAGE_NOT_AVAILABLE', 'This language is not available yet.');
+      }
+      const before = await trx
+        .selectFrom('app_user')
+        .select('language')
+        .where('tenant_id', '=', tenant.id)
+        .where('id', '=', userId)
+        .executeTakeFirstOrThrow();
+      if (before.language !== body.language) {
+        await trx
+          .updateTable('app_user')
+          .set({ language: body.language })
+          .where('tenant_id', '=', tenant.id)
+          .where('id', '=', userId)
+          .execute();
+        await ctx.audit({
+          action: 'user.language_update',
+          entityType: 'app_user',
+          entityId: userId,
+          before: { language: before.language },
+          after: { language: body.language },
+        });
+      }
+      return { language: body.language };
     },
   }),
 ];

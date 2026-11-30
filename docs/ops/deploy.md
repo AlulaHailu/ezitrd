@@ -12,7 +12,8 @@ Two targets; the owner chose A on the **Pro app** (512 MiB, D-136, 2026-11-26). 
 3. **Subdomains.** Each business is `<name>.ezitrd.com`. A needs Alet's app platform to accept a wildcard custom
    domain `*.ezitrd.com` with HTTPS; not stated on their site. Fallback: one custom domain per business, added by
    hand (fine for 2–3 businesses).
-4. **Email** (B4): a sending account (owner), then the SMTP settings below.
+4. **Email** (B4): a sending account (owner), DNS records, then the SMTP settings below; steps and the check in
+   `docs/ops/email.md` (`pnpm mail:check`).
 
 ## Environment (both targets)
 Put these in the host's secret settings (A) or `/srv/ezitrd/.env`, mode 600 (B). Never in git.
@@ -27,7 +28,7 @@ Put these in the host's secret settings (A) or `/srv/ezitrd/.env`, mode 600 (B).
 | `BASE_DOMAIN` | `ezitrd.com` |
 | `PUBLIC_WEB_URL_TEMPLATE` | `https://{subdomain}.ezitrd.com` |
 | `TRUSTED_PROXY_HOPS` | number of proxies in front that append to `X-Forwarded-For` (B: 1 for Caddy; A: ask Alet, D-129) |
-| `MAIL_TRANSPORT=smtp`, `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | sending service. With a user set, TLS is required before the password is sent (D-134). Port 465: add `SMTP_SECURE=true`. |
+| `MAIL_TRANSPORT=smtp`, `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `MAIL_REPLY_TO` | sending service (`docs/ops/email.md`). With a user set, TLS is required before the password is sent (D-134). Port 465: add `SMTP_SECURE=true`. `MAIL_REPLY_TO=support@ezitrd.com` (D-148). |
 | `OPS_ALERT_EMAIL`, `OPS_DB_LIMIT_MB`, `BACKUP_DIR` | monitoring (below) |
 | Object storage (5 GB, D-136) | bucket + access key for backup copies; used by the backup job's copy step (rclone), not by the app |
 | `PORT` | where Next.js listens (default 3000) |
@@ -48,6 +49,8 @@ missing setting, when: `BASE_DOMAIN` is localhost; `PUBLIC_WEB_URL_TEMPLATE` is 
 `MAIL_TRANSPORT` is not `smtp`; `SMTP_HOST` is local; `SMTP_USER`/`SMTP_PASSWORD` are empty; `MAIL_FROM` is a
 `.local` address; `COOKIE_SECURE=false`; `JWT_SECRET` is shorter than 48 characters. Check the first start's log.
 `ALLOW_LOCAL_SETTINGS=true` (browser tests, local load check) is refused on any real domain.
+
+**Amharic (D-149).** `AMHARIC_UI=off` (default) on the server until the Amharic texts have been reviewed (Q22); `on` shows the EN / አማ switch.
 
 **Commands run from the owner's PC against the live database** (`db:migrate`, `tenant:create`, `ops:check`) must
 use the production settings, not the dev `.env`: keep them in a separate file (e.g. `C:\ezitrd-prod\.env`, never in

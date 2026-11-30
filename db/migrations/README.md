@@ -25,6 +25,7 @@ PostgreSQL 16 (15 is the minimum: the reconciliation view uses `security_invoker
 | `0018_tenant_files.sql` | migrator | `tenant_file` (uploaded logos in the database, `tenant_id` + RLS; app SELECT/INSERT/DELETE); clears `logo_path` of logos that were only on disk (D-135) |
 | `0019_insight.sql` | migrator | Phase 5: `notification.resolved_at/updated_at` (reminder episodes, dedupe unique among open rows only), `notification_read` (read per user), `notification_digest` (one digest per user per day), app DELETE on `idempotency_key` (24 h purge) (D-137, D-138, D-140) |
 | `0020_self_signup.sql` | migrator | Self-signup (D-147): `pending_signup` loses `password_hash`, gains phone, language, `plan_code`/`billing_period` (NULL = trial), `email_confirmed_at`, `created_tenant_id`, stricter address rule; `plan.price_yearly` and the starter/business plans |
+| `0021_language.sql` | migrator | Amharic UI step 1 (D-149): `app_user.language` (per user) and `tenant.default_language` (new users start with it; from the signup language), both `en`/`am`. Backfill of Amharic signups runs as `ezitrd_platform` (as in 0017). |
 | `../seed/reserved_subdomains.sql` | platform | subdomains tenants cannot claim |
 | `../tests/rls_smoke.sql` | superuser | database-level isolation smoke test (fresh DB only) |
 

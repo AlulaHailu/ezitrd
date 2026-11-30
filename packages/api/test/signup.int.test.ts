@@ -98,6 +98,24 @@ describe('trial signup', () => {
     expect((await confirm(signupToken)).statusCode).toBe(410);
   });
 
+  it('signed up in Amharic: the workspace and its Admin start in Amharic (D-149); English stays English', async () => {
+    const langOf = async (subdomain: string) =>
+      await env.platform
+        .selectFrom('tenant as t')
+        .innerJoin('app_user as u', 'u.tenant_id', 't.id')
+        .select(['t.default_language', 'u.language'])
+        .where('t.subdomain', '=', subdomain)
+        .executeTakeFirstOrThrow();
+    const am = form({ language: 'am' });
+    expect((await signup(am)).statusCode).toBe(202);
+    expect((await confirm(tokenFromMail(env.mailer, am.email))).statusCode).toBe(200);
+    expect(await langOf(am.workspace)).toEqual({ default_language: 'am', language: 'am' });
+    const en = form();
+    await signup(en);
+    await confirm(tokenFromMail(env.mailer, en.email));
+    expect(await langOf(en.workspace)).toEqual({ default_language: 'en', language: 'en' });
+  });
+
   it('a confirmation link cannot be used twice', async () => {
     const f = form();
     await signup(f);

@@ -6,6 +6,8 @@
 // or 12 September when the Ethiopian year that just ended was a leap year (the one before a Gregorian leap year).
 // Day counts are small integers, so plain JS numbers are exact here (the no-floats rule is about money/qty).
 
+import type { Language } from './i18n';
+
 export interface EthiopianDate {
   year: number;
   month: number; // 1..13 (13 = Pagume)
@@ -27,6 +29,27 @@ export const ETHIOPIAN_MONTHS = [
   'Nehase',
   'Pagume',
 ] as const;
+
+/** D-149: the same months in Amharic (Ethiopic letters). DRAFT, part of the native review (Q22). */
+export const ETHIOPIAN_MONTHS_AM = [
+  'መስከረም',
+  'ጥቅምት',
+  'ኅዳር',
+  'ታኅሣሥ',
+  'ጥር',
+  'የካቲት',
+  'መጋቢት',
+  'ሚያዝያ',
+  'ግንቦት',
+  'ሰኔ',
+  'ሐምሌ',
+  'ነሐሴ',
+  'ጳጉሜ',
+] as const;
+
+/** Month names for a language (1 = Meskerem ... 13 = Pagume, at index month - 1). */
+export const ethiopianMonthNames = (lang: Language = 'en'): readonly string[] =>
+  lang === 'am' ? ETHIOPIAN_MONTHS_AM : ETHIOPIAN_MONTHS;
 
 const ETHIOPIC_EPOCH = 1723856; // JDN offset of the Amete Mihret era (Beyene-Kudlek)
 
@@ -104,8 +127,8 @@ export function toGregorian(e: EthiopianDate): string {
   return jdnToGregorian(ethiopianToJdn(e));
 }
 
-/** '2024-09-11' -> 'Meskerem 1, 2017' (English UI, D-04). */
-export function formatEthiopian(isoDate: string): string {
+/** '2024-09-11' -> 'Meskerem 1, 2017'; in Amharic 'መስከረም 1, 2017' (ordinary digits, D-149). */
+export function formatEthiopian(isoDate: string, lang: Language = 'en'): string {
   const e = toEthiopian(isoDate);
-  return `${ETHIOPIAN_MONTHS[e.month - 1]} ${e.day}, ${e.year}`;
+  return `${ethiopianMonthNames(lang)[e.month - 1]} ${e.day}, ${e.year}`;
 }

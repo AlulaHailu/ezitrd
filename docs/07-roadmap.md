@@ -46,7 +46,7 @@ Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain: **`ezi
 **Status (session 22, 2026-11-26):** built locally; nothing tried on a server yet.
 - B2: `docs/ops/deploy.md` (Alet app + managed DB, VPS fallback with systemd + Caddy). Blockers listed there: DB roles on managed PostgreSQL, ~~logos on disk~~ (done: logos in the database, D-135), wildcard subdomain on the app platform.
 - B3: `pnpm db:backup`, `pnpm db:restore-drill` (D-132); drill passed on the dev database (`docs/ops/backup-restore.md`). Server drill still required before the first business.
-- B4: SMTP login + TLS settings (D-134); account still with the owner.
+- B4: SMTP login + TLS settings (D-134); Reply-To, SMTP timeouts, `pnpm mail:check` (settings, SPF/DKIM/DMARC/MX, SMTP login, test emails) and setup steps `docs/ops/email.md` (D-148). Still to do: owner opens the sending account (recommended: Brevo free) and mailboxes for support@/sales@, adds the DNS records; then Claude runs `pnpm mail:check` to Gmail, ethionet.et and Yahoo/Outlook and records the result.
 - B5: `/health/db`, `pnpm ops:check --alert` (D-133).
 - B6: run locally (`docs/ops/load-check.md`): 2 tenants × 5–10 users, p95 ≤ 151 ms, no wrong answers, peak 232 MB working set. Seed script `scripts/load-seed.ts`. **The server run is still to do.**
 - B7: done, test first (D-131).
@@ -66,8 +66,11 @@ Owner answers (2026-11-25): hosting provider **Alet** (Ethiopia); domain: **`ezi
 
 **Status (session 27, 2026-11-30):** owner changed D-70: self-signup now. Built (D-147): landing site on ezitrd.com (English/Amharic, self-hosted fonts), signup with email confirmation, 30-day trial or pay first, manual activation `pnpm billing:activate`, trial end -> read-only job, find my workspace. Still to build: Chapa payment, "first 100" price lock, trial-ending email, subscription expiry, plan limits (Q4/Q19), legal pages, CAPTCHA if abused.
 
+## Amharic UI (D-149)
+Owner asked 2026-12-01. Plan and steps 0–6: `docs/plans/amharic.md` (ESTIMATED 5–7 sessions + native reviewer). Recommended order: steps 1–3 (plumbing, move screen text into the dictionary, server text) soon, since they change nothing visible; Amharic text and switch-on after the review (Q22).
+
 ## Later
-POS/touch sales, Amharic UI, barcode scanning, customer portal, dated price lists, multi-currency sales, bank/cash accounts and light accounting, expiry/serial tracking, mobile app.
+POS/touch sales, barcode scanning, customer portal, dated price lists, multi-currency sales, bank/cash accounts and light accounting, expiry/serial tracking, mobile app.
 
 ## Definition of done (every task)
 Typed; validated (zod); permission-checked; audited where it changes data; covered by tenancy + role tests; migrations forward-only; docs updated (`02-decisions.md`, `CLAUDE.md` commands); no money/qty floats; no hardcoded tax rate.

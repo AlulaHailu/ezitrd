@@ -24,6 +24,8 @@ const schema = z.object({
   /** B5: database size limit of the plan in MB (Alet managed PostgreSQL Pro = 5 GiB); warn at 80 %. */
   OPS_DB_LIMIT_MB: z.coerce.number().int().min(1).default(5120),
   MAIL_FROM: z.string().default('EziTrd <no-reply@ezitrd.local>'),
+  /** B4 (D-148): where replies to our emails go (e.g. support@ezitrd.com). Empty = no Reply-To header. */
+  MAIL_REPLY_TO: z.string().default(''),
   /** Links in emails. {subdomain} is replaced with the tenant's subdomain. */
   PUBLIC_WEB_URL_TEMPLATE: z.string().default('http://{subdomain}.localhost:3000'),
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
@@ -37,11 +39,14 @@ const schema = z.object({
   /** D-145: a production build on this PC (browser tests, load check) may use localhost, http links and console
    *  mail. Refused on a real domain, so it can never switch the production check off on the server. */
   ALLOW_LOCAL_SETTINGS: z.enum(['true', 'false']).default('false'),
+  /** D-149: offer Amharic on the screens. Off until a native speaker has reviewed the Amharic texts (Q22). */
+  AMHARIC_UI: z.enum(['on', 'off']).default('off'),
 });
 
 type Env = z.infer<typeof schema>;
 
-const isLocalHost = (host: string) => host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local');
+const isLocalHost = (host: string) =>
+  host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local');
 
 /** D-145: settings a production server must have. A forgotten variable would otherwise fall back to a dev default
  *  and only show later: email links to localhost, invites that stay in the log, no business found at all. */
@@ -50,7 +55,9 @@ function productionProblems(e: Env): string[] {
   if (e.ALLOW_LOCAL_SETTINGS === 'true') {
     return isLocalHost(domain)
       ? []
-      : [`ALLOW_LOCAL_SETTINGS=true is only for a production build on this PC (BASE_DOMAIN=localhost), not ${domain}`];
+      : [
+          `ALLOW_LOCAL_SETTINGS=true is only for a production build on this PC (BASE_DOMAIN=localhost), not ${domain}`,
+        ];
   }
   const p: string[] = [];
   if (isLocalHost(domain)) p.push(`BASE_DOMAIN must be the real domain (e.g. ezitrd.com), not ${domain}`);
@@ -59,12 +66,16 @@ function productionProblems(e: Env): string[] {
   if (!t.includes('{subdomain}')) p.push('PUBLIC_WEB_URL_TEMPLATE must contain {subdomain}');
   else if (!t.toLowerCase().includes(`{subdomain}.${domain}`))
     p.push(`PUBLIC_WEB_URL_TEMPLATE must point at {subdomain}.${domain} (BASE_DOMAIN), now ${t}`);
-  if (e.MAIL_TRANSPORT !== 'smtp') p.push('MAIL_TRANSPORT must be smtp (console only writes emails to the log)');
-  if (isLocalHost(e.SMTP_HOST.toLowerCase())) p.push(`SMTP_HOST must be the sending service, not ${e.SMTP_HOST}`);
-  if (!e.SMTP_USER || !e.SMTP_PASSWORD) p.push('SMTP_USER and SMTP_PASSWORD must be set (the sending service login)');
+  if (e.MAIL_TRANSPORT !== 'smtp')
+    p.push('MAIL_TRANSPORT must be smtp (console only writes emails to the log)');
+  if (isLocalHost(e.SMTP_HOST.toLowerCase()))
+    p.push(`SMTP_HOST must be the sending service, not ${e.SMTP_HOST}`);
+  if (!e.SMTP_USER || !e.SMTP_PASSWORD)
+    p.push('SMTP_USER and SMTP_PASSWORD must be set (the sending service login)');
   if (/@[^>\s]*\.(local|localhost)>?$/i.test(e.MAIL_FROM.trim()))
     p.push(`MAIL_FROM must be an address on the real domain, not ${e.MAIL_FROM}`);
-  if (e.COOKIE_SECURE === 'false') p.push('COOKIE_SECURE=false is not allowed in production (cookies over HTTPS only)');
+  if (e.COOKIE_SECURE === 'false')
+    p.push('COOKIE_SECURE=false is not allowed in production (cookies over HTTPS only)');
   if (e.JWT_SECRET.length < 48) p.push('JWT_SECRET must be at least 48 characters (openssl rand -base64 48)');
   return p;
 }
@@ -81,6 +92,7 @@ export type Config = {
     host: string;
     port: number;
     from: string;
+    replyTo: string;
     user: string;
     password: string;
     secure: boolean;
@@ -96,6 +108,8 @@ export type Config = {
   refreshBackstopHours: number;
   resetTokenTtlMin: number;
   inviteTokenTtlHours: number;
+  /** D-149: Amharic may be chosen (AMHARIC_UI=on). */
+  amharicUi: boolean;
 };
 
 export function loadConfig(overrides: Record<string, string | undefined> = {}): Config {
@@ -104,7 +118,9 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
   if (e.NODE_ENV === 'production') {
     const problems = productionProblems(e);
     if (problems.length > 0) {
-      throw new Error(`Production settings are incomplete; the server will not start:\n- ${problems.join('\n- ')}`);
+      throw new Error(
+        `Production settings are incomplete; the server will not start:\n- ${problems.join('\n- ')}`,
+      );
     }
   }
   return {
@@ -119,6 +135,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
       host: e.SMTP_HOST,
       port: e.SMTP_PORT,
       from: e.MAIL_FROM,
+      replyTo: e.MAIL_REPLY_TO.trim(),
       user: e.SMTP_USER,
       password: e.SMTP_PASSWORD,
       secure: e.SMTP_SECURE === 'true',
@@ -136,6 +153,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     refreshBackstopHours: 24,
     resetTokenTtlMin: 30, // docs/05 §2
     inviteTokenTtlHours: 72, // PROPOSED
+    amharicUi: e.AMHARIC_UI === 'on',
   };
 }
 

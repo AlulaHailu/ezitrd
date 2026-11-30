@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { IdleGuard } from '@/components/IdleGuard';
 import { api, setIdleHandler } from '@/lib/api';
 import { useBranding } from '@/lib/branding';
+import { LanguageSwitch } from '@/lib/i18n';
 import { safeNext, signOutIdle } from '@/lib/idle';
 import { useSession } from '@/lib/session';
 import { NOTIFICATIONS_CHANGED } from '@/lib/notifications';
@@ -162,6 +163,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <a className="bell" href="/notifications" aria-label={`Reminders, ${unread} unread`}>
               Reminders{unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
             </a>
+            <LanguageSwitch languages={session.languages} />
             <span className="pill mute">{session.user.role.name}</span>
             <button className="btn small" onClick={() => void signOut().then(() => router.replace('/login'))}>
               Sign out

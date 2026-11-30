@@ -47,6 +47,7 @@ export interface AppUser {
   full_name: string;
   id: Generated<string>;
   is_active: Generated<boolean>;
+  language: Generated<string>;
   last_login_at: Timestamp | null;
   locked_until: Timestamp | null;
   must_change_password: Generated<boolean>;
@@ -703,6 +704,7 @@ export interface Tenant {
   closed_at: Timestamp | null;
   company_name: string;
   created_at: Generated<Timestamp>;
+  default_language: Generated<string>;
   id: Generated<string>;
   logo_path: string | null;
   period_locked_until: string | null;

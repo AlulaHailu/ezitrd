@@ -17,9 +17,20 @@ html,
 body {
   margin: 0;
 }
+/* D-149: Amharic letters. Self-hosted (CSP font-src 'self'), same file as the landing site; unicode-range means
+   the browser downloads it only when Ethiopic letters are on the screen (also Amharic item names in English). */
+@font-face {
+  font-family: 'Noto Sans Ethiopic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('/site/fonts/noto-sans-ethiopic.woff2') format('woff2');
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E;
+}
 body {
   font-family:
     'Inter',
+    'Noto Sans Ethiopic',
     system-ui,
     -apple-system,
     'Segoe UI',
@@ -346,6 +357,7 @@ select.in[multiple] {
   object-fit: contain;
 }
 .split-form {
+  position: relative;
   flex: 1 1 420px;
   display: flex;
   align-items: center;
@@ -1138,4 +1150,16 @@ details.as-table summary {
 .line-hint.short {
   color: #a32d2d;
   font-weight: 500;
+}
+
+/* D-149: EN / አማ switch (header and sign-in pages; only when Amharic is offered). */
+.lang-switch {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.split-form > .lang-switch {
+  position: absolute;
+  top: 16px;
+  right: 24px;
 }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { FormCheck } from '@/components/FormCheck';
 import { ConfirmProvider } from '@/lib/confirm';
+import { LanguageProvider } from '@/lib/i18n';
 import { SessionProvider } from '@/lib/session';
 import './globals.css';
 
@@ -16,8 +17,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <SessionProvider>
           {/* In-app confirmation box and form messages instead of browser pop-ups (D-144). */}
-          <ConfirmProvider>{children}</ConfirmProvider>
-          <FormCheck />
+          {/* D-149: screen language (user's choice; before sign-in the cookie). */}
+          <LanguageProvider>
+            <ConfirmProvider>{children}</ConfirmProvider>
+            <FormCheck />
+          </LanguageProvider>
         </SessionProvider>
       </body>
     </html>

@@ -7,12 +7,14 @@
 // Times stay on the international 24-hour clock (no Ethiopian 6-hour offset) - D-110.
 import {
   daysInEthiopianMonth,
-  ETHIOPIAN_MONTHS,
+  ethiopianMonthNames,
   formatEthiopian,
   toEthiopian,
   toGregorian,
+  type Language,
 } from '@ezitrd/shared';
 import { useEffect, useState } from 'react';
+import { useLanguage } from './i18n';
 import { useSession } from './session';
 
 export type Calendar = 'gregorian' | 'ethiopian';
@@ -28,23 +30,25 @@ function localIsoDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** 'YYYY-MM-DD' (or a full timestamp) -> text in the chosen calendar. Empty -> '—'. */
-export function fmtDate(value: string | null | undefined, cal: Calendar): string {
+/** 'YYYY-MM-DD' (or a full timestamp) -> text in the chosen calendar. Empty -> '—'.
+ *  D-149: Ethiopian month names follow the screen language; Gregorian dates stay 'YYYY-MM-DD' in both. */
+export function fmtDate(value: string | null | undefined, cal: Calendar, lang: Language = 'en'): string {
   if (!value) return '—';
   const iso = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : localIsoDate(new Date(value));
-  return cal === 'ethiopian' ? formatEthiopian(iso) : iso;
+  return cal === 'ethiopian' ? formatEthiopian(iso, lang) : iso;
 }
 
 /** A timestamp -> 'date HH:MM' in the browser's time zone, the date in the chosen calendar. */
-export function fmtDateTime(value: string | null | undefined, cal: Calendar): string {
+export function fmtDateTime(value: string | null | undefined, cal: Calendar, lang: Language = 'en'): string {
   if (!value) return '—';
   const d = new Date(value);
-  return `${fmtDate(localIsoDate(d), cal)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${fmtDate(localIsoDate(d), cal, lang)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function DateText({ value, time = false }: { value: string | null | undefined; time?: boolean }) {
   const cal = useCalendar();
-  return <>{time ? fmtDateTime(value, cal) : fmtDate(value, cal)}</>;
+  const { language } = useLanguage();
+  return <>{time ? fmtDateTime(value, cal, language) : fmtDate(value, cal, language)}</>;
 }
 
 interface DateInputProps {
@@ -97,6 +101,7 @@ function isoOf(p: Parts): string {
 }
 
 function EthiopianDateInput({ value, onChange, label, required, small }: DateInputProps) {
+  const monthNames = ethiopianMonthNames(useLanguage().language);
   const [parts, setParts] = useState<Parts>(() => partsOf(value));
   // The screen may replace the value (a document loads, "today" is filled in): follow it. While the user is
   // half-way through choosing (value '' and some lists set) nothing changes.
@@ -151,7 +156,7 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
           onChange={(e) => set('m', e.target.value)}
         >
           <option value="">Month</option>
-          {ETHIOPIAN_MONTHS.map((name, i) => (
+          {monthNames.map((name, i) => (
             <option key={name} value={String(i + 1)}>
               {name}
             </option>

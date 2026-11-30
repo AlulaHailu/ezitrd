@@ -2,6 +2,7 @@
 // The split sign-in layout from docs/mockups-source/Main.dc.html: tenant brand panel left, form right.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useBranding } from '@/lib/branding';
+import { LanguageSwitch } from '@/lib/i18n';
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   const { branding, notFound } = useBranding();
@@ -53,7 +54,10 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           )}
         </div>
       </div>
-      <div className="split-form">{children}</div>
+      <div className="split-form">
+        <LanguageSwitch languages={branding?.languages} />
+        {children}
+      </div>
     </div>
   );
 }
