@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { DateInput, DateText } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 type Tab = 'fast' | 'abc' | 'slow';
 interface ItemRef {
@@ -133,13 +134,13 @@ export default function ReportsPage() {
   const cost = can('reports.cost_margin');
   return (
     <div className="stack">
-      <h1>Reports</h1>
+      <h1>{t('common.reports')}</h1>
       <div className="tabs" role="tablist">
         {(
           [
-            ['fast', 'Fast movers'],
-            ['abc', 'ABC classification'],
-            ['slow', 'Slow and dead stock'],
+            ['fast', t('reports.list.fastMovers')],
+            ['abc', t('reports.list.abcClassification')],
+            ['slow', t('reports.list.slowAndDeadStock')],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -157,14 +158,14 @@ export default function ReportsPage() {
       <div className="card stack">
         <div className="row">
           {stores.length > 1 && (
-            <Field label="Store" grow={false} width={200}>
+            <Field label={t('common.store')} grow={false} width={200}>
               <select
                 className="in"
                 value={storeId}
                 onChange={(e) => setStoreId(e.target.value)}
-                aria-label="Store"
+                aria-label={t('common.store')}
               >
-                <option value="">All stores</option>
+                <option value="">{t('reports.list.allStores')}</option>
                 {stores.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -175,16 +176,16 @@ export default function ReportsPage() {
           )}
           {tab !== 'slow' ? (
             <>
-              <Field label="From" grow={false} width={200}>
-                <DateInput label="From" value={from} onChange={setFrom} />
+              <Field label={t('common.from')} grow={false} width={200}>
+                <DateInput label={t('common.from')} value={from} onChange={setFrom} />
               </Field>
-              <Field label="To" grow={false} width={200}>
-                <DateInput label="To" value={to} onChange={setTo} />
+              <Field label={t('common.to')} grow={false} width={200}>
+                <DateInput label={t('common.to')} value={to} onChange={setTo} />
               </Field>
             </>
           ) : (
             <>
-              <Field label="Slow after (days without a sale)" grow={false} width={240}>
+              <Field label={t('reports.list.slowAfterDaysWithoutA')} grow={false} width={240}>
                 <input
                   className="in"
                   inputMode="numeric"
@@ -192,7 +193,7 @@ export default function ReportsPage() {
                   onChange={(e) => setSlowDays(e.target.value.replace(/\D/g, ''))}
                 />
               </Field>
-              <Field label="Dead after (days)" grow={false} width={180}>
+              <Field label={t('reports.list.deadAfterDays')} grow={false} width={180}>
                 <input
                   className="in"
                   inputMode="numeric"
@@ -207,23 +208,22 @@ export default function ReportsPage() {
         {tab === 'fast' && fast && (
           <>
             <p className="muted" style={{ margin: 0 }}>
-              Sold minus returned over {fast.days} days. Days of cover = how long the stock on hand lasts at
-              this pace.
+              {t('reports.list.soldMinusReturnedOverDays', { days: fast.days })}
             </p>
             <div className="tbl-wrap">
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Item</th>
-                    <th className="num">Sold</th>
-                    <th className="num">Returned</th>
-                    <th className="num">Net</th>
-                    <th className="num">Per day</th>
-                    <th className="num">Revenue (ETB)</th>
-                    {cost && <th className="num">Cost (ETB)</th>}
-                    {cost && <th className="num">Margin (ETB)</th>}
-                    <th className="num">On hand</th>
-                    <th className="num">Days of cover</th>
+                    <th>{t('common.item')}</th>
+                    <th className="num">{t('reports.list.sold')}</th>
+                    <th className="num">{t('reports.list.returned')}</th>
+                    <th className="num">{t('reports.list.net')}</th>
+                    <th className="num">{t('reports.list.perDay')}</th>
+                    <th className="num">{t('reports.list.revenueEtb')}</th>
+                    {cost && <th className="num">{t('reports.list.costEtb')}</th>}
+                    {cost && <th className="num">{t('reports.list.marginEtb')}</th>}
+                    <th className="num">{t('common.onHand')}</th>
+                    <th className="num">{t('reports.list.daysOfCover')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -248,7 +248,7 @@ export default function ReportsPage() {
                   {fast.rows.length === 0 && (
                     <tr>
                       <td colSpan={10} className="muted">
-                        No sales in this period.
+                        {t('reports.list.noSalesInThisPeriod')}
                       </td>
                     </tr>
                   )}
@@ -261,20 +261,25 @@ export default function ReportsPage() {
         {tab === 'abc' && abc && (
           <>
             <p className="muted" style={{ margin: 0 }}>
-              Items ranked by revenue. A = the items that bring the first {abc.thresholds.A} % of revenue, B =
-              up to {abc.thresholds.B} %, C = the rest. Total {fmtMoney(abc.total)} ETB · A {abc.counts.A} · B{' '}
-              {abc.counts.B} · C {abc.counts.C} items.
+              {t('reports.list.itemsRankedByRevenueA', {
+                A: abc.thresholds.A,
+                B: abc.thresholds.B,
+                total: fmtMoney(abc.total),
+                A2: abc.counts.A,
+                B2: abc.counts.B,
+                C: abc.counts.C,
+              })}
             </p>
             <div className="tbl-wrap">
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Class</th>
-                    <th>Item</th>
-                    <th className="num">Net quantity</th>
-                    <th className="num">Revenue (ETB)</th>
-                    <th className="num">Share</th>
-                    <th className="num">Cumulative</th>
+                    <th>{t('reports.list.class')}</th>
+                    <th>{t('common.item')}</th>
+                    <th className="num">{t('reports.list.netQuantity')}</th>
+                    <th className="num">{t('reports.list.revenueEtb')}</th>
+                    <th className="num">{t('reports.list.share')}</th>
+                    <th className="num">{t('reports.list.cumulative')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -295,7 +300,7 @@ export default function ReportsPage() {
                   {abc.rows.length === 0 && (
                     <tr>
                       <td colSpan={6} className="muted">
-                        No sales in this period.
+                        {t('reports.list.noSalesInThisPeriod')}
                       </td>
                     </tr>
                   )}
@@ -308,24 +313,30 @@ export default function ReportsPage() {
         {tab === 'slow' && slow && (
           <>
             <p className="muted" style={{ margin: 0 }}>
-              Items with stock and no sale for {slow.slowDays}+ days (slow) or {slow.deadDays}+ days (dead),
-              counted from the later of the last sale and the oldest stock on hand. {slow.counts.slow} slow,{' '}
-              {slow.counts.dead} dead
-              {slow.totals &&
-                ` · tied up: ${fmtMoney(slow.totals.slowValue)} ETB slow, ${fmtMoney(slow.totals.deadValue)} ETB dead`}
-              .
+              {t('reports.list.itemsWithStockAndNo', {
+                slowDays: slow.slowDays,
+                deadDays: slow.deadDays,
+                slow: slow.counts.slow,
+                dead: slow.counts.dead,
+                v:
+                  slow.totals &&
+                  t('reports.list.tiedUpEtbSlowEtb', {
+                    slowValue: fmtMoney(slow.totals.slowValue),
+                    deadValue: fmtMoney(slow.totals.deadValue),
+                  }),
+              })}
             </p>
             <div className="tbl-wrap">
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Item</th>
+                    <th>{t('common.item')}</th>
                     <th></th>
-                    <th className="num">Days without a sale</th>
-                    <th>Last sale</th>
-                    <th>Oldest stock</th>
-                    <th className="num">On hand</th>
-                    {cost && <th className="num">Value (ETB)</th>}
+                    <th className="num">{t('reports.list.daysWithoutASale')}</th>
+                    <th>{t('reports.list.lastSale')}</th>
+                    <th>{t('reports.list.oldestStock')}</th>
+                    <th className="num">{t('common.onHand')}</th>
+                    {cost && <th className="num">{t('common.valueEtb')}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -336,11 +347,13 @@ export default function ReportsPage() {
                       </td>
                       <td>
                         <span className={`pill ${r.status === 'dead' ? 'bad' : 'warn'}`}>
-                          {r.status === 'dead' ? 'Dead' : 'Slow'}
+                          {r.status === 'dead' ? t('reports.list.dead') : t('reports.list.slow')}
                         </span>
                       </td>
                       <td className="num">{r.daysIdle}</td>
-                      <td>{r.lastSaleDate ? <DateText value={r.lastSaleDate} /> : 'Never sold'}</td>
+                      <td>
+                        {r.lastSaleDate ? <DateText value={r.lastSaleDate} /> : t('reports.list.neverSold')}
+                      </td>
                       <td>
                         <DateText value={r.oldestStockDate} />
                       </td>
@@ -351,7 +364,7 @@ export default function ReportsPage() {
                   {slow.rows.length === 0 && (
                     <tr>
                       <td colSpan={7} className="muted">
-                        No slow or dead stock.
+                        {t('reports.list.noSlowOrDeadStock')}
                       </td>
                     </tr>
                   )}

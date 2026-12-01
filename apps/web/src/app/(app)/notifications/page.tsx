@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { DateText } from '@/lib/dates';
 import { NOTIFICATIONS_CHANGED } from '@/lib/notifications';
 import { Alerts, errorText, useAction } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 interface Notification {
   id: string;
@@ -27,7 +28,12 @@ const LINKS: Record<string, (id: string) => string> = {
   item: (id) => `/items/${id}`,
 };
 const SEVERITY_PILL = { critical: 'bad', warning: 'warn', info: 'info' } as const;
-const SEVERITY_LABEL = { critical: 'Urgent', warning: 'Attention', info: 'Coming up' } as const;
+const SEVERITY_LABEL = () =>
+  ({
+    critical: t('notifications.list.urgent'),
+    warning: t('notifications.list.attention'),
+    info: t('notifications.list.comingUp'),
+  }) as const;
 
 export default function NotificationsPage() {
   const act = useAction();
@@ -53,30 +59,32 @@ export default function NotificationsPage() {
   return (
     <div className="stack">
       <div className="head">
-        <h1>Reminders</h1>
+        <h1>{t('common.reminders')}</h1>
         <div className="row" style={{ alignItems: 'center' }}>
           <label className="check">
             <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
-            Unread only
+            {t('notifications.list.unreadOnly')}
           </label>
           <button
             className="btn"
             disabled={act.busy || unread === 0}
             onClick={() => void mark('/api/notifications/read-all')}
           >
-            Mark all read
+            {t('notifications.list.markAllRead')}
           </button>
         </div>
       </div>
       <Alerts error={act.error} notice="" />
       <div className="card">
-        {!list && <p className="muted">Loading…</p>}
-        {list && list.length === 0 && <p className="muted">No reminders. Everything is up to date.</p>}
+        {!list && <p className="muted">{t('common.loading')}</p>}
+        {list && list.length === 0 && (
+          <p className="muted">{t('notifications.list.noRemindersEverythingIsUp')}</p>
+        )}
         {list && list.length > 0 && (
           <ul className="notes">
             {list.map((n) => (
               <li key={n.id} className={n.read ? 'read' : ''}>
-                <span className={`pill ${SEVERITY_PILL[n.severity]}`}>{SEVERITY_LABEL[n.severity]}</span>
+                <span className={`pill ${SEVERITY_PILL[n.severity]}`}>{SEVERITY_LABEL()[n.severity]}</span>
                 <div className="grow">
                   <div className="t">
                     {n.entityType && n.entityId && LINKS[n.entityType] ? (
@@ -89,7 +97,7 @@ export default function NotificationsPage() {
                   </div>
                   {n.body && <div className="muted">{n.body}</div>}
                   <div className="muted small">
-                    Since <DateText value={n.createdAt} time />
+                    {t('notifications.list.since')} <DateText value={n.createdAt} time />
                   </div>
                 </div>
                 {!n.read && (
@@ -98,7 +106,7 @@ export default function NotificationsPage() {
                     disabled={act.busy}
                     onClick={() => void mark(`/api/notifications/${n.id}/read`)}
                   >
-                    Mark read
+                    {t('notifications.list.markRead')}
                   </button>
                 )}
               </li>

@@ -7,6 +7,7 @@
 // a dangerous action, on the confirm button otherwise, stays inside the box (Tab cycles) and goes back to where
 // it was when the box closes.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from './i18n';
 
 export interface ConfirmOptions {
   title: string;
@@ -83,7 +84,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             {req.message && <p id="confirm-message">{req.message}</p>}
             <div className="row confirm-actions">
               <button type="button" className="btn" data-answer="no" onClick={() => close(false)}>
-                {req.cancelLabel ?? 'Go back'}
+                {req.cancelLabel ?? t('confirm.goBack')}
               </button>
               <button
                 type="button"
@@ -108,10 +109,10 @@ export function useConfirm(): Ask {
 }
 
 /** The same question on every document draft (sales, purchases, returns, adjustments). */
-export const DISCARD_DRAFT: ConfirmOptions = {
-  title: 'Discard this draft?',
-  message: 'It will be kept as cancelled, without a number.',
-  confirmLabel: 'Discard draft',
-  cancelLabel: 'Keep draft',
+export const DISCARD_DRAFT = (): ConfirmOptions => ({
+  title: t('confirm.discardThisDraft'),
+  message: t('confirm.itWillBeKeptAs'),
+  confirmLabel: t('common.discardDraft'),
+  cancelLabel: t('confirm.keepDraft'),
   danger: true,
-};
+});

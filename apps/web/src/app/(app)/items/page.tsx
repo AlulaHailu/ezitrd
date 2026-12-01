@@ -17,6 +17,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtMoney, useAction } from '@/lib/ui';
 import { useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface ItemRow {
   id: string;
@@ -30,13 +31,13 @@ interface ItemRow {
 
 const PAGE = 100;
 const TYPES = ['text', 'number', 'select', 'boolean', 'date'] as const;
-const TYPE_LABEL: Record<Attribute['dataType'], string> = {
-  text: 'Text',
-  number: 'Number',
-  select: 'List',
-  boolean: 'Yes / no',
-  date: 'Date',
-};
+const TYPE_LABEL = (): Record<Attribute['dataType'], string> => ({
+  text: t('items.list.text'),
+  number: t('items.list.number'),
+  select: t('items.list.list'),
+  boolean: t('items.list.yesNo'),
+  date: t('common.date'),
+});
 
 export default function ItemsPage() {
   const { can } = useSession();
@@ -107,10 +108,10 @@ export default function ItemsPage() {
   return (
     <>
       <div className="head">
-        <h1>Items and categories</h1>
+        <h1>{t('items.list.itemsAndCategories')}</h1>
         {manageItems && cats.length > 0 && (
           <a className="btn primary" href={selected ? `/items/new?categoryId=${selected}` : '/items/new'}>
-            New item
+            {t('items.list.newItem')}
           </a>
         )}
       </div>
@@ -119,12 +120,12 @@ export default function ItemsPage() {
       <div className="cols">
         <aside className="card stack" style={{ padding: 12 }}>
           <h2 className="sub" style={{ padding: '4px 10px 0' }}>
-            Categories
+            {t('items.list.categories')}
           </h2>
           <ul className="tree">
             <li>
               <button className={selected === null ? 'active' : ''} onClick={() => pick(null)}>
-                <span>All items</span>
+                <span>{t('items.list.allItems')}</span>
               </button>
             </li>
             {tree.map(({ cat, depth }) => (
@@ -142,7 +143,8 @@ export default function ItemsPage() {
           </ul>
           {cats.length === 0 && (
             <p className="muted" style={{ margin: '0 10px' }}>
-              No categories yet.{manageCats ? ' Add one below.' : ''}
+              {t('items.list.noCategoriesYet')}
+              {manageCats && t('items.list.addOneBelow')}
             </p>
           )}
           {manageCats && (
@@ -174,7 +176,7 @@ export default function ItemsPage() {
               setInactive(v);
               setOffset(0);
             }}
-            title={detail ? detail.path.map((p) => p.name).join(' › ') : 'All items'}
+            title={detail ? detail.path.map((p) => p.name).join(' › ') : t('items.list.allItems')}
           />
           {detail && (
             <CategoryPanel
@@ -212,7 +214,7 @@ function ItemList(p: {
         <h2 className="h" style={{ margin: 0 }}>
           {p.title}
         </h2>
-        <span className="muted">{p.total} item(s)</span>
+        <span className="muted">{t('items.list.itemS', { total: p.total })}</span>
       </div>
       <form
         className="row"
@@ -223,26 +225,26 @@ function ItemList(p: {
       >
         <input
           className="in grow"
-          placeholder="Search by name, SKU or barcode"
-          aria-label="Search items"
+          placeholder={t('items.list.searchByNameSkuOr')}
+          aria-label={t('items.list.searchItems')}
           value={p.q}
           onChange={(e) => p.setQ(e.target.value)}
         />
-        <button className="btn">Search</button>
+        <button className="btn">{t('common.search')}</button>
         <label className="check">
           <input type="checkbox" checked={p.inactive} onChange={(e) => p.setInactive(e.target.checked)} />
-          Show inactive
+          {t('common.showInactive')}
         </label>
       </form>
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
             <tr>
-              <th>SKU</th>
-              <th>Name</th>
-              <th>Category</th>
-              <th>Unit</th>
-              <th className="num">Default price (ETB)</th>
+              <th>{t('items.list.sku')}</th>
+              <th>{t('common.name')}</th>
+              <th>{t('items.list.category')}</th>
+              <th>{t('items.list.unit')}</th>
+              <th className="num">{t('items.list.defaultPriceEtb')}</th>
             </tr>
           </thead>
           <tbody>
@@ -251,7 +253,7 @@ function ItemList(p: {
                 <td>{it.sku}</td>
                 <td>
                   <a href={`/items/${it.id}`}>{it.name}</a>
-                  {!it.isActive && <span className="pill mute"> inactive</span>}
+                  {!it.isActive && <span className="pill mute"> {t('common.inactive')}</span>}
                 </td>
                 <td>{it.category.name}</td>
                 <td>{it.baseUomCode}</td>
@@ -261,7 +263,7 @@ function ItemList(p: {
             {p.items.length === 0 && (
               <tr>
                 <td colSpan={5} className="muted">
-                  No items.
+                  {t('items.list.noItems')}
                 </td>
               </tr>
             )}
@@ -275,17 +277,17 @@ function ItemList(p: {
             disabled={p.offset === 0}
             onClick={() => p.setOffset(p.offset - PAGE)}
           >
-            Previous
+            {t('items.list.previous')}
           </button>
           <span className="muted">
-            {p.offset + 1}–{Math.min(p.offset + PAGE, p.total)} of {p.total}
+            {t('items.list.of', { v: p.offset + 1, v2: Math.min(p.offset + PAGE, p.total), total: p.total })}
           </span>
           <button
             className="btn small"
             disabled={p.offset + PAGE >= p.total}
             onClick={() => p.setOffset(p.offset + PAGE)}
           >
-            Next
+            {t('items.list.next')}
           </button>
         </div>
       )}
@@ -309,13 +311,16 @@ function NewCategory({
   async function submit(e: FormEvent) {
     e.preventDefault();
     let id = '';
-    const ok = await run(async () => {
-      const r = await api<{ category: { id: string } }>('/api/categories', {
-        method: 'POST',
-        body: { name, parentId },
-      });
-      id = r.category.id;
-    }, `Category "${name.trim()}" added.`);
+    const ok = await run(
+      async () => {
+        const r = await api<{ category: { id: string } }>('/api/categories', {
+          method: 'POST',
+          body: { name, parentId },
+        });
+        id = r.category.id;
+      },
+      t('items.list.categoryAdded', { name: name.trim() }),
+    );
     if (ok) {
       setName('');
       await onCreated(id);
@@ -328,16 +333,16 @@ function NewCategory({
       style={{ gap: 8, padding: '8px 10px 4px', borderTop: '1px solid var(--line)' }}
       onSubmit={submit}
     >
-      <Field label="Add category">
+      <Field label={t('items.list.addCategory')}>
         <input className="in" required value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       {parent && (
         <label className="check" style={{ height: 'auto' }}>
           <input type="checkbox" checked={under} onChange={(e) => setUnder(e.target.checked)} />
-          Inside “{parent.name}”
+          {t('items.list.inside', { name: parent.name })}
         </label>
       )}
-      <button className="btn small">Add category</button>
+      <button className="btn small">{t('items.list.addCategory')}</button>
     </form>
   );
 }
@@ -368,7 +373,7 @@ function CategoryPanel({
     if (
       await run(
         () => api(`/api/categories/${c.id}`, { method: 'PATCH', body: { name, parentId: parentId || null } }),
-        'Category saved.',
+        t('items.list.categorySaved'),
       )
     )
       await onChanged();
@@ -378,7 +383,7 @@ function CategoryPanel({
     if (
       await run(
         () => api(`/api/categories/${c.id}`, { method: 'PATCH', body: { isActive: !c.isActive } }),
-        c.isActive ? 'Category deactivated.' : 'Category reactivated.',
+        c.isActive ? t('items.list.categoryDeactivated') : t('items.list.categoryReactivated'),
       )
     )
       await onChanged();
@@ -387,15 +392,18 @@ function CategoryPanel({
   async function removeAttribute(a: Attribute) {
     if (
       !(await ask({
-        title: `Delete the attribute "${a.name}"?`,
-        confirmLabel: 'Delete attribute',
-        cancelLabel: 'Keep it',
+        title: t('items.list.deleteTheAttribute', { name: a.name }),
+        confirmLabel: t('items.list.deleteAttribute'),
+        cancelLabel: t('common.keepIt'),
         danger: true,
       }))
     )
       return;
     if (
-      await run(() => api(`/api/attributes/${a.id}`, { method: 'DELETE' }), `Attribute "${a.name}" deleted.`)
+      await run(
+        () => api(`/api/attributes/${a.id}`, { method: 'DELETE' }),
+        t('items.list.attributeDeleted', { name: a.name }),
+      )
     )
       await onChanged();
   }
@@ -404,23 +412,24 @@ function CategoryPanel({
     <div className="card stack">
       <div className="head">
         <h2 className="h" style={{ margin: 0 }}>
-          Category: {c.name} {!c.isActive && <span className="pill mute">inactive</span>}
+          {t('items.list.category2', { name: c.name })}{' '}
+          {!c.isActive && <span className="pill mute">{t('common.inactive')}</span>}
         </h2>
         {manage && (
           <button className="btn small" onClick={() => void toggleActive()}>
-            {c.isActive ? 'Deactivate' : 'Reactivate'}
+            {c.isActive ? t('common.deactivate') : t('common.reactivate')}
           </button>
         )}
       </div>
 
       {manage && (
         <form className="row" onSubmit={saveCategory}>
-          <Field label="Name">
+          <Field label={t('common.name')}>
             <input className="in" required value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Inside">
+          <Field label={t('items.list.inside2')}>
             <select className="in" value={parentId} onChange={(e) => setParentId(e.target.value)}>
-              <option value="">(top level)</option>
+              <option value="">{t('items.list.topLevel')}</option>
               {flattenTree(cats).map(({ cat, depth }) => (
                 <option key={cat.id} value={cat.id} disabled={blocked.has(cat.id)}>
                   {indent(cat.name, depth)}
@@ -428,22 +437,22 @@ function CategoryPanel({
               ))}
             </select>
           </Field>
-          <button className="btn">Save category</button>
+          <button className="btn">{t('items.list.saveCategory')}</button>
         </form>
       )}
 
-      <h3 className="sub">Attributes</h3>
+      <h3 className="sub">{t('items.list.attributes')}</h3>
       <p className="muted" style={{ margin: 0 }}>
-        Items in this category get these attributes. Attributes of a parent category are inherited.
+        {t('items.list.itemsInThisCategoryGet')}
       </p>
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
             <tr>
-              <th>Attribute</th>
-              <th>Type</th>
-              <th>Required</th>
-              <th>Defined in</th>
+              <th>{t('items.list.attribute')}</th>
+              <th>{t('common.type')}</th>
+              <th>{t('items.list.required')}</th>
+              <th>{t('items.list.definedIn')}</th>
               {manage && <th />}
             </tr>
           </thead>
@@ -452,24 +461,24 @@ function CategoryPanel({
               <tr key={a.id}>
                 <td>{a.name}</td>
                 <td>
-                  {TYPE_LABEL[a.dataType]}
+                  {TYPE_LABEL()[a.dataType]}
                   {a.options && <span className="muted"> ({a.options.join(', ')})</span>}
                 </td>
-                <td>{a.isRequired ? 'Yes' : 'No'}</td>
+                <td>{a.isRequired ? t('common.yes') : t('common.no')}</td>
                 <td className={own(a) ? '' : 'muted'}>{a.definedIn.name}</td>
                 {manage && (
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {own(a) ? (
                       <>
                         <button className="btn small" onClick={() => setEditing(a)}>
-                          Edit
+                          {t('common.edit')}
                         </button>{' '}
                         <button className="btn small" onClick={() => void removeAttribute(a)}>
-                          Delete
+                          {t('items.list.delete')}
                         </button>
                       </>
                     ) : (
-                      <span className="muted">inherited</span>
+                      <span className="muted">{t('items.list.inherited')}</span>
                     )}
                   </td>
                 )}
@@ -478,7 +487,7 @@ function CategoryPanel({
             {detail.attributes.length === 0 && (
               <tr>
                 <td colSpan={manage ? 5 : 4} className="muted">
-                  No attributes.
+                  {t('items.list.noAttributes')}
                 </td>
               </tr>
             )}
@@ -535,7 +544,7 @@ function AttributeForm({
               method: 'PATCH',
               body: { name, isRequired, ...withOptions },
             }),
-          `Attribute "${name.trim()}" saved.`,
+          t('items.list.attributeSaved', { name: name.trim() }),
         )
       : await run(
           () =>
@@ -543,7 +552,7 @@ function AttributeForm({
               method: 'POST',
               body: { name, dataType, isRequired, ...withOptions },
             }),
-          `Attribute "${name.trim()}" added.`,
+          t('items.list.attributeAdded', { name: name.trim() }),
         );
     if (ok) {
       if (!editing) {
@@ -557,12 +566,14 @@ function AttributeForm({
 
   return (
     <form className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }} onSubmit={submit}>
-      <h3 className="sub">{editing ? `Edit attribute “${editing.name}”` : 'Add attribute'}</h3>
+      <h3 className="sub">
+        {editing ? t('items.list.editAttribute', { name: editing.name }) : t('items.list.addAttribute')}
+      </h3>
       <div className="row">
-        <Field label="Name">
+        <Field label={t('common.name')}>
           <input className="in" required value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Type" grow={false} width={150}>
+        <Field label={t('common.type')} grow={false} width={150}>
           {/* The type cannot change after creation: existing values would no longer fit. */}
           <select
             className="in"
@@ -572,26 +583,28 @@ function AttributeForm({
           >
             {TYPES.map((t) => (
               <option key={t} value={t}>
-                {TYPE_LABEL[t]}
+                {TYPE_LABEL()[t]}
               </option>
             ))}
           </select>
         </Field>
         <label className="check">
           <input type="checkbox" checked={isRequired} onChange={(e) => setIsRequired(e.target.checked)} />
-          Required
+          {t('items.list.required')}
         </label>
       </div>
       {dataType === 'select' && (
-        <Field label="Choices (one per line)">
+        <Field label={t('items.list.choicesOnePerLine')}>
           <textarea className="in" required value={options} onChange={(e) => setOptions(e.target.value)} />
         </Field>
       )}
       <div className="row">
-        <button className="btn primary">{editing ? 'Save attribute' : 'Add attribute'}</button>
+        <button className="btn primary">
+          {editing ? t('items.list.saveAttribute') : t('items.list.addAttribute')}
+        </button>
         {editing && (
           <button type="button" className="btn" onClick={onCancel}>
-            Cancel
+            {t('common.cancel')}
           </button>
         )}
       </div>

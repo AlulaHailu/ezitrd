@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { IdleGuard } from '@/components/IdleGuard';
 import { api, setIdleHandler } from '@/lib/api';
 import { useBranding } from '@/lib/branding';
-import { LanguageSwitch } from '@/lib/i18n';
+import { LanguageSwitch, t } from '@/lib/i18n';
 import { safeNext, signOutIdle } from '@/lib/idle';
 import { useSession } from '@/lib/session';
 import { NOTIFICATIONS_CHANGED } from '@/lib/notifications';
@@ -14,56 +14,60 @@ import { NOTIFICATIONS_CHANGED } from '@/lib/notifications';
 // The menu in sections by area of work (D-143). An entry shows when the user has ANY of its permissions (and,
 // for `tax` entries, only while tax is on, D-42); a section with no visible entry is left out.
 type NavEntry = { href: string; label: string; anyOf: string[]; tax?: boolean };
-const NAV: { section: string; entries: NavEntry[] }[] = [
+const NAV = (): { section: string; entries: NavEntry[] }[] => [
   {
-    section: 'Overview',
+    section: t('layout.overview'),
     entries: [
-      { href: '/dashboard', label: 'Dashboard', anyOf: ['dashboard.view'] },
-      { href: '/reports', label: 'Reports', anyOf: ['reports.view'] },
+      { href: '/dashboard', label: t('layout.dashboard'), anyOf: ['dashboard.view'] },
+      { href: '/reports', label: t('common.reports'), anyOf: ['reports.view'] },
     ],
   },
   {
-    section: 'Sales',
+    section: t('common.sales'),
     entries: [
-      { href: '/sales', label: 'Sales', anyOf: ['sales.view'] },
-      { href: '/sales-returns', label: 'Customer returns', anyOf: ['sales.view'] },
-      { href: '/customers', label: 'Customers', anyOf: ['customers.view'] },
+      { href: '/sales', label: t('common.sales'), anyOf: ['sales.view'] },
+      { href: '/sales-returns', label: t('common.customerReturns'), anyOf: ['sales.view'] },
+      { href: '/customers', label: t('common.customers'), anyOf: ['customers.view'] },
     ],
   },
   {
-    section: 'Purchasing',
+    section: t('layout.purchasing'),
     entries: [
-      { href: '/purchase-orders', label: 'Purchase orders', anyOf: ['orders.view'] },
-      { href: '/purchases', label: 'Purchases', anyOf: ['purchases.view'] },
-      { href: '/purchase-returns', label: 'Returns to vendors', anyOf: ['purchases.view'] },
-      { href: '/vendors', label: 'Vendors', anyOf: ['vendors.view'] },
+      { href: '/purchase-orders', label: t('common.purchaseOrders'), anyOf: ['orders.view'] },
+      { href: '/purchases', label: t('common.purchases'), anyOf: ['purchases.view'] },
+      { href: '/purchase-returns', label: t('common.returnsToVendors'), anyOf: ['purchases.view'] },
+      { href: '/vendors', label: t('common.vendors'), anyOf: ['vendors.view'] },
     ],
   },
   {
-    section: 'Inventory',
+    section: t('layout.inventory'),
     entries: [
-      { href: '/stock', label: 'Stock', anyOf: ['stock.view'] },
-      { href: '/items', label: 'Items', anyOf: ['items.view'] },
-      { href: '/transfers', label: 'Transfers', anyOf: ['transfers.view'] },
-      { href: '/adjustments', label: 'Adjustments', anyOf: ['stock.view'] },
+      { href: '/stock', label: t('common.stock'), anyOf: ['stock.view'] },
+      { href: '/items', label: t('common.items2'), anyOf: ['items.view'] },
+      { href: '/transfers', label: t('common.transfers'), anyOf: ['transfers.view'] },
+      { href: '/adjustments', label: t('layout.adjustments'), anyOf: ['stock.view'] },
     ],
   },
   {
-    section: 'Finance',
+    section: t('layout.finance'),
     entries: [
-      { href: '/payments', label: 'Payments', anyOf: ['payments.view'] },
-      { href: '/receivables', label: 'Receivables', anyOf: ['reports.view'] },
-      { href: '/payables', label: 'Payables', anyOf: ['reports.view'] },
-      { href: '/tax-summary', label: 'Tax summary', anyOf: ['reports.view'], tax: true },
+      { href: '/payments', label: t('common.payments'), anyOf: ['payments.view'] },
+      { href: '/receivables', label: t('common.receivables'), anyOf: ['reports.view'] },
+      { href: '/payables', label: t('common.payables'), anyOf: ['reports.view'] },
+      { href: '/tax-summary', label: t('layout.taxSummary'), anyOf: ['reports.view'], tax: true },
     ],
   },
   {
-    section: 'Administration',
+    section: t('layout.administration'),
     entries: [
-      { href: '/stores', label: 'Stores and units', anyOf: ['stores.view', 'items.view'] },
-      { href: '/import', label: 'Import', anyOf: ['items.manage', 'vendors.manage', 'customers.manage'] },
-      { href: '/users', label: 'Users', anyOf: ['users.manage'] },
-      { href: '/settings', label: 'Settings', anyOf: ['settings.manage', 'reminders.manage'] },
+      { href: '/stores', label: t('common.storesAndUnits'), anyOf: ['stores.view', 'items.view'] },
+      {
+        href: '/import',
+        label: t('layout.import'),
+        anyOf: ['items.manage', 'vendors.manage', 'customers.manage'],
+      },
+      { href: '/users', label: t('layout.users'), anyOf: ['users.manage'] },
+      { href: '/settings', label: t('layout.settings'), anyOf: ['settings.manage', 'reminders.manage'] },
     ],
   },
 ];
@@ -109,7 +113,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     router.replace(next ? `/login?next=${encodeURIComponent(next)}` : '/login');
   }, [loading, session, router]);
 
-  if (loading || !session) return <div className="content muted">Loading…</div>;
+  if (loading || !session) return <div className="content muted">{t('common.loading')}</div>;
 
   const name = branding?.companyName ?? '';
   return (
@@ -121,8 +125,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </div>
           <span>{name}</span>
         </div>
-        <nav className="nav" aria-label="Main">
-          {NAV.map(({ section, entries }) => {
+        <nav className="nav" aria-label={t('layout.main')}>
+          {NAV().map(({ section, entries }) => {
             const shown = entries.filter((n) => n.anyOf.some((p) => can(p)) && (!n.tax || taxOn));
             if (shown.length === 0) return null;
             const id = `nav-${section.toLowerCase()}`;
@@ -148,25 +152,26 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="powered">Powered by EziTrd</div>
+        <div className="powered">{t('layout.poweredByEzitrd')}</div>
       </aside>
       <div className="main">
         {branding?.status === 'read_only' && (
-          <div className="banner">This workspace is read-only. You can look, but changes are blocked.</div>
+          <div className="banner">{t('layout.thisWorkspaceIsReadOnly')}</div>
         )}
         {branding?.status === 'grace' && (
-          <div className="banner">Your subscription has ended. Renew soon to keep making changes.</div>
+          <div className="banner">{t('layout.yourSubscriptionHasEndedRenew')}</div>
         )}
         <header className="topbar no-print">
           <span className="muted">{session.user.fullName}</span>
           <div className="row" style={{ alignItems: 'center' }}>
-            <a className="bell" href="/notifications" aria-label={`Reminders, ${unread} unread`}>
-              Reminders{unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
+            <a className="bell" href="/notifications" aria-label={t('layout.remindersUnread', { unread })}>
+              {t('common.reminders')}
+              {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
             </a>
             <LanguageSwitch languages={session.languages} />
             <span className="pill mute">{session.user.role.name}</span>
             <button className="btn small" onClick={() => void signOut().then(() => router.replace('/login'))}>
-              Sign out
+              {t('layout.signOut')}
             </button>
           </div>
         </header>

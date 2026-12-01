@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { DateText, fmtDate, useCalendar } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, fmtDec, fmtMoney } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 interface Share {
   id: string;
@@ -101,14 +102,14 @@ function heights(buckets: Bucket[]): number[] {
 }
 
 function Change({ pct }: { pct: string | null }) {
-  if (pct === null) return <span className="chg flat">no sales before</span>;
+  if (pct === null) return <span className="chg flat">{t('dashboard.list.noSalesBefore')}</span>;
   const down = pct.startsWith('-');
   const flat = /^-?0(\.0)?$/.test(pct);
   return (
     <span className={`chg ${flat ? 'flat' : down ? 'down' : 'up'}`}>
       {flat ? '' : down ? '▼ ' : '▲ '}
       {/* A period after almost no sales gives figures like 147279.1 %: shown as "over 999 %". */}
-      {!down && Number(pct) >= 1000 ? 'over 999' : down ? pct.slice(1) : pct} %
+      {!down && Number(pct) >= 1000 ? t('dashboard.list.over999') : down ? pct.slice(1) : pct} %
     </span>
   );
 }
@@ -162,28 +163,28 @@ function SalesChart({ s, unit }: { s: Sales; unit: string }) {
     <div className="card chart-card">
       <div className="chart-side">
         <div>
-          <div className="s-lbl">Total (ETB)</div>
+          <div className="s-lbl">{t('common.totalEtb')}</div>
           <div className="s-val">{fmtMoney(s.total)}</div>
         </div>
         <div>
-          <div className="s-lbl">Sales</div>
+          <div className="s-lbl">{t('common.sales')}</div>
           <div className="s-val">{s.count}</div>
         </div>
         <div>
-          <div className="s-lbl">Average sale (ETB)</div>
+          <div className="s-lbl">{t('dashboard.list.averageSaleEtb')}</div>
           <div className="s-val">{avg === null ? '—' : fmtMoney(avg)}</div>
         </div>
       </div>
       <div className="chart-main">
-        <h2 className="h">Sales per {unit}</h2>
+        <h2 className="h">{t('dashboard.list.salesPer', { unit })}</h2>
         {s.count === 0 ? (
-          <p className="muted">No sales in this period.</p>
+          <p className="muted">{t('dashboard.list.noSalesInThisPeriod')}</p>
         ) : (
           <>
             <div
               className="bars"
               role="img"
-              aria-label={`Sales per ${unit}, highest ${fmtMoney(max.total)} ETB`}
+              aria-label={t('dashboard.list.salesPerHighestEtb', { unit, total: fmtMoney(max.total) })}
             >
               <div className="grid" style={{ top: 8 }}>
                 <span>{fmtMoney(max.total)}</span>
@@ -200,7 +201,8 @@ function SalesChart({ s, unit }: { s: Sales; unit: string }) {
                     <div className="bar-tip">
                       {range(b)}
                       <br />
-                      <strong>{fmtMoney(b.total)} ETB</strong> · {b.count} sale{b.count === 1 ? '' : 's'}
+                      <strong>{t('dashboard.list.etb', { total: fmtMoney(b.total) })}</strong>{' '}
+                      {t('dashboard.list.sale', { count: b.count })}
                     </div>
                   )}
                 </div>
@@ -211,13 +213,13 @@ function SalesChart({ s, unit }: { s: Sales; unit: string }) {
               <span>{fmtDate(s.to, cal)}</span>
             </div>
             <details className="as-table">
-              <summary>Show as table</summary>
+              <summary>{t('dashboard.list.showAsTable')}</summary>
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Period</th>
-                    <th className="num">Sales</th>
-                    <th className="num">Total (ETB)</th>
+                    <th>{t('dashboard.list.period')}</th>
+                    <th className="num">{t('common.sales')}</th>
+                    <th className="num">{t('common.totalEtb')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -243,7 +245,7 @@ function Ranking({ title, rows, href }: { title: string; rows: Share[]; href?: (
     <div className="card">
       <h2 className="h">{title}</h2>
       {rows.length === 0 ? (
-        <p className="muted">No sales in this period.</p>
+        <p className="muted">{t('dashboard.list.noSalesInThisPeriod')}</p>
       ) : (
         <ul className="rank">
           {rows.map((r) => (
@@ -259,10 +261,7 @@ function Ranking({ title, rows, href }: { title: string; rows: Share[]; href?: (
                 ) : (
                   r.name
                 )}
-                <span className="muted small">
-                  {' '}
-                  · {r.count} sale{r.count === 1 ? '' : 's'}
-                </span>
+                <span className="muted small"> {t('dashboard.list.sale', { count: r.count })}</span>
               </span>
               <span className="amt">{fmtMoney(r.total)}</span>
               <span className="pc">{r.pct} %</span>
@@ -306,11 +305,11 @@ export default function DashboardPage() {
       <div className="dash-head">
         <div>
           <h1 className="dash-title">
-            Dashboard · <strong>Welcome, {first}</strong>
+            {t('dashboard.list.dashboard')} <strong>{t('dashboard.list.welcome', { first })}</strong>
           </h1>
         </div>
         {d?.sales && (
-          <div className="seg" role="group" aria-label="Period">
+          <div className="seg" role="group" aria-label={t('dashboard.list.period')}>
             {PERIODS.map((p) => (
               <button key={p.days} aria-pressed={p.days === days} onClick={() => setDays(p.days)}>
                 {p.label}
@@ -320,17 +319,15 @@ export default function DashboardPage() {
         )}
       </div>
       <Alerts error={error} notice="" />
-      {!d && !error && <p className="muted">Loading…</p>}
-      {empty && (
-        <div className="card muted">Your role has no dashboard widgets. Use the menu on the left.</div>
-      )}
+      {!d && !error && <p className="muted">{t('common.loading')}</p>}
+      {empty && <div className="card muted">{t('dashboard.list.yourRoleHasNoDashboard')}</div>}
 
       {s && (
         <div className="hero-grid">
           <div className="card hero">
-            <div className="lbl">Sales, {period.long}</div>
+            <div className="lbl">{t('dashboard.list.sales', { long: period.long })}</div>
             <div className="big">
-              <span className="cur">ETB</span>
+              <span className="cur">{t('dashboard.list.etb2')}</span>
               <span>
                 {splitMoney(s.total)[0]}
                 <span className="dec">{splitMoney(s.total)[1]}</span>
@@ -338,41 +335,54 @@ export default function DashboardPage() {
               <Change pct={s.changePct} />
             </div>
             <div className="muted small">
-              Without tax, before returns · {s.count} sale{s.count === 1 ? '' : 's'}
+              {t('dashboard.list.withoutTaxBeforeReturnsSale', {
+                count: s.count,
+              })}
             </div>
             <div className="muted small" style={{ marginTop: 4 }}>
-              Previous {period.label}: {fmtMoney(s.previous.total)} ({fmtDate(s.previous.from, cal)} –{' '}
-              {fmtDate(s.previous.to, cal)})
+              {t('dashboard.list.previous', {
+                label: period.label,
+                total: fmtMoney(s.previous.total),
+                from: fmtDate(s.previous.from, cal),
+                to: fmtDate(s.previous.to, cal),
+              })}
             </div>
           </div>
           <div className="tiles">
             {s.topCustomers[0] && (
               <Tile
-                label="Top customer"
+                label={t('dashboard.list.topCustomer')}
                 value={s.topCustomers[0].name}
-                note={`${fmtMoney(s.topCustomers[0].total)} ETB · ${s.topCustomers[0].pct} %`}
+                note={t('dashboard.list.etb3', {
+                  total: fmtMoney(s.topCustomers[0].total),
+                  pct: s.topCustomers[0].pct,
+                })}
               />
             )}
             <Tile
-              label="Biggest sale"
+              label={t('dashboard.list.biggestSale')}
               tone="dark"
               value={s.biggestSale ? fmtMoney(s.biggestSale.total) : '—'}
-              note={s.biggestSale ? `${s.biggestSale.number} · ${s.biggestSale.customer}` : 'No sales yet'}
+              note={
+                s.biggestSale
+                  ? `${s.biggestSale.number} · ${s.biggestSale.customer}`
+                  : t('dashboard.list.noSalesYet')
+              }
               href={s.biggestSale ? `/sales/${s.biggestSale.id}` : undefined}
             />
             {d?.grossMargin && (
               <Tile
-                label="Gross margin"
+                label={t('dashboard.list.grossMargin')}
                 tone="accent"
                 value={d.grossMargin.pct === null ? '—' : `${d.grossMargin.pct} %`}
-                note={`${fmtMoney(d.grossMargin.margin)} ETB on FIFO cost`}
+                note={t('dashboard.list.etbOnFifoCost', { margin: fmtMoney(d.grossMargin.margin) })}
               />
             )}
             {d?.stockValue !== undefined && (
               <Tile
-                label="Stock value (ETB)"
+                label={t('dashboard.list.stockValueEtb')}
                 value={fmtMoney(d.stockValue)}
-                note="At FIFO batch cost, today"
+                note={t('dashboard.list.atFifoBatchCostToday')}
                 href="/stock"
               />
             )}
@@ -381,7 +391,7 @@ export default function DashboardPage() {
       )}
 
       {s && s.byStore.length > 0 && (
-        <div className="sharebar" aria-label="Sales by store">
+        <div className="sharebar" aria-label={t('dashboard.list.salesByStore')}>
           {s.byStore.map((st) => (
             <div key={st.id} className="share" style={{ flexGrow: Math.max(Number(st.pct), 8) }}>
               <span className="nm">{st.name}</span>
@@ -391,7 +401,7 @@ export default function DashboardPage() {
           ))}
           {can('reports.view') && (
             <a className="share more" href="/reports">
-              Reports
+              {t('common.reports')}
             </a>
           )}
         </div>
@@ -402,11 +412,11 @@ export default function DashboardPage() {
           <SalesChart s={s} unit={period.unit} />
           <div className="stack">
             <Ranking
-              title="Top customers"
+              title={t('dashboard.list.topCustomers')}
               rows={s.topCustomers}
               href={can('reports.view') ? (id) => `/statement?kind=customer&id=${id}` : undefined}
             />
-            {s.bySeller && <Ranking title="Sales by seller" rows={s.bySeller} />}
+            {s.bySeller && <Ranking title={t('dashboard.list.salesBySeller')} rows={s.bySeller} />}
           </div>
         </div>
       )}
@@ -417,18 +427,21 @@ export default function DashboardPage() {
             <div className="card">
               <div className="head">
                 <div>
-                  <div className="lbl">Cash to collect (ETB)</div>
+                  <div className="lbl">{t('dashboard.list.cashToCollectEtb')}</div>
                   <div className="kpi">
                     <div className="v">{fmtMoney(d.cashToCollect.total)}</div>
                   </div>
                   <div className="muted small">
-                    {fmtMoney(d.cashToCollect.overdue)} overdue · {d.cashToCollect.overdueCustomers} of{' '}
-                    {d.cashToCollect.customers} customers late
+                    {t('dashboard.list.overdueOfCustomersLate', {
+                      overdue: fmtMoney(d.cashToCollect.overdue),
+                      overdueCustomers: d.cashToCollect.overdueCustomers,
+                      customers: d.cashToCollect.customers,
+                    })}
                   </div>
                 </div>
                 {can('reports.view') && (
                   <a className="link" href="/receivables">
-                    Receivables
+                    {t('common.receivables')}
                   </a>
                 )}
               </div>
@@ -436,9 +449,9 @@ export default function DashboardPage() {
                 <table className="tbl" style={{ marginTop: 14 }}>
                   <thead>
                     <tr>
-                      <th>Customer</th>
-                      <th className="num">Owed (ETB)</th>
-                      <th className="num">Overdue (ETB)</th>
+                      <th>{t('common.customer')}</th>
+                      <th className="num">{t('common.owedEtb')}</th>
+                      <th className="num">{t('dashboard.list.overdueEtb')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -466,18 +479,22 @@ export default function DashboardPage() {
             <div className="card">
               <div className="head">
                 <div>
-                  <div className="lbl">Payables due in {d.payablesDue.days} days (ETB)</div>
+                  <div className="lbl">
+                    {t('dashboard.list.payablesDueInDaysEtb', { days: d.payablesDue.days })}
+                  </div>
                   <div className="kpi">
                     <div className="v">{fmtMoney(d.payablesDue.total)}</div>
                   </div>
                   <div className="muted small">
-                    {fmtMoney(d.payablesDue.overdue)} overdue · {d.payablesDue.vendors} vendor
-                    {d.payablesDue.vendors === 1 ? '' : 's'}
+                    {t('dashboard.list.overdueVendor', {
+                      overdue: fmtMoney(d.payablesDue.overdue),
+                      count: d.payablesDue.vendors,
+                    })}
                   </div>
                 </div>
                 {can('reports.view') && (
                   <a className="link" href="/payables">
-                    Payables
+                    {t('common.payables')}
                   </a>
                 )}
               </div>
@@ -490,23 +507,25 @@ export default function DashboardPage() {
         <div className="card">
           <div className="head">
             <h2 className="h">
-              Stock alerts: {d.stockAlerts.outOfStock} out of stock, {d.stockAlerts.belowMinimum} below
-              minimum
+              {t('dashboard.list.stockAlertsOutOfStock', {
+                outOfStock: d.stockAlerts.outOfStock,
+                belowMinimum: d.stockAlerts.belowMinimum,
+              })}
             </h2>
             <a className="link" href="/stock">
-              Stock
+              {t('common.stock')}
             </a>
           </div>
           {d.stockAlerts.rows.length === 0 ? (
-            <p className="muted">No stock alerts.</p>
+            <p className="muted">{t('dashboard.list.noStockAlerts')}</p>
           ) : (
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>Item</th>
-                  <th>Store</th>
-                  <th className="num">On hand</th>
-                  <th className="num">Minimum</th>
+                  <th>{t('common.item')}</th>
+                  <th>{t('common.store')}</th>
+                  <th className="num">{t('common.onHand')}</th>
+                  <th className="num">{t('dashboard.list.minimum')}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -524,7 +543,7 @@ export default function DashboardPage() {
                       <td className="num">{r.minQty === null ? '—' : fmtDec(r.minQty)}</td>
                       <td>
                         <span className={`pill ${out ? 'bad' : 'warn'}`}>
-                          {out ? 'Out of stock' : 'Low stock'}
+                          {out ? t('dashboard.list.outOfStock') : t('dashboard.list.lowStock')}
                         </span>
                       </td>
                     </tr>
@@ -541,20 +560,20 @@ export default function DashboardPage() {
           {d.fastMovers && (
             <div className="card">
               <div className="head">
-                <h2 className="h">Fast movers, last 30 days</h2>
+                <h2 className="h">{t('dashboard.list.fastMoversLast30Days')}</h2>
                 <a className="link" href="/reports">
-                  Reports
+                  {t('common.reports')}
                 </a>
               </div>
               {d.fastMovers.rows.length === 0 ? (
-                <p className="muted">No sales in the last 30 days.</p>
+                <p className="muted">{t('dashboard.list.noSalesInTheLast')}</p>
               ) : (
                 <table className="tbl">
                   <tbody>
                     {d.fastMovers.rows.map((r) => (
                       <tr key={r.item.id}>
                         <td>{r.item.name}</td>
-                        <td className="num">{fmtDec(r.netQty)} units</td>
+                        <td className="num">{t('dashboard.list.units', { netQty: fmtDec(r.netQty) })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -565,13 +584,13 @@ export default function DashboardPage() {
           {d.deliveries && (
             <div className="card">
               <div className="head">
-                <h2 className="h">Deliveries waiting ({d.deliveries.count})</h2>
+                <h2 className="h">{t('dashboard.list.deliveriesWaiting', { count: d.deliveries.count })}</h2>
                 <a className="link" href="/purchase-orders">
-                  Orders
+                  {t('dashboard.list.orders')}
                 </a>
               </div>
               {d.deliveries.rows.length === 0 ? (
-                <p className="muted">No open orders.</p>
+                <p className="muted">{t('dashboard.list.noOpenOrders')}</p>
               ) : (
                 <table className="tbl">
                   <tbody>
@@ -584,11 +603,14 @@ export default function DashboardPage() {
                           <div className="muted small">{o.vendor}</div>
                         </td>
                         <td className="num">
-                          {fmtDec(o.received)} of {fmtDec(o.ordered)} received
+                          {t('dashboard.list.ofReceived', {
+                            received: fmtDec(o.received),
+                            ordered: fmtDec(o.ordered),
+                          })}
                         </td>
                         <td>
                           {o.expected ? <DateText value={o.expected} /> : '—'}
-                          {o.overdue && <span className="pill bad"> late</span>}
+                          {o.overdue && <span className="pill bad"> {t('dashboard.list.late')}</span>}
                         </td>
                       </tr>
                     ))}

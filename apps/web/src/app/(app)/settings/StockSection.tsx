@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { Alerts, errorText, Field, useAction } from '@/lib/ui';
 import { DateInput } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface StockSettings {
   backdateWindowDays: number;
@@ -37,16 +38,16 @@ export function StockSection() {
             periodLockedUntil: locked || null,
           },
         }),
-      'Stock settings saved.',
+      t('settings.stock.stockSettingsSaved'),
     );
   }
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2 className="h">Stock</h2>
+      <h2 className="h">{t('common.stock')}</h2>
       <Alerts error={act.error} notice={act.notice} />
       <div className="row">
-        <Field label="Documents may be dated up to this many days back" grow={false} width={330}>
+        <Field label={t('settings.stock.documentsMayBeDatedUp')} grow={false} width={330}>
           <input
             className="in"
             inputMode="numeric"
@@ -55,20 +56,16 @@ export function StockSection() {
             onChange={(e) => setDays(e.target.value)}
           />
         </Field>
-        <Field label="Books closed up to and including (optional)" grow={false} width={300}>
-          <DateInput
-            label="Books closed up to and including (optional)"
-            value={locked}
-            onChange={setLocked}
-          />
+        <Field label={t('settings.stock.booksClosedUpToAnd')} grow={false} width={300}>
+          <DateInput label={t('settings.stock.booksClosedUpToAnd')} value={locked} onChange={setLocked} />
         </Field>
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        Stock can never go below zero. To correct a posted document, post a new adjustment.
+        {t('settings.stock.stockCanNeverGoBelow')}
       </p>
       <div>
         <button className="btn primary" disabled={act.busy}>
-          Save
+          {t('common.save')}
         </button>
       </div>
     </form>

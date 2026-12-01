@@ -5,6 +5,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { Alerts, errorText, useAction } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 export function SalesSection() {
   const act = useAction();
@@ -21,30 +22,30 @@ export function SalesSection() {
     e.preventDefault();
     await act.run(
       () => api('/api/settings/sales', { method: 'PATCH', body: { blockOverCreditLimit: !!block } }),
-      'Sales settings saved.',
+      t('settings.sales.salesSettingsSaved'),
     );
   }
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2 className="h">Sales</h2>
+      <h2 className="h">{t('common.sales')}</h2>
       <Alerts error={act.error} notice={act.notice} />
       <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="muted" style={{ marginBottom: 6 }}>
-          When a credit sale takes a customer over the credit limit
+          {t('settings.sales.whenACreditSaleTakes')}
         </legend>
         <label className="row" style={{ alignItems: 'center' }}>
           <input type="radio" name="credit" checked={block === false} onChange={() => setBlock(false)} />
-          Warn: the seller sees a warning and can go ahead
+          {t('settings.sales.warnTheSellerSeesA')}
         </label>
         <label className="row" style={{ alignItems: 'center' }}>
           <input type="radio" name="credit" checked={block === true} onChange={() => setBlock(true)} />
-          Block: only users allowed to override the credit limit can go ahead
+          {t('settings.sales.blockOnlyUsersAllowedTo')}
         </label>
       </fieldset>
       <div>
         <button className="btn primary" disabled={act.busy || block === null}>
-          Save
+          {t('common.save')}
         </button>
       </div>
     </form>

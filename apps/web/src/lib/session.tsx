@@ -27,8 +27,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Refresh the access token a minute before it expires.
   useEffect(() => {
     if (!session) return;
-    const t = setTimeout(() => void refreshSession(), Math.max(10, session.expiresIn - 60) * 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => void refreshSession(), Math.max(10, session.expiresIn - 60) * 1000);
+    return () => clearTimeout(timer);
   }, [session]);
 
   const value: SessionState = {

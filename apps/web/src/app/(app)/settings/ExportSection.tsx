@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { download } from '@/lib/api';
 import { Alerts, errorText } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 export function ExportSection() {
   const [busy, setBusy] = useState(false);
@@ -16,7 +17,7 @@ export function ExportSection() {
     setNotice('');
     try {
       await download('/api/export', 'ezitrd-export.zip');
-      setNotice('Download started. Keep the file safe: it contains your customers and costs.');
+      setNotice(t('settings.export.downloadStartedKeepTheFile'));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -26,15 +27,11 @@ export function ExportSection() {
 
   return (
     <div className="card stack">
-      <h2 className="h">Your data</h2>
-      <p className="muted">
-        Download all your data: items, stock and batches, purchases, sales, payments, customers, vendors,
-        users (without passwords) and the history of changes. One ZIP file with a spreadsheet (CSV) per list;
-        it opens in Excel. Amounts are exactly as stored.
-      </p>
+      <h2 className="h">{t('settings.export.yourData')}</h2>
+      <p className="muted">{t('settings.export.downloadAllYourDataItems')}</p>
       <div className="row">
         <button className="btn" disabled={busy} onClick={() => void run()}>
-          {busy ? 'Preparing…' : 'Download all data (ZIP)'}
+          {busy ? t('settings.export.preparing') : t('settings.export.downloadAllDataZip')}
         </button>
       </div>
       <Alerts error={error} notice={notice} />

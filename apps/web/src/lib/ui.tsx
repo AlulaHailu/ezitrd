@@ -2,10 +2,11 @@
 // Small helpers shared by the Phase 2 screens: error/notice messages, a labelled field, money display.
 import { useState, type ReactNode } from 'react';
 import { ApiError } from './api';
+import { t } from './i18n';
 
 /** Turns an API error into one readable sentence, including the per-field messages of a 400. */
 export function errorText(e: unknown): string {
-  if (!(e instanceof ApiError)) return 'Something went wrong.';
+  if (!(e instanceof ApiError)) return t('common.somethingWentWrong');
   const d = e.details as { formErrors?: string[]; fieldErrors?: Record<string, string[]> } | undefined;
   const parts = [...(d?.formErrors ?? [])];
   for (const [field, msgs] of Object.entries(d?.fieldErrors ?? {}))
@@ -120,6 +121,6 @@ export const orUndef = (s: string): string | undefined => (s.trim() === '' ? und
 
 /** Whole number of days from a text input; "" -> undefined. */
 export function days(s: string): number | undefined {
-  const t = s.trim();
-  return t === '' ? undefined : Number.parseInt(t, 10);
+  const v = s.trim();
+  return v === '' ? undefined : Number.parseInt(v, 10);
 }

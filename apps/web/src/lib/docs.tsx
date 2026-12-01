@@ -9,6 +9,7 @@ import { NoAccess } from '@/components/NoAccess';
 import { api } from './api';
 import { Alerts, errorText, Field, useAction } from './ui';
 import { DateText, fmtDate, useCalendar } from './dates';
+import { t } from './i18n';
 
 export interface Named {
   id: string;
@@ -84,7 +85,7 @@ export function ItemSelect({
   value,
   current,
   onChange,
-  label = 'Item',
+  label = t('common.item'),
 }: {
   items: ItemRef[];
   value: string;
@@ -101,7 +102,7 @@ export function ItemSelect({
       required
       onChange={(e) => onChange(e.target.value)}
     >
-      <option value="">Choose item…</option>
+      <option value="">{t('docs.chooseItem')}</option>
       {list.map((i) => (
         <option key={i.id} value={i.id}>
           {i.sku} — {i.name}
@@ -111,28 +112,28 @@ export function ItemSelect({
   );
 }
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  draft: { label: 'Draft', cls: 'mute' },
-  sent: { label: 'Sent', cls: 'info' },
-  partially_received: { label: 'Partly received', cls: 'warn' },
-  received: { label: 'Received', cls: 'ok' },
-  closed: { label: 'Closed', cls: 'mute' },
-  cancelled: { label: 'Cancelled', cls: 'bad' },
-  posted: { label: 'Posted', cls: 'ok' },
-  in_transit: { label: 'In transit', cls: 'warn' },
-  unpaid: { label: 'Unpaid', cls: 'bad' },
-  partial: { label: 'Partly paid', cls: 'warn' },
-  paid: { label: 'Paid', cls: 'ok' },
-  void: { label: 'Void', cls: 'bad' },
-};
+const STATUS = (): Record<string, { label: string; cls: string }> => ({
+  draft: { label: t('docs.draft'), cls: 'mute' },
+  sent: { label: t('docs.sent'), cls: 'info' },
+  partially_received: { label: t('docs.partlyReceived'), cls: 'warn' },
+  received: { label: t('common.received'), cls: 'ok' },
+  closed: { label: t('docs.closed'), cls: 'mute' },
+  cancelled: { label: t('docs.cancelled'), cls: 'bad' },
+  posted: { label: t('docs.posted'), cls: 'ok' },
+  in_transit: { label: t('docs.inTransit'), cls: 'warn' },
+  unpaid: { label: t('docs.unpaid'), cls: 'bad' },
+  partial: { label: t('docs.partlyPaid'), cls: 'warn' },
+  paid: { label: t('common.paid'), cls: 'ok' },
+  void: { label: t('docs.void'), cls: 'bad' },
+});
 
 export function StatusPill({ status }: { status: string }) {
-  const s = STATUS[status] ?? { label: status, cls: 'mute' };
+  const s = STATUS()[status] ?? { label: status, cls: 'mute' };
   return <span className={`pill ${s.cls}`}>{s.label}</span>;
 }
 
 /** Discarded drafts never get a number (migration 0012); open drafts may not have one yet. */
-export const docNo = (number: string | null) => number ?? 'Draft';
+export const docNo = (number: string | null) => number ?? t('docs.draft');
 
 /** qty x price x rate, rounded to money, or '' while an input is not a number yet. */
 export function preview(...parts: string[]): string {
@@ -176,7 +177,7 @@ export function DocListPage<T extends { id: string }>({
   statuses,
   columns,
   newLabel,
-  searchHint = 'Search by number or vendor',
+  searchHint = t('docs.searchByNumberOrVendor'),
 }: {
   title: string;
   permission: boolean;
@@ -230,22 +231,22 @@ export function DocListPage<T extends { id: string }>({
           <input
             className="in grow"
             placeholder={searchHint}
-            aria-label={`Search ${title.toLowerCase()}`}
+            aria-label={t('docs.search', { title: title.toLowerCase() })}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <button className="btn">Search</button>
+          <button className="btn">{t('common.search')}</button>
           <select
             className="in"
             style={{ width: 180 }}
-            aria-label="Status"
+            aria-label={t('common.status')}
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
-            <option value="">All statuses</option>
+            <option value="">{t('docs.allStatuses')}</option>
             {statuses.map((s) => (
               <option key={s} value={s}>
-                {STATUS[s]?.label ?? s}
+                {STATUS()[s]?.label ?? s}
               </option>
             ))}
           </select>
@@ -254,8 +255,8 @@ export function DocListPage<T extends { id: string }>({
           <table className="tbl">
             <thead>
               <tr>
-                <th>Number</th>
-                <th>Status</th>
+                <th>{t('docs.number')}</th>
+                <th>{t('common.status')}</th>
                 {columns.map((c) => (
                   <th key={c.label} className={c.num ? 'num' : ''}>
                     {c.label}
@@ -287,7 +288,7 @@ export function DocListPage<T extends { id: string }>({
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={columns.length + 2} className="muted">
-                    Nothing here yet.
+                    {t('docs.nothingHereYet')}
                   </td>
                 </tr>
               )}
@@ -407,8 +408,12 @@ export function BatchSelect({
       {missing && <option value={current.id}>{current.batchNo}</option>}
       {batches.map((b) => (
         <option key={b.id} value={b.id}>
-          {b.batchNo} · {fmtDate(b.receivedDate, cal)} · {b.qtyOnHand} left
-          {b.unitCost ? ` · ETB ${b.unitCost}` : ''}
+          {t('docs.left', {
+            batchNo: b.batchNo,
+            receivedDate: fmtDate(b.receivedDate, cal),
+            qtyOnHand: b.qtyOnHand,
+          })}
+          {b.unitCost ? t('docs.etbUnitCost', { unitCost: b.unitCost }) : ''}
         </option>
       ))}
     </select>
@@ -522,7 +527,7 @@ export function CancelPosted({
   return (
     <div className="card stack" role="dialog" aria-label={label} style={{ flexBasis: '100%' }}>
       <p style={{ margin: 0 }}>{explain}</p>
-      <Field label="Reason (required)">
+      <Field label={t('docs.reasonRequired')}>
         <textarea
           className="in"
           value={reason}
@@ -543,10 +548,10 @@ export function CancelPosted({
             )
           }
         >
-          {act.busy ? 'Cancelling…' : 'Confirm cancel'}
+          {act.busy ? t('docs.cancelling') : t('docs.confirmCancel')}
         </button>
         <button type="button" className="btn" disabled={act.busy} onClick={() => setOpen(false)}>
-          Keep it
+          {t('common.keepIt')}
         </button>
       </div>
     </div>
@@ -558,8 +563,9 @@ export function CancelledNote({ c }: { c: Cancellation | null | undefined }) {
   if (!c) return null;
   return (
     <div className="error" role="note">
-      Cancelled <DateText value={c.at} time />
-      {c.by && ` by ${c.by}`}: {c.reason}. Its stock movements were reversed; the number is kept.
+      {t('docs.cancelled')} <DateText value={c.at} time />
+      {c.by && t('docs.by', { by: c.by })}
+      {t('docs.itsStockMovementsWereReversed', { reason: c.reason })}
     </div>
   );
 }
@@ -601,21 +607,21 @@ export function useTaxRates(enabled = true) {
   return state;
 }
 
-export const PAYMENT_METHOD_LABEL: Record<string, string> = {
-  cash: 'Cash',
-  bank_transfer: 'Bank transfer',
-  mobile_money: 'Mobile money',
-  cheque: 'Cheque',
-  other: 'Other',
-  withholding: 'Withholding receipt',
-};
+export const PAYMENT_METHOD_LABEL = (): Record<string, string> => ({
+  cash: t('common.cash'),
+  bank_transfer: t('docs.bankTransfer'),
+  mobile_money: t('docs.mobileMoney'),
+  cheque: t('docs.cheque'),
+  other: t('common.other'),
+  withholding: t('docs.withholdingReceipt'),
+});
 /** Methods a user can pick on the payment forms (withholding receipts have their own form on the document, D-123). */
-const PICKABLE_METHODS = Object.entries(PAYMENT_METHOD_LABEL).filter(([k]) => k !== 'withholding');
+const PICKABLE_METHODS = Object.entries(PAYMENT_METHOD_LABEL()).filter(([k]) => k !== 'withholding');
 
 export function MethodSelect({
   value,
   onChange,
-  label = 'Method',
+  label = t('common.method'),
 }: {
   value: string;
   onChange(v: string): void;
@@ -636,7 +642,7 @@ export function MethodSelect({
 export function LayoutNotVerified() {
   return (
     <p className="no-print muted" role="note">
-      Layout not verified: the legal content of invoices (Q15) is still open. Use for internal checks only.
+      {t('docs.layoutNotVerifiedTheLegal')}
     </p>
   );
 }

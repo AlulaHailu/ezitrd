@@ -10,6 +10,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateText } from '@/lib/dates';
 import type { Sale } from '../page';
+import { t } from '@/lib/i18n';
 
 export default function InvoicePrint({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -18,44 +19,45 @@ export default function InvoicePrint({ params }: { params: Promise<{ id: string 
   const { doc: s, loadError } = useDoc<Sale>(`/api/sales/${id}`, (b) => (b as { sale: Sale }).sale);
   if (!can('sales.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!s) return <div className="muted">Loading…</div>;
+  if (!s) return <div className="muted">{t('common.loading')}</div>;
   return (
     <div className="stack">
       <div className="row no-print">
         <a className="link" href={`/sales/${s.id}`}>
-          ← Back to the sale
+          {t('sales.doc.print.backToTheSale')}
         </a>
         <button type="button" className="btn primary" onClick={() => window.print()}>
-          Print
+          {t('common.print')}
         </button>
       </div>
       <LayoutNotVerified />
       <div className="printdoc">
         <h1 style={{ marginTop: 0 }}>{branding?.companyName}</h1>
         <h2>
-          {s.status === 'posted' ? 'Invoice' : 'Draft (not an invoice)'} {docNo(s.number)}
+          {s.status === 'posted' ? t('sales.doc.print.invoice') : t('sales.doc.print.draftNotAnInvoice')}{' '}
+          {docNo(s.number)}
         </h2>
         <p>
-          Date: <DateText value={s.saleDate} />
+          {t('sales.doc.print.date')} <DateText value={s.saleDate} />
           <br />
-          Customer: {s.customer.name}
+          {t('sales.doc.print.customer', { name: s.customer.name })}
           <br />
-          {s.paymentType === 'cash' ? 'Cash sale' : 'Credit sale'}
+          {s.paymentType === 'cash' ? t('sales.doc.print.cashSale') : t('sales.doc.print.creditSale')}
           {s.dueDate && (
             <>
-              {' · due '}
-              <DateText value={s.dueDate} />
+              {' '}
+              {t('sales.doc.print.due')} <DateText value={s.dueDate} />
             </>
           )}
         </p>
         <table>
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="num">Qty</th>
-              <th className="num">Price</th>
-              <th className="num">Discount %</th>
-              <th className="num">Amount (ETB)</th>
+              <th>{t('common.item')}</th>
+              <th className="num">{t('sales.doc.print.qty')}</th>
+              <th className="num">{t('sales.doc.print.price')}</th>
+              <th className="num">{t('common.discount')}</th>
+              <th className="num">{t('common.amountEtb')}</th>
             </tr>
           </thead>
           <tbody>
@@ -73,27 +75,31 @@ export default function InvoicePrint({ params }: { params: Promise<{ id: string 
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={4}>Subtotal after discount</td>
+              <td colSpan={4}>{t('sales.doc.print.subtotalAfterDiscount')}</td>
               <td className="num">{fmtMoney(subtract(s.grandTotal, s.taxTotal))}</td>
             </tr>
-            {s.taxLines.map((t) => (
-              <tr key={`${t.kind}${t.ratePct}`}>
+            {s.taxLines.map((tl) => (
+              <tr key={`${tl.kind}${tl.ratePct}`}>
                 <td colSpan={4}>
-                  {t.kind.toUpperCase()} {fmtDec(t.ratePct)}% on {fmtMoney(t.base)}
+                  {t('common.on', {
+                    kind: tl.kind.toUpperCase(),
+                    ratePct: fmtDec(tl.ratePct),
+                    base: fmtMoney(tl.base),
+                  })}
                 </td>
-                <td className="num">{fmtMoney(t.tax)}</td>
+                <td className="num">{fmtMoney(tl.tax)}</td>
               </tr>
             ))}
             <tr>
               <td colSpan={4}>
-                <strong>Total (ETB)</strong>
+                <strong>{t('common.totalEtb')}</strong>
               </td>
               <td className="num">
                 <strong>{fmtMoney(s.grandTotal)}</strong>
               </td>
             </tr>
             <tr>
-              <td colSpan={4}>Paid</td>
+              <td colSpan={4}>{t('common.paid')}</td>
               <td className="num">{fmtMoney(s.paidTotal)}</td>
             </tr>
           </tfoot>

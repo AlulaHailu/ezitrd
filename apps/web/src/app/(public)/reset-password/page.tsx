@@ -2,6 +2,7 @@
 import { Suspense } from 'react';
 import { AuthFrame } from '../AuthFrame';
 import { SetPasswordForm } from '../SetPasswordForm';
+import { t } from '@/lib/i18n';
 
 export default function ResetPasswordPage() {
   return (
@@ -9,8 +10,8 @@ export default function ResetPasswordPage() {
       <Suspense>
         <SetPasswordForm
           endpoint="/api/auth/reset-password"
-          title="Choose a new password"
-          done="Your password has been changed. Other devices have been signed out."
+          title={t('resetPassword.list.chooseANewPassword')}
+          done={t('resetPassword.list.yourPasswordHasBeenChanged')}
         />
       </Suspense>
     </AuthFrame>

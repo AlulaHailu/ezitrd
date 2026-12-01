@@ -8,6 +8,7 @@ import { api } from './api';
 import { DateInput } from './dates';
 import { useSession } from './session';
 import { Alerts, errorText, Field, fmtMoney } from './ui';
+import { t } from './i18n';
 
 interface Row {
   partyId: string;
@@ -23,14 +24,14 @@ interface Row {
 }
 type Totals = Omit<Row, 'partyId' | 'name'>;
 
-const COLS: { key: keyof Totals; label: string }[] = [
-  { key: 'current', label: 'Not yet due' },
+const COLS = (): { key: keyof Totals; label: string }[] => [
+  { key: 'current', label: t('aging.notYetDue') },
   { key: 'd1_30', label: '1–30 days' },
   { key: 'd31_60', label: '31–60 days' },
   { key: 'd61_90', label: '61–90 days' },
-  { key: 'd90_plus', label: 'Over 90 days' },
-  { key: 'unapplied', label: 'Unapplied' },
-  { key: 'total', label: 'Total' },
+  { key: 'd90_plus', label: t('aging.over90Days') },
+  { key: 'unapplied', label: t('aging.unapplied') },
+  { key: 'total', label: t('common.total') },
 ];
 
 export function AgingPage({ kind }: { kind: 'customer' | 'vendor' }) {
@@ -51,7 +52,7 @@ export function AgingPage({ kind }: { kind: 'customer' | 'vendor' }) {
   }, [url, asOf]);
 
   if (!can('reports.view')) return <NoAccess />;
-  const title = kind === 'customer' ? 'Receivables (customers owe us)' : 'Payables (we owe vendors)';
+  const title = kind === 'customer' ? t('aging.receivablesCustomersOweUs') : t('aging.payablesWeOweVendors');
   return (
     <div className="stack">
       <div className="head">
@@ -60,16 +61,16 @@ export function AgingPage({ kind }: { kind: 'customer' | 'vendor' }) {
       <Alerts error={error} notice="" />
       <div className="card stack">
         <div className="row">
-          <Field label="As of" grow={false} width={200}>
-            <DateInput label="As of" value={asOf} onChange={setAsOf} />
+          <Field label={t('aging.asOf')} grow={false} width={200}>
+            <DateInput label={t('aging.asOf')} value={asOf} onChange={setAsOf} />
           </Field>
         </div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>{kind === 'customer' ? 'Customer' : 'Vendor'}</th>
-                {COLS.map((c) => (
+                <th>{kind === 'customer' ? t('common.customer') : t('common.vendor')}</th>
+                {COLS().map((c) => (
                   <th key={c.key} className="num">
                     {c.label}
                   </th>
@@ -83,9 +84,9 @@ export function AgingPage({ kind }: { kind: 'customer' | 'vendor' }) {
                     <a className="link" href={`/statement?kind=${kind}&id=${r.partyId}`}>
                       {r.name}
                     </a>
-                    {r.overdue !== '0.00' && <span className="pill bad"> overdue</span>}
+                    {r.overdue !== '0.00' && <span className="pill bad"> {t('aging.overdue')}</span>}
                   </td>
-                  {COLS.map((c) => (
+                  {COLS().map((c) => (
                     <td key={c.key} className="num">
                       {r[c.key] === '0.00' ? '—' : fmtMoney(r[c.key])}
                     </td>
@@ -94,8 +95,8 @@ export function AgingPage({ kind }: { kind: 'customer' | 'vendor' }) {
               ))}
               {data && data.rows.length === 0 && (
                 <tr>
-                  <td colSpan={COLS.length + 1} className="muted">
-                    Nothing owed.
+                  <td colSpan={COLS().length + 1} className="muted">
+                    {t('aging.nothingOwed')}
                   </td>
                 </tr>
               )}
@@ -104,9 +105,9 @@ export function AgingPage({ kind }: { kind: 'customer' | 'vendor' }) {
               <tfoot>
                 <tr>
                   <td>
-                    <strong>Total (ETB)</strong>
+                    <strong>{t('common.totalEtb')}</strong>
                   </td>
-                  {COLS.map((c) => (
+                  {COLS().map((c) => (
                     <td key={c.key} className="num">
                       <strong>{fmtMoney(data.totals[c.key])}</strong>
                     </td>

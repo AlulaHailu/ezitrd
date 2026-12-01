@@ -6,6 +6,7 @@ import { api, refreshSession } from '@/lib/api';
 import { fmtDate, type Calendar } from '@/lib/dates';
 import { Alerts, errorText, useAction } from '@/lib/ui';
 import { today } from '@/lib/docs';
+import { t } from '@/lib/i18n';
 
 export function PreferencesSection() {
   const act = useAction();
@@ -22,7 +23,7 @@ export function PreferencesSection() {
     e.preventDefault();
     const ok = await act.run(
       () => api('/api/settings/preferences', { method: 'PATCH', body: { calendar } }),
-      'Preferences saved.',
+      t('settings.preferences.preferencesSaved'),
     );
     // The session carries the calendar; refreshing it makes every screen switch now, without signing in again.
     if (ok) await refreshSession();
@@ -32,10 +33,10 @@ export function PreferencesSection() {
   const now = today();
   return (
     <form className="card stack" onSubmit={save}>
-      <h2 className="h">Preferences</h2>
+      <h2 className="h">{t('settings.preferences.preferences')}</h2>
       <Alerts error={act.error} notice={act.notice} />
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="lbl">Calendar for dates</legend>
+        <legend className="lbl">{t('settings.preferences.calendarForDates')}</legend>
         <label style={{ display: 'block' }}>
           <input
             type="radio"
@@ -43,7 +44,7 @@ export function PreferencesSection() {
             checked={calendar === 'gregorian'}
             onChange={() => setCalendar('gregorian')}
           />{' '}
-          Gregorian (international) — today is {fmtDate(now, 'gregorian')}
+          {t('settings.preferences.gregorianInternationalTodayIs', { now: fmtDate(now, 'gregorian') })}
         </label>
         <label style={{ display: 'block' }}>
           <input
@@ -52,16 +53,15 @@ export function PreferencesSection() {
             checked={calendar === 'ethiopian'}
             onChange={() => setCalendar('ethiopian')}
           />{' '}
-          Ethiopian — today is {fmtDate(now, 'ethiopian')}
+          {t('settings.preferences.ethiopianTodayIs', { now: fmtDate(now, 'ethiopian') })}
         </label>
       </fieldset>
       <p className="muted" style={{ margin: 0 }}>
-        Applies to every user of this company. Dates are stored the same way either way, so you can switch
-        back at any time.
+        {t('settings.preferences.appliesToEveryUserOf')}
       </p>
       <div>
         <button className="btn primary" disabled={act.busy}>
-          Save
+          {t('common.save')}
         </button>
       </div>
     </form>

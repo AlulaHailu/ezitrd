@@ -2,6 +2,9 @@
 // D-149: the language of the screens (docs/plans/amharic.md). Signed in: the user's own choice from the server
 // (sign-in payload / refresh). Before sign-in: the cookie set by the switch on the sign-in pages, else English.
 // Every screen text comes from t(key) with the dictionaries in packages/shared/src/i18n.
+// t() can be called anywhere while a screen draws (components, helpers, label lists), because the provider keeps
+// the current language here and redraws the whole page when it changes (D-151). Switching language therefore
+// starts the open page afresh: text typed but not saved is lost (rare: the switch is in the header).
 import {
   LANGUAGE_COOKIE,
   isLanguage,
@@ -10,7 +13,7 @@ import {
   type MessageKey,
   type Params,
 } from '@ezitrd/shared';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, setSession } from './api';
 import { useSession } from './session';
 
@@ -21,6 +24,20 @@ interface LanguageState {
 }
 
 const Ctx = createContext<LanguageState | null>(null);
+
+// The language t() uses. Set by LanguageProvider while it draws, before the screens under it draw. On the server
+// it is always English (the server has no session or cookie at that point; same first HTML as the browser).
+let current: Language = 'en';
+
+/** The current screen language, for helpers that format without a component (fmtDate). */
+export function currentLanguage(): Language {
+  return current;
+}
+
+/** t('sales.post.button'), t('stock.available', { n: '12' }): the text in the current screen language. */
+export function t(key: MessageKey, params?: Params): string {
+  return translate(current, key, params);
+}
 
 function readCookie(): Language | null {
   const m = document.cookie.match(new RegExp(`(?:^|; )${LANGUAGE_COOKIE}=([^;]*)`));
@@ -43,6 +60,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => setCookieLang(readCookie() ?? 'en'), []);
 
   const language: Language = session?.language ?? cookieLang;
+  current = language;
 
   // Keep the cookie in step with the signed-in choice, so the sign-in page after signing out matches.
   useEffect(() => {
@@ -83,7 +101,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       setCookieLang(next);
     },
   };
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  // key={language}: a new language draws every screen again, so every t() call gives the new text.
+  return (
+    <Ctx.Provider value={value}>
+      <Fragment key={language}>{children}</Fragment>
+    </Ctx.Provider>
+  );
 }
 
 export function useLanguage(): LanguageState {
@@ -92,19 +115,12 @@ export function useLanguage(): LanguageState {
   return v;
 }
 
-/** const t = useT(); t('sales.post.button'), t('stock.available', { n: '12' }). */
-export function useT(): (key: MessageKey, params?: Params) => string {
-  const { language } = useLanguage();
-  return (key, params) => translate(language, key, params);
-}
-
 /** Fixed labels: each language is named in its own script, whatever the current language is. */
 const SWITCH_LABEL: Record<Language, string> = { en: 'EN', am: 'አማ' };
 
 /** EN / አማ buttons. Shown only when the server offers more than one language (AMHARIC_UI). */
 export function LanguageSwitch({ languages }: { languages: Language[] | undefined }) {
   const { language, choose } = useLanguage();
-  const t = useT();
   const [failed, setFailed] = useState(false);
   if (!languages || languages.length < 2) return null;
   return (

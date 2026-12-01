@@ -1,9 +1,12 @@
+'use client';
+import { t } from '@/lib/i18n';
+
 export function NoAccess() {
   return (
     <div className="card stack">
-      <h1>No access</h1>
+      <h1>{t('noAccess.noAccess')}</h1>
       <p className="muted" style={{ margin: 0 }}>
-        Your role does not allow this page. Ask an Admin of your workspace if you need it.
+        {t('noAccess.yourRoleDoesNotAllow')}
       </p>
     </div>
   );

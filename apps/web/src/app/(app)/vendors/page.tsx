@@ -5,6 +5,7 @@ import { NoAccess } from '@/components/NoAccess';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Alerts, days, errorText, Field, useAction } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 interface Vendor {
   id: string;
@@ -78,10 +79,10 @@ export default function VendorsPage() {
   return (
     <>
       <div className="head">
-        <h1>Vendors</h1>
+        <h1>{t('common.vendors')}</h1>
         {manage && (
           <button className="btn primary" onClick={() => setEditing('new')}>
-            New vendor
+            {t('vendors.list.newVendor')}
           </button>
         )}
       </div>
@@ -110,27 +111,27 @@ export default function VendorsPage() {
         >
           <input
             className="in grow"
-            placeholder="Search by name, phone or TIN"
-            aria-label="Search vendors"
+            placeholder={t('vendors.list.searchByNamePhoneOr')}
+            aria-label={t('vendors.list.searchVendors')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <button className="btn">Search</button>
+          <button className="btn">{t('common.search')}</button>
           <label className="check">
             <input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
-            Show inactive
+            {t('common.showInactive')}
           </label>
         </form>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Contact</th>
-                <th>Phone</th>
-                <th>TIN</th>
-                <th>Currency</th>
-                <th className="num">Terms (days)</th>
+                <th>{t('common.name')}</th>
+                <th>{t('vendors.list.contact')}</th>
+                <th>{t('vendors.list.phone')}</th>
+                <th>{t('vendors.list.tin')}</th>
+                <th>{t('common.currency')}</th>
+                <th className="num">{t('vendors.list.termsDays')}</th>
                 {manage && <th />}
               </tr>
             </thead>
@@ -139,12 +140,12 @@ export default function VendorsPage() {
                 <tr key={v.id} className={v.isActive ? '' : 'dim'}>
                   <td>
                     {v.name}
-                    {!v.isActive && <span className="pill mute"> inactive</span>}
+                    {!v.isActive && <span className="pill mute"> {t('common.inactive')}</span>}
                     {can('reports.view') && (
                       <>
                         {' '}
                         <a className="link small" href={`/statement?kind=vendor&id=${v.id}`}>
-                          Statement
+                          {t('vendors.list.statement')}
                         </a>
                       </>
                     )}
@@ -158,7 +159,7 @@ export default function VendorsPage() {
                   {manage && (
                     <td>
                       <button className="btn small" onClick={() => setEditing(v)}>
-                        Edit
+                        {t('common.edit')}
                       </button>
                     </td>
                   )}
@@ -167,7 +168,7 @@ export default function VendorsPage() {
               {vendors.length === 0 && (
                 <tr>
                   <td colSpan={manage ? 7 : 6} className="muted">
-                    No vendors.
+                    {t('vendors.list.noVendors')}
                   </td>
                 </tr>
               )}
@@ -207,47 +208,50 @@ function VendorForm({
     const ok = vendor
       ? await run(
           () => api(`/api/vendors/${vendor.id}`, { method: 'PATCH', body }),
-          `Vendor "${f.name.trim()}" saved.`,
+          t('vendors.list.vendorSaved', { name: f.name.trim() }),
         )
-      : await run(() => api('/api/vendors', { method: 'POST', body }), `Vendor "${f.name.trim()}" added.`);
+      : await run(
+          () => api('/api/vendors', { method: 'POST', body }),
+          t('vendors.list.vendorAdded', { name: f.name.trim() }),
+        );
     if (ok) await onDone();
   }
 
   return (
     <form className="card stack" onSubmit={submit}>
-      <h2 className="h">{vendor ? `Edit ${vendor.name}` : 'New vendor'}</h2>
+      <h2 className="h">{vendor ? t('common.edit2', { name: vendor.name }) : t('vendors.list.newVendor')}</h2>
       <div className="row">
-        <Field label="Name">
+        <Field label={t('common.name')}>
           <input className="in" required {...bind('name')} />
         </Field>
-        <Field label="Contact person">
+        <Field label={t('vendors.list.contactPerson')}>
           <input className="in" {...bind('contactPerson')} />
         </Field>
       </div>
       <div className="row">
-        <Field label="Phone">
+        <Field label={t('vendors.list.phone')}>
           <input className="in" type="tel" {...bind('phone')} />
         </Field>
-        <Field label="Email">
+        <Field label={t('common.email')}>
           <input className="in" type="email" {...bind('email')} />
         </Field>
-        <Field label="TIN">
+        <Field label={t('vendors.list.tin')}>
           <input className="in" {...bind('tin')} />
         </Field>
       </div>
       <div className="row">
-        <Field label="Address">
+        <Field label={t('vendors.list.address')}>
           <input className="in" {...bind('address')} />
         </Field>
-        <Field label="What they supply">
+        <Field label={t('vendors.list.whatTheySupply')}>
           <input className="in" {...bind('specialty')} />
         </Field>
       </div>
       <div className="row">
-        <Field label="Currency" grow={false} width={110}>
+        <Field label={t('common.currency')} grow={false} width={110}>
           <input className="in" maxLength={3} {...bind('defaultCurrency')} />
         </Field>
-        <Field label="Payment terms (days)" grow={false} width={170}>
+        <Field label={t('vendors.list.paymentTermsDays')} grow={false} width={170}>
           <input className="in" inputMode="numeric" placeholder="0" {...bind('paymentTermsDays')} />
         </Field>
         {vendor && (
@@ -257,17 +261,17 @@ function VendorForm({
               checked={f.isActive}
               onChange={(e) => setF({ ...f, isActive: e.target.checked })}
             />
-            Active
+            {t('common.active')}
           </label>
         )}
       </div>
-      <Field label="Notes">
+      <Field label={t('vendors.list.notes')}>
         <textarea className="in" {...bind('notes')} />
       </Field>
       <div className="row">
-        <button className="btn primary">{vendor ? 'Save' : 'Add vendor'}</button>
+        <button className="btn primary">{vendor ? t('common.save') : t('vendors.list.addVendor')}</button>
         <button type="button" className="btn" onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </form>

@@ -3,6 +3,7 @@
 import { DocListPage, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { DateText } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface Row {
   id: string;
@@ -19,21 +20,21 @@ export default function TransfersPage() {
   const { can } = useSession();
   return (
     <DocListPage<Row>
-      title="Transfers"
+      title={t('common.transfers')}
       permission={can('transfers.view')}
       createPermission={can('transfers.create')}
       base="/transfers"
       api="/api/transfers"
       pick={(b) => (b as { transfers: Row[] }).transfers}
       statuses={['draft', 'in_transit', 'received', 'cancelled']}
-      newLabel="New transfer"
-      searchHint="Search by number or store"
+      newLabel={t('transfers.list.newTransfer')}
+      searchHint={t('transfers.list.searchByNumberOrStore')}
       columns={[
-        { label: 'From', render: (r) => r.fromStore.name },
-        { label: 'To', render: (r) => r.toStore.name },
-        { label: 'Sent', render: (r) => <DateText value={r.transferDate} /> },
-        { label: 'Received', render: (r) => <DateText value={r.receivedDate} /> },
-        { label: 'Lines', num: true, render: (r) => r.lineCount },
+        { label: t('common.from'), render: (r) => r.fromStore.name },
+        { label: t('common.to'), render: (r) => r.toStore.name },
+        { label: t('transfers.list.sent'), render: (r) => <DateText value={r.transferDate} /> },
+        { label: t('common.received'), render: (r) => <DateText value={r.receivedDate} /> },
+        { label: t('transfers.list.lines'), num: true, render: (r) => r.lineCount },
       ]}
     />
   );

@@ -8,6 +8,7 @@ import { today } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface Statement {
   party: { id: string; name: string };
@@ -18,13 +19,13 @@ interface Statement {
   lines: { date: string; type: string; id: string; number: string; amount: string; balance: string }[];
 }
 
-const TYPE: Record<string, { label: string; path: string }> = {
-  sale: { label: 'Sale', path: '/sales' },
-  sales_return: { label: 'Return', path: '/sales-returns' },
-  purchase: { label: 'Purchase', path: '/purchases' },
-  purchase_return: { label: 'Return to vendor', path: '/purchase-returns' },
-  payment: { label: 'Payment', path: '/payments' },
-};
+const TYPE = (): Record<string, { label: string; path: string }> => ({
+  sale: { label: t('common.sale'), path: '/sales' },
+  sales_return: { label: t('statement.list.return'), path: '/sales-returns' },
+  purchase: { label: t('common.purchase'), path: '/purchases' },
+  purchase_return: { label: t('statement.list.returnToVendor'), path: '/purchase-returns' },
+  payment: { label: t('common.payment'), path: '/payments' },
+});
 
 function firstOfMonth(d: string): string {
   return `${d.slice(0, 8)}01`;
@@ -60,23 +61,25 @@ export default function StatementPage() {
     <div className="stack">
       <div className="crumbs no-print">
         <a className="link" href={kind === 'customer' ? '/receivables' : '/payables'}>
-          ← {kind === 'customer' ? 'Receivables' : 'Payables'}
+          ← {kind === 'customer' ? t('common.receivables') : t('common.payables')}
         </a>
       </div>
       <div className="head">
-        <h1>Statement{s ? `: ${s.party.name}` : ''}</h1>
+        <h1>
+          {s ? t('statement.list.statementFor', { name: s.party.name }) : t('statement.list.statement')}
+        </h1>
         <button type="button" className="btn no-print" onClick={() => window.print()}>
-          Print
+          {t('common.print')}
         </button>
       </div>
       <Alerts error={error} notice="" />
       <div className="card stack">
         <div className="row no-print">
-          <Field label="From" grow={false} width={200}>
-            <DateInput label="From" value={from} onChange={setFrom} />
+          <Field label={t('common.from')} grow={false} width={200}>
+            <DateInput label={t('common.from')} value={from} onChange={setFrom} />
           </Field>
-          <Field label="To" grow={false} width={200}>
-            <DateInput label="To" value={to} onChange={setTo} />
+          <Field label={t('common.to')} grow={false} width={200}>
+            <DateInput label={t('common.to')} value={to} onChange={setTo} />
           </Field>
         </div>
         {s && (
@@ -84,10 +87,10 @@ export default function StatementPage() {
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Document</th>
-                  <th className="num">Amount (ETB)</th>
-                  <th className="num">Balance (ETB)</th>
+                  <th>{t('common.date')}</th>
+                  <th>{t('common.document')}</th>
+                  <th className="num">{t('common.amountEtb')}</th>
+                  <th className="num">{t('statement.list.balanceEtb')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -95,7 +98,7 @@ export default function StatementPage() {
                   <td>
                     <DateText value={s.from} />
                   </td>
-                  <td>Opening balance</td>
+                  <td>{t('statement.list.openingBalance')}</td>
                   <td />
                   <td className="num">{fmtMoney(s.opening)}</td>
                 </tr>
@@ -105,8 +108,8 @@ export default function StatementPage() {
                       <DateText value={l.date} />
                     </td>
                     <td>
-                      {TYPE[l.type]?.label ?? l.type}{' '}
-                      <a className="link" href={`${TYPE[l.type]?.path ?? ''}/${l.id}`}>
+                      {TYPE()[l.type]?.label ?? l.type}{' '}
+                      <a className="link" href={`${TYPE()[l.type]?.path ?? ''}/${l.id}`}>
                         {l.number}
                       </a>
                     </td>
@@ -119,7 +122,7 @@ export default function StatementPage() {
                     <DateText value={s.to} />
                   </td>
                   <td>
-                    <strong>Closing balance</strong>
+                    <strong>{t('statement.list.closingBalance')}</strong>
                   </td>
                   <td />
                   <td className="num">

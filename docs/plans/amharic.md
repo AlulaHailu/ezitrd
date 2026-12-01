@@ -1,7 +1,7 @@
 # Plan: EziTrd in Amharic (D-149)
 
 Owner asked on 2026-12-01: "plan for the system to work in Amharic too". This changes the "English UI" part of D-04
-(the calendar part stays). Status: **step 1 built (session 29, 2026-12-01); steps 2–6 not started.** Estimates are
+(the calendar part stays). Status: **steps 1–2 built (sessions 29–30, 2026-12-01); steps 3–6 not started.** Estimates are
 **ESTIMATED**.
 
 ## 1. Where we are today
@@ -62,7 +62,7 @@ Test first where there is logic, as in earlier phases. **Steps 1–3 change noth
 |---|---|---|---|
 | 0 | Glossary (≈100 words, draft by Claude) → owner/reviewer approves. Decide timing (Q22). | — | ½ session + reviewer time |
 | 1 ✅ | **Plumbing (built session 29).** Migration: `app_user.language`, `tenant.default_language` (filled from signup). `t()` helper + dictionary types, language in sign-in / refresh / `/api/me`, `PATCH /api/me/language`, user-menu switch and EN / አማ on sign-in pages (hidden while `AMHARIC_UI` is off), `<html lang>`, font, Amharic dates and money in `lib/dates.tsx` / `lib/ui.tsx`. | Unit: `t()` filling values and plurals, a missing key fails the build, Amharic month names, Pagume. API: language saved and audited, user A cannot change user B, cookie / `Accept-Language` fallback. Tenancy suite covers the new route. | 1 session |
-| 2 | **Move all screen text into `en.ts`**, file by file (mechanical, about 62 files), then switch on the ESLint rule. | Existing browser tests unchanged = English unchanged. | 1½–2 sessions |
+| 2 ✅ | **Move all screen text into `en.ts`**, file by file (mechanical, about 62 files), then switch on the ESLint rule. | Existing browser tests unchanged = English unchanged. | 1½–2 sessions |
 | 3 | **Server text:** error helpers take keys (≈170 places), zod messages, the 5 user email templates (subject + body), export README in both languages. | API tests: same `code` and English text as today; the same error in `am` gives Amharic text; signup in Amharic → Amharic email (Mailpit / test mailer). | 1 session |
 | 4 | **Amharic dictionary** `am.ts`: Claude's draft, following the glossary → native review → fixes. | Build fails on a missing key; script lists texts that are the same as English, for checking. | ½–1 session + reviewer time |
 | 5 | **Amharic browser check:** every screen in Amharic at desktop and phone width, screenshots; fix wrapping, cut-off buttons, table widths. New `e2e/amharic.e2e.ts`: sign in, switch, main flow (purchase → sale → payment → dashboard) in Amharic, no English left in menus/headings, emails arrive in Amharic. Then turn `AMHARIC_UI` on. | Browser tests. | 1 session |
@@ -78,6 +78,15 @@ Total ESTIMATED: **5–7 Claude sessions**, plus the reviewer's time (the glossa
 - Web: `apps/web/src/lib/i18n.tsx` (`LanguageProvider`, `useLanguage`, `useT`, `LanguageSwitch`), switch in the header and on the sign-in pages, cookie `ezitrd_lang`, a pick made just before sign-in is saved to the account, `<html lang>` follows, Noto Sans Ethiopic in `globals.css`, `DateText` / Ethiopian date lists use Amharic month names.
 - Tests: `packages/shared/test/i18n.test.ts` (12), `packages/api/test/language.int.test.ts` (4), 1 signup test, `e2e/language.e2e.ts` (browser tests run with `AMHARIC_UI=on`). The tenancy suite covers the new route automatically.
 - Left for step 2: the 8 direct `fmtDate()` / `fmtDateTime()` calls take the language when their screens move to `t()`; "ETB" in the screens becomes `t('money.currency')`; load only the user's dictionary in the browser once `am.ts` is big (a dynamic import).
+
+### Step 2 as built (session 30, D-151)
+- `t(key, values)` from `apps/web/src/lib/i18n.tsx` everywhere in the web app (not a hook); the provider redraws all screens when the language changes. `useT()` removed.
+- ≈1,400 texts moved by a one-time script into ≈940 keys in `packages/shared/src/i18n/en.ts` (`<screen>.<words>`, shared texts under `common.`), then fixed by hand: sentences that had a text inside a value, plurals ("1 sale" / "3 sales") as functions, the import confirmation as one full sentence per kind, CSV column names in `<code>` kept English. Module label lists became functions (`STATUS_LABEL()`).
+- `am.ts` = English + `amWritten` until step 4 (D-151 point 4).
+- ESLint `ezitrd/no-screen-text` on for `apps/web/src/**/*.tsx` (`eslint-local/no-screen-text.js`, unit test `no-screen-text.test.ts`).
+- `fmtDate()` / `fmtDateTime()` follow the screen language by default.
+- Left for later steps: "ETB" inside texts becomes "ብር" in the Amharic texts (step 4, nothing to change in code); load only the user's dictionary in the browser once `am.ts` is full (step 4/5); the generated keys are readable but some are long (`salesReturns.doc.returnPostedTheCustomerIs`): they can be renamed any time, TypeScript finds every use.
+- `app/layout.tsx` page title and description (browser tab, "EziTrd") stay English.
 
 ## 5. Risks (blunt)
 

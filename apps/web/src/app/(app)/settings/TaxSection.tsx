@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { Alerts, errorText, Field, fmtDec, trimDec, useAction } from '@/lib/ui';
 import { useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface Rate {
   id: string;
@@ -14,7 +15,8 @@ interface Rate {
   ratePct: string;
   isActive: boolean;
 }
-const KIND_LABEL = { vat: 'VAT', withholding: 'Withholding', other: 'Other' } as const;
+const KIND_LABEL = () =>
+  ({ vat: 'VAT', withholding: t('common.withholding'), other: t('common.other') }) as const;
 
 export function TaxSection() {
   const ask = useConfirm();
@@ -46,7 +48,10 @@ export function TaxSection() {
     e.preventDefault();
     const body = { withholdingAgent: agent, withholdingGoodsThreshold: threshold.trim() || null };
     if (
-      await act.run(() => api('/api/settings/tax', { method: 'PATCH', body }), 'Withholding settings saved.')
+      await act.run(
+        () => api('/api/settings/tax', { method: 'PATCH', body }),
+        t('settings.tax.withholdingSettingsSaved'),
+      )
     )
       await load();
   }
@@ -59,14 +64,14 @@ export function TaxSection() {
     const ok = await ask(
       next
         ? {
-            title: 'Turn tax on?',
-            message: 'Tax fields will appear on items, sales and purchases.',
-            confirmLabel: 'Yes, turn tax on',
+            title: t('settings.tax.turnTaxOn'),
+            message: t('settings.tax.taxFieldsWillAppearOn'),
+            confirmLabel: t('settings.tax.yesTurnTaxOn'),
           }
         : {
-            title: 'Turn tax off?',
-            message: 'Tax fields disappear everywhere. Rates and item settings are kept for later.',
-            confirmLabel: 'Yes, turn tax off',
+            title: t('settings.tax.turnTaxOff'),
+            message: t('settings.tax.taxFieldsDisappearEverywhereRates'),
+            confirmLabel: t('settings.tax.yesTurnTaxOff'),
           },
     );
     if (!ok) return;
@@ -81,10 +86,10 @@ export function TaxSection() {
     if (!done) return;
     act.setNotice(
       !next
-        ? 'Tax turned off.'
+        ? t('settings.tax.taxTurnedOff')
         : added.length > 0
-          ? `Tax turned on. Default rates added: ${added.map((r) => r.name).join(', ')}. Change them below if they differ for your business.`
-          : 'Tax turned on.',
+          ? t('settings.tax.taxTurnedOnDefaultRates', { v: added.map((r) => r.name).join(', ') })
+          : t('settings.tax.taxTurnedOn'),
     );
     await load();
   }
@@ -94,7 +99,7 @@ export function TaxSection() {
     if (
       await act.run(
         () => api('/api/tax-rates', { method: 'POST', body: form }),
-        `Rate "${form.name.trim()}" added.`,
+        t('settings.tax.rateAdded', { name: form.name.trim() }),
       )
     ) {
       setForm({ ...form, name: '', ratePct: '' });
@@ -113,34 +118,33 @@ export function TaxSection() {
 
   return (
     <div className="card stack">
-      <h2 className="h">Tax</h2>
+      <h2 className="h">{t('common.tax')}</h2>
       <Alerts error={act.error} notice={act.notice} />
       <div className="row" style={{ alignItems: 'center' }}>
         <span>
-          Tax is <strong>{enabled ? 'on' : 'off'}</strong>.
+          {t('settings.tax.taxIs')} <strong>{enabled ? t('settings.tax.on') : t('settings.tax.off')}</strong>.
         </span>
         <button className="btn small" disabled={act.busy} onClick={() => void toggle()}>
-          {enabled ? 'Turn tax off' : 'Turn tax on'}
+          {enabled ? t('settings.tax.turnTaxOff2') : t('settings.tax.turnTaxOn2')}
         </button>
       </div>
       {!enabled ? (
         <p className="muted" style={{ margin: 0 }}>
-          While tax is off, no tax fields, columns or menus are shown anywhere.
+          {t('settings.tax.whileTaxIsOffNo')}
         </p>
       ) : (
         <>
           <p className="muted" style={{ margin: 0 }}>
-            When tax is turned on, EziTrd adds its default VAT and withholding rates. Change, deactivate or
-            add rates so they match your business; check them with your accountant.
+            {t('settings.tax.whenTaxIsTurnedOn')}
           </p>
           <div className="tbl-wrap">
             <table className="tbl">
               <thead>
                 <tr>
-                  <th>Kind</th>
-                  <th>Name</th>
-                  <th className="num">Rate %</th>
-                  <th>Status</th>
+                  <th>{t('settings.tax.kind')}</th>
+                  <th>{t('common.name')}</th>
+                  <th className="num">{t('settings.tax.rate')}</th>
+                  <th>{t('common.status')}</th>
                   <th />
                 </tr>
               </thead>
@@ -148,11 +152,11 @@ export function TaxSection() {
                 {rates.map((r) =>
                   editId === r.id ? (
                     <tr key={r.id}>
-                      <td>{KIND_LABEL[r.kind]}</td>
+                      <td>{KIND_LABEL()[r.kind]}</td>
                       <td>
                         <input
                           className="in sm"
-                          aria-label="Name"
+                          aria-label={t('common.name')}
                           value={edit.name}
                           onChange={(e) => setEdit({ ...edit, name: e.target.value })}
                         />
@@ -160,7 +164,7 @@ export function TaxSection() {
                       <td className="num">
                         <input
                           className="in sm"
-                          aria-label="Rate %"
+                          aria-label={t('settings.tax.rate')}
                           inputMode="decimal"
                           style={{ maxWidth: 100 }}
                           value={edit.ratePct}
@@ -171,23 +175,23 @@ export function TaxSection() {
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <button
                           className="btn small primary"
-                          onClick={() => void patch(r.id, edit, 'Rate saved.')}
+                          onClick={() => void patch(r.id, edit, t('settings.tax.rateSaved'))}
                         >
-                          Save
+                          {t('common.save')}
                         </button>{' '}
                         <button className="btn small" onClick={() => setEditId(null)}>
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                       </td>
                     </tr>
                   ) : (
                     <tr key={r.id} className={r.isActive ? '' : 'dim'}>
-                      <td>{KIND_LABEL[r.kind]}</td>
+                      <td>{KIND_LABEL()[r.kind]}</td>
                       <td>{r.name}</td>
                       <td className="num">{fmtDec(r.ratePct)}</td>
                       <td>
                         <span className={`pill ${r.isActive ? 'ok' : 'mute'}`}>
-                          {r.isActive ? 'active' : 'inactive'}
+                          {r.isActive ? t('settings.tax.active') : t('common.inactive')}
                         </span>
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
@@ -198,7 +202,7 @@ export function TaxSection() {
                             setEdit({ name: r.name, ratePct: trimDec(r.ratePct) });
                           }}
                         >
-                          Edit
+                          {t('common.edit')}
                         </button>{' '}
                         <button
                           className="btn small"
@@ -206,11 +210,13 @@ export function TaxSection() {
                             void patch(
                               r.id,
                               { isActive: !r.isActive },
-                              r.isActive ? 'Rate deactivated.' : 'Rate reactivated.',
+                              r.isActive
+                                ? t('settings.tax.rateDeactivated')
+                                : t('settings.tax.rateReactivated'),
                             )
                           }
                         >
-                          {r.isActive ? 'Deactivate' : 'Reactivate'}
+                          {r.isActive ? t('common.deactivate') : t('common.reactivate')}
                         </button>
                       </td>
                     </tr>
@@ -219,7 +225,7 @@ export function TaxSection() {
                 {rates.length === 0 && (
                   <tr>
                     <td colSpan={5} className="muted">
-                      No rates yet.
+                      {t('settings.tax.noRatesYet')}
                     </td>
                   </tr>
                 )}
@@ -227,18 +233,18 @@ export function TaxSection() {
             </table>
           </div>
           <form className="row" onSubmit={add}>
-            <Field label="Kind" grow={false} width={150}>
+            <Field label={t('settings.tax.kind')} grow={false} width={150}>
               <select
                 className="in"
                 value={form.kind}
                 onChange={(e) => setForm({ ...form, kind: e.target.value as Rate['kind'] })}
               >
-                <option value="vat">VAT</option>
-                <option value="withholding">Withholding</option>
-                <option value="other">Other</option>
+                <option value="vat">{t('settings.tax.vat')}</option>
+                <option value="withholding">{t('common.withholding')}</option>
+                <option value="other">{t('common.other')}</option>
               </select>
             </Field>
-            <Field label="Name">
+            <Field label={t('common.name')}>
               <input
                 className="in"
                 required
@@ -246,7 +252,7 @@ export function TaxSection() {
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </Field>
-            <Field label="Rate %" grow={false} width={110}>
+            <Field label={t('settings.tax.rate')} grow={false} width={110}>
               <input
                 className="in"
                 required
@@ -255,37 +261,35 @@ export function TaxSection() {
                 onChange={(e) => setForm({ ...form, ratePct: e.target.value })}
               />
             </Field>
-            <button className="btn">Add rate</button>
+            <button className="btn">{t('settings.tax.addRate')}</button>
           </form>
-          <form className="stack" onSubmit={saveWithholding} aria-label="Withholding settings">
+          <form
+            className="stack"
+            onSubmit={saveWithholding}
+            aria-label={t('settings.tax.withholdingSettings')}
+          >
             <h3 className="h" style={{ margin: 0 }}>
-              Withholding
+              {t('common.withholding')}
             </h3>
             <p className="muted" style={{ margin: 0 }}>
-              Withholding is recorded as a receipt on a posted sale or purchase, not as a line tax. Add the
-              withholding rates above (kind &quot;Withholding&quot;). Check rates and amounts with your
-              accountant.
+              {t('settings.tax.withholdingIsRecordedAsA')}
             </p>
             <label className="row" style={{ alignItems: 'center', gap: 8 }}>
               <input type="checkbox" checked={agent} onChange={(e) => setAgent(e.target.checked)} />
-              We withhold tax from vendors (we are a withholding agent)
+              {t('settings.tax.weWithholdTaxFromVendors')}
             </label>
             <div className="row">
-              <Field
-                label="Suggest a receipt when the amount before VAT is above (ETB)"
-                grow={false}
-                width={360}
-              >
+              <Field label={t('settings.tax.suggestAReceiptWhenThe')} grow={false} width={360}>
                 <input
                   className="in"
                   inputMode="decimal"
-                  placeholder="Empty = never suggest"
+                  placeholder={t('settings.tax.emptyNeverSuggest')}
                   value={threshold}
                   onChange={(e) => setThreshold(e.target.value)}
                 />
               </Field>
               <button className="btn" disabled={act.busy}>
-                Save withholding settings
+                {t('settings.tax.saveWithholdingSettings')}
               </button>
             </div>
           </form>

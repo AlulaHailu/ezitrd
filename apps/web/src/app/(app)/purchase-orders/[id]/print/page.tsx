@@ -8,6 +8,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateText } from '@/lib/dates';
 import { dec, money, type Dec } from '@ezitrd/shared';
+import { t } from '@/lib/i18n';
 
 interface Order {
   id: string;
@@ -32,50 +33,50 @@ export default function PurchaseOrderPrint({ params }: { params: Promise<{ id: s
   );
   if (!can('orders.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!o) return <div className="muted">Loading…</div>;
+  if (!o) return <div className="muted">{t('common.loading')}</div>;
   const amount = (l: Order['lines'][number]) => money(dec(l.qtyOrdered).times(dec(l.unitPrice)));
   const total = money(o.lines.reduce((s: Dec, l) => s.plus(dec(amount(l))), dec('0')));
   return (
     <div className="stack">
       <div className="row no-print">
         <a className="link" href={`/purchase-orders/${o.id}`}>
-          ← Back to the order
+          {t('purchaseOrders.doc.print.backToTheOrder')}
         </a>
         <button type="button" className="btn primary" onClick={() => window.print()}>
-          Print
+          {t('common.print')}
         </button>
       </div>
       <LayoutNotVerified />
       <div className="printdoc">
         <h1 style={{ marginTop: 0 }}>{branding?.companyName}</h1>
         <h2>
-          Purchase order {o.number}
-          {o.status === 'draft' && ' (draft)'}
+          {t('purchaseOrders.doc.print.purchaseOrder', { number: o.number })}
+          {o.status === 'draft' && t('purchaseOrders.doc.print.draft')}
         </h2>
         <p>
-          To: {o.vendor.name}
+          {t('purchaseOrders.doc.print.to', { name: o.vendor.name })}
           <br />
-          Date: <DateText value={o.orderDate} />
+          {t('purchaseOrders.doc.print.date')} <DateText value={o.orderDate} />
           {o.expectedDeliveryDate && (
             <>
               <br />
-              Expected delivery: <DateText value={o.expectedDeliveryDate} />
+              {t('purchaseOrders.doc.print.expectedDelivery')} <DateText value={o.expectedDeliveryDate} />
             </>
           )}
           {o.deliverToStore && (
             <>
               <br />
-              Deliver to: {o.deliverToStore.name}
+              {t('purchaseOrders.doc.print.deliverTo', { name: o.deliverToStore.name })}
             </>
           )}
         </p>
         <table>
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="num">Qty</th>
-              <th className="num">Price ({o.currency})</th>
-              <th className="num">Amount ({o.currency})</th>
+              <th>{t('common.item')}</th>
+              <th className="num">{t('purchaseOrders.doc.print.qty')}</th>
+              <th className="num">{t('purchaseOrders.doc.print.price', { currency: o.currency })}</th>
+              <th className="num">{t('purchaseOrders.doc.print.amount', { currency: o.currency })}</th>
             </tr>
           </thead>
           <tbody>
@@ -93,7 +94,7 @@ export default function PurchaseOrderPrint({ params }: { params: Promise<{ id: s
           <tfoot>
             <tr>
               <td colSpan={3}>
-                <strong>Total ({o.currency})</strong>
+                <strong>{t('purchaseOrders.doc.print.total', { currency: o.currency })}</strong>
               </td>
               <td className="num">
                 <strong>{fmtMoney(total)}</strong>

@@ -9,6 +9,7 @@ import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Alerts, Field, useAction } from '@/lib/ui';
 import { useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface Result {
   dryRun: boolean;
@@ -18,17 +19,25 @@ interface Result {
   errors: { line: number; messages: string[] }[];
 }
 
-const KINDS: { kind: ImportKind; label: string; permission: string }[] = [
-  { kind: 'items', label: 'Items', permission: 'items.manage' },
-  { kind: 'vendors', label: 'Vendors', permission: 'vendors.manage' },
-  { kind: 'customers', label: 'Customers', permission: 'customers.manage' },
+const KINDS = (): { kind: ImportKind; label: string; permission: string }[] => [
+  { kind: 'items', label: t('common.items2'), permission: 'items.manage' },
+  { kind: 'vendors', label: t('common.vendors'), permission: 'vendors.manage' },
+  { kind: 'customers', label: t('common.customers'), permission: 'customers.manage' },
 ];
+/** "Import 12 items?" / "12 items imported." One full sentence per kind, so each language can order its words. */
+function kindText(kind: ImportKind, what: 'ask' | 'done', n: number): string {
+  if (kind === 'items')
+    return what === 'ask' ? t('import.list.askItems', { n }) : t('import.list.doneItems', { n });
+  if (kind === 'vendors')
+    return what === 'ask' ? t('import.list.askVendors', { n }) : t('import.list.doneVendors', { n });
+  return what === 'ask' ? t('import.list.askCustomers', { n }) : t('import.list.doneCustomers', { n });
+}
 const MAX_BYTES = 2_000_000; // the API refuses larger files
 
 export default function ImportPage() {
   const ask = useConfirm();
   const { can } = useSession();
-  const kinds = KINDS.filter((k) => can(k.permission));
+  const kinds = KINDS().filter((k) => can(k.permission));
   const act = useAction();
   const [kind, setKind] = useState<ImportKind | null>(null);
   const [fileName, setFileName] = useState('');
@@ -50,8 +59,7 @@ export default function ImportPage() {
     setCsv('');
     setFileName(file?.name ?? '');
     if (!file) return;
-    if (file.size > MAX_BYTES)
-      return act.setError('The file is larger than 2 MB. Split it into smaller files.');
+    if (file.size > MAX_BYTES) return act.setError(t('import.list.theFileIsLargerThan'));
     setCsv(await file.text());
   }
 
@@ -67,9 +75,9 @@ export default function ImportPage() {
     if (!result) return;
     if (
       !(await ask({
-        title: `Import ${result.rowCount} ${current}?`,
-        message: 'This cannot be undone in one step.',
-        confirmLabel: 'Yes, import',
+        title: kindText(current, 'ask', result.rowCount),
+        message: t('import.list.thisCannotBeUndoneIn'),
+        confirmLabel: t('import.list.yesImport'),
       }))
     )
       return;
@@ -77,16 +85,12 @@ export default function ImportPage() {
       try {
         const r = await send(false);
         setResult(r);
-        act.setNotice(`${r.imported} ${current} imported.`);
+        act.setNotice(kindText(current, 'done', r.imported));
       } catch (e) {
         // 422: some rows failed and nothing was saved (data changed since the check). Show the rows again.
         if (e instanceof ApiError && e.status === 422) {
           setResult(await send(true));
-          throw new ApiError(
-            422,
-            'IMPORT_FAILED',
-            'Nothing was imported: some rows have errors. Fix them and check again.',
-          );
+          throw new ApiError(422, 'IMPORT_FAILED', t('import.list.nothingWasImportedSomeRows'));
         }
         throw e;
       }
@@ -105,12 +109,12 @@ export default function ImportPage() {
 
   return (
     <>
-      <h1>Import from CSV</h1>
+      <h1>{t('import.list.importFromCsv')}</h1>
       <Alerts error={act.error} notice={act.notice} />
 
       <div className="card stack">
         <div className="row">
-          <Field label="What to import" grow={false} width={180}>
+          <Field label={t('import.list.whatToImport')} grow={false} width={180}>
             <select
               className="in"
               value={current}
@@ -126,7 +130,7 @@ export default function ImportPage() {
               ))}
             </select>
           </Field>
-          <Field label="CSV file (UTF-8, first row = column names)">
+          <Field label={t('import.list.csvFileUtf8First')}>
             <input
               className="in"
               type="file"
@@ -136,32 +140,33 @@ export default function ImportPage() {
             />
           </Field>
           <button type="button" className="btn" onClick={downloadTemplate}>
-            Download template
+            {t('import.list.downloadTemplate')}
           </button>
         </div>
         <div className="muted">
           <div>
-            Required columns: <strong>{cols.required.join(', ')}</strong>
+            {t('import.list.requiredColumns')} <strong>{cols.required.join(', ')}</strong>
           </div>
-          <div>Optional columns: {cols.optional.join(', ')}</div>
+          <div>{t('import.list.optionalColumns', { v: cols.optional.join(', ') })}</div>
           {current === 'items' && (
             <div>
-              Attributes: add a column named <code>attr:</code> plus the attribute name, for example{' '}
-              <code>attr:Brand</code>. <code>category</code> is the full path (
-              <code>Electronics &gt; Mobile &gt; Screen</code>) or a name used only once. Categories, units
-              and groups must already exist in EziTrd.
+              {t('import.list.attributesAddAColumnNamed')} <code>attr:</code>{' '}
+              {t('import.list.plusTheAttributeNameFor')} <code>attr:Brand</code>. <code>category</code>{' '}
+              {t('import.list.isTheFullPath')}
+              <code>{t('import.list.electronicsGtMobileGtScreen')}</code>
+              {t('import.list.orANameUsedOnly')}
             </div>
           )}
-          <div>Write numbers without thousands separators: 2100.50, not 2,100.50.</div>
-          <div>At most {IMPORT_MAX_ROWS} rows per file. Every row is checked before anything is saved.</div>
+          <div>{t('import.list.writeNumbersWithoutThousandsSeparators')}</div>
+          <div>{t('import.list.atMostRowsPerFile', { IMPORT_MAX_ROWS })}</div>
         </div>
         <div className="row">
           <button className="btn primary" disabled={!csv || act.busy} onClick={() => void check()}>
-            Check file
+            {t('import.list.checkFile')}
           </button>
           {result?.dryRun && result.valid && (
             <button className="btn primary" disabled={act.busy} onClick={() => void runImport()}>
-              Import {result.rowCount} rows
+              {t('import.list.importRows', { rowCount: result.rowCount })}
             </button>
           )}
           {fileName && <span className="muted">{fileName}</span>}
@@ -173,21 +178,26 @@ export default function ImportPage() {
           {result.valid ? (
             <p style={{ margin: 0 }}>
               {result.dryRun
-                ? `All ${result.rowCount} rows are valid. Nothing has been saved yet: press "Import ${result.rowCount} rows".`
-                : `Done: ${result.imported} rows imported.`}
+                ? t('import.list.allRowsAreValidNothing', {
+                    rowCount: result.rowCount,
+                    rowCount2: result.rowCount,
+                  })
+                : t('import.list.doneRowsImported', { imported: result.imported })}
             </p>
           ) : (
             <>
               <p style={{ margin: 0 }}>
-                {result.errors.length} of {result.rowCount} rows have errors. Nothing was saved. Fix these
-                lines in the file and check again.
+                {t('import.list.ofRowsHaveErrorsNothing', {
+                  v: result.errors.length,
+                  rowCount: result.rowCount,
+                })}
               </p>
               <div className="tbl-wrap">
                 <table className="tbl">
                   <thead>
                     <tr>
-                      <th className="num">Line</th>
-                      <th>Problem</th>
+                      <th className="num">{t('import.list.line')}</th>
+                      <th>{t('import.list.problem')}</th>
                     </tr>
                   </thead>
                   <tbody>

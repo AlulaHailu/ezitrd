@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useTaxRates } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, days, errorText, Field, fmtMoney, orUndef, useAction } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 interface Group {
   id: string;
@@ -29,7 +30,8 @@ interface Customer {
   isActive: boolean;
 }
 
-const TYPE_LABEL = { wholesale: 'Wholesale', one_time: 'One-time' } as const;
+const TYPE_LABEL = () =>
+  ({ wholesale: t('customers.list.wholesale'), one_time: t('customers.list.oneTime') }) as const;
 const EMPTY = {
   name: '',
   customerType: 'wholesale' as Customer['customerType'],
@@ -96,10 +98,10 @@ export default function CustomersPage() {
   return (
     <>
       <div className="head">
-        <h1>Customers</h1>
+        <h1>{t('common.customers')}</h1>
         {manage && (
           <button className="btn primary" onClick={() => setEditing('new')}>
-            New customer
+            {t('customers.list.newCustomer')}
           </button>
         )}
       </div>
@@ -129,28 +131,28 @@ export default function CustomersPage() {
         >
           <input
             className="in grow"
-            placeholder="Search by name, phone or TIN"
-            aria-label="Search customers"
+            placeholder={t('customers.list.searchByNamePhoneOr')}
+            aria-label={t('customers.list.searchCustomers')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <button className="btn">Search</button>
+          <button className="btn">{t('common.search')}</button>
           <label className="check">
             <input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
-            Show inactive
+            {t('common.showInactive')}
           </label>
         </form>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Group</th>
-                <th>Phone</th>
-                <th>TIN</th>
-                <th className="num">Credit limit (ETB)</th>
-                <th className="num">Terms (days)</th>
+                <th>{t('common.name')}</th>
+                <th>{t('common.type')}</th>
+                <th>{t('customers.list.group')}</th>
+                <th>{t('customers.list.phone')}</th>
+                <th>{t('customers.list.tin')}</th>
+                <th className="num">{t('customers.list.creditLimitEtb')}</th>
+                <th className="num">{t('customers.list.termsDays')}</th>
                 {manage && <th />}
               </tr>
             </thead>
@@ -159,17 +161,17 @@ export default function CustomersPage() {
                 <tr key={c.id} className={c.isActive ? '' : 'dim'}>
                   <td>
                     {c.name}
-                    {!c.isActive && <span className="pill mute"> inactive</span>}
+                    {!c.isActive && <span className="pill mute"> {t('common.inactive')}</span>}
                     {can('reports.view') && (
                       <>
                         {' '}
                         <a className="link small" href={`/statement?kind=customer&id=${c.id}`}>
-                          Statement
+                          {t('customers.list.statement')}
                         </a>
                       </>
                     )}
                   </td>
-                  <td>{TYPE_LABEL[c.customerType]}</td>
+                  <td>{TYPE_LABEL()[c.customerType]}</td>
                   <td>{c.group?.name ?? '—'}</td>
                   <td>{c.phone ?? '—'}</td>
                   <td>{c.tin ?? '—'}</td>
@@ -178,7 +180,7 @@ export default function CustomersPage() {
                   {manage && (
                     <td>
                       <button className="btn small" onClick={() => setEditing(c)}>
-                        Edit
+                        {t('common.edit')}
                       </button>
                     </td>
                   )}
@@ -187,7 +189,7 @@ export default function CustomersPage() {
               {customers.length === 0 && (
                 <tr>
                   <td colSpan={manage ? 8 : 7} className="muted">
-                    No customers.
+                    {t('customers.list.noCustomers')}
                   </td>
                 </tr>
               )}
@@ -237,35 +239,37 @@ function CustomerForm({
     const ok = customer
       ? await run(
           () => api(`/api/customers/${customer.id}`, { method: 'PATCH', body }),
-          `Customer "${f.name.trim()}" saved.`,
+          t('customers.list.customerSaved', { name: f.name.trim() }),
         )
       : await run(
           () => api('/api/customers', { method: 'POST', body }),
-          `Customer "${f.name.trim()}" added.`,
+          t('customers.list.customerAdded', { name: f.name.trim() }),
         );
     if (ok) await onDone();
   }
 
   return (
     <form className="card stack" onSubmit={submit}>
-      <h2 className="h">{customer ? `Edit ${customer.name}` : 'New customer'}</h2>
+      <h2 className="h">
+        {customer ? t('common.edit2', { name: customer.name }) : t('customers.list.newCustomer')}
+      </h2>
       <div className="row">
-        <Field label="Name">
+        <Field label={t('common.name')}>
           <input className="in" required {...bind('name')} />
         </Field>
-        <Field label="Type" grow={false} width={150}>
+        <Field label={t('common.type')} grow={false} width={150}>
           <select
             className="in"
             value={f.customerType}
             onChange={(e) => setF({ ...f, customerType: e.target.value as Customer['customerType'] })}
           >
-            <option value="wholesale">Wholesale</option>
-            <option value="one_time">One-time</option>
+            <option value="wholesale">{t('customers.list.wholesale')}</option>
+            <option value="one_time">{t('customers.list.oneTime')}</option>
           </select>
         </Field>
-        <Field label="Group" grow={false} width={180}>
+        <Field label={t('customers.list.group')} grow={false} width={180}>
           <select className="in" value={f.groupId} onChange={(e) => setF({ ...f, groupId: e.target.value })}>
-            <option value="">None</option>
+            <option value="">{t('customers.list.none')}</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -275,24 +279,24 @@ function CustomerForm({
         </Field>
       </div>
       <div className="row">
-        <Field label="Phone">
+        <Field label={t('customers.list.phone')}>
           <input className="in" type="tel" {...bind('phone')} />
         </Field>
-        <Field label="Email">
+        <Field label={t('common.email')}>
           <input className="in" type="email" {...bind('email')} />
         </Field>
-        <Field label="TIN">
+        <Field label={t('customers.list.tin')}>
           <input className="in" {...bind('tin')} />
         </Field>
       </div>
       <div className="row">
-        <Field label="Address">
+        <Field label={t('customers.list.address')}>
           <input className="in" {...bind('address')} />
         </Field>
-        <Field label="Credit limit (ETB)" grow={false} width={170}>
+        <Field label={t('customers.list.creditLimitEtb')} grow={false} width={170}>
           <input className="in" inputMode="decimal" placeholder="0.00" {...bind('creditLimit')} />
         </Field>
-        <Field label="Payment terms (days)" grow={false} width={170}>
+        <Field label={t('customers.list.paymentTermsDays')} grow={false} width={170}>
           <input className="in" inputMode="numeric" placeholder="0" {...bind('paymentTermsDays')} />
         </Field>
         {tax.taxEnabled && (
@@ -302,7 +306,7 @@ function CustomerForm({
               checked={f.withholdsTax}
               onChange={(e) => setF({ ...f, withholdsTax: e.target.checked })}
             />
-            Withholds tax from us
+            {t('customers.list.withholdsTaxFromUs')}
           </label>
         )}
         {customer && (
@@ -312,17 +316,19 @@ function CustomerForm({
               checked={f.isActive}
               onChange={(e) => setF({ ...f, isActive: e.target.checked })}
             />
-            Active
+            {t('common.active')}
           </label>
         )}
       </div>
-      <Field label="Notes">
+      <Field label={t('customers.list.notes')}>
         <textarea className="in" {...bind('notes')} />
       </Field>
       <div className="row">
-        <button className="btn primary">{customer ? 'Save' : 'Add customer'}</button>
+        <button className="btn primary">
+          {customer ? t('common.save') : t('customers.list.addCustomer')}
+        </button>
         <button type="button" className="btn" onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </form>
@@ -349,7 +355,7 @@ function Groups({
     e.preventDefault();
     const ok = await run(
       () => api('/api/customer-groups', { method: 'POST', body: { name, discountPct: orUndef(discount) } }),
-      `Group "${name.trim()}" added.`,
+      t('customers.list.groupAdded', { name: name.trim() }),
     );
     if (ok) {
       setName('');
@@ -365,7 +371,7 @@ function Groups({
           method: 'PATCH',
           body: { name: edit.name, discountPct: orUndef(edit.discountPct) },
         }),
-      'Group saved.',
+      t('customers.list.groupSaved'),
     );
     if (ok) {
       setEditId(null);
@@ -375,13 +381,13 @@ function Groups({
 
   return (
     <div className="card stack">
-      <h2 className="h">Customer groups</h2>
+      <h2 className="h">{t('customers.list.customerGroups')}</h2>
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
             <tr>
-              <th>Group</th>
-              <th className="num">Discount %</th>
+              <th>{t('customers.list.group')}</th>
+              <th className="num">{t('common.discount')}</th>
               {manage && <th />}
             </tr>
           </thead>
@@ -392,7 +398,7 @@ function Groups({
                   <td>
                     <input
                       className="in sm"
-                      aria-label="Group name"
+                      aria-label={t('customers.list.groupName')}
                       value={edit.name}
                       onChange={(e) => setEdit({ ...edit, name: e.target.value })}
                     />
@@ -400,7 +406,7 @@ function Groups({
                   <td className="num">
                     <input
                       className="in sm"
-                      aria-label="Discount %"
+                      aria-label={t('common.discount')}
                       inputMode="decimal"
                       style={{ maxWidth: 100 }}
                       value={edit.discountPct}
@@ -409,10 +415,10 @@ function Groups({
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button className="btn small primary" onClick={() => void save(g.id)}>
-                      Save
+                      {t('common.save')}
                     </button>{' '}
                     <button className="btn small" onClick={() => setEditId(null)}>
-                      Cancel
+                      {t('common.cancel')}
                     </button>
                   </td>
                 </tr>
@@ -429,7 +435,7 @@ function Groups({
                           setEdit({ name: g.name, discountPct: g.discountPct });
                         }}
                       >
-                        Edit
+                        {t('common.edit')}
                       </button>
                     </td>
                   )}
@@ -439,7 +445,7 @@ function Groups({
             {groups.length === 0 && (
               <tr>
                 <td colSpan={manage ? 3 : 2} className="muted">
-                  No groups.
+                  {t('customers.list.noGroups')}
                 </td>
               </tr>
             )}
@@ -448,10 +454,10 @@ function Groups({
       </div>
       {manage && (
         <form className="row" onSubmit={add}>
-          <Field label="New group">
+          <Field label={t('customers.list.newGroup')}>
             <input className="in" required value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Discount %" grow={false} width={120}>
+          <Field label={t('common.discount')} grow={false} width={120}>
             <input
               className="in"
               inputMode="decimal"
@@ -460,7 +466,7 @@ function Groups({
               onChange={(e) => setDiscount(e.target.value)}
             />
           </Field>
-          <button className="btn">Add group</button>
+          <button className="btn">{t('customers.list.addGroup')}</button>
         </form>
       )}
     </div>

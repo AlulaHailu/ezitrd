@@ -23,6 +23,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, Field, fmtMoney, useAction } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 import { useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface Transfer {
   id: string;
@@ -65,12 +66,12 @@ export default function TransferPage({ params }: { params: Promise<{ id: string 
   );
   if (!can('transfers.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!isNew && !doc) return <div className="muted">Loading…</div>;
+  if (!isNew && !doc) return <div className="muted">{t('common.loading')}</div>;
   if (isNew && !create) return <NoAccess />;
   return create && (isNew || doc!.status === 'draft') ? (
     <TransferForm key={doc?.id ?? 'new'} transfer={doc} onSaved={setDoc} />
   ) : (
-    <TransferView t={doc!} onChanged={setDoc} />
+    <TransferView tr={doc!} onChanged={setDoc} />
   );
 }
 
@@ -126,23 +127,23 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void act.run(saveDraft, null, 'Draft saved.');
+    void act.run(saveDraft, null, t('common.draftSaved'));
   }
 
-  const dispatch = () => act.run(saveDraft, step('dispatch'), 'Dispatched. The goods are in transit.');
+  const dispatch = () => act.run(saveDraft, step('dispatch'), t('transfers.doc.dispatchedTheGoodsAreIn'));
 
   async function cancel() {
     if (
       !transfer ||
       !(await ask({
-        title: 'Cancel this draft transfer?',
-        confirmLabel: 'Cancel transfer',
-        cancelLabel: 'Keep it',
+        title: t('transfers.doc.cancelThisDraftTransfer'),
+        confirmLabel: t('transfers.doc.cancelTransfer'),
+        cancelLabel: t('common.keepIt'),
         danger: true,
       }))
     )
       return;
-    void act.run(null, step('cancel'), 'Transfer cancelled.');
+    void act.run(null, step('cancel'), t('transfers.doc.transferCancelled'));
   }
 
   return (
@@ -150,16 +151,20 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
       <DocHead
         quiet={act.busy}
         back="/transfers"
-        backLabel="Transfers"
-        title={transfer ? `Transfer ${docNo(transfer.number)}` : 'New transfer'}
+        backLabel={t('common.transfers')}
+        title={
+          transfer
+            ? t('transfers.doc.transfer', { number: docNo(transfer.number) })
+            : t('transfers.doc.newTransfer')
+        }
         status={transfer?.status}
       />
       <Alerts error={act.error || stores.error || itemsError} notice={act.notice} />
       <div className="card stack">
         <div className="row">
-          <Field label="From store">
+          <Field label={t('common.fromStore')}>
             <select className="in" required value={fromId} onChange={(e) => setFromId(e.target.value)}>
-              <option value="">Choose store…</option>
+              <option value="">{t('common.chooseStore')}</option>
               {stores.rows.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -167,9 +172,9 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
               ))}
             </select>
           </Field>
-          <Field label="To store">
+          <Field label={t('transfers.doc.toStore')}>
             <select className="in" required value={toId} onChange={(e) => setToId(e.target.value)}>
-              <option value="">Choose store…</option>
+              <option value="">{t('common.chooseStore')}</option>
               {stores.rows
                 .filter((s) => s.id !== fromId)
                 .map((s) => (
@@ -179,12 +184,12 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
                 ))}
             </select>
           </Field>
-          <Field label="Date sent" grow={false} width={160}>
-            <DateInput label="Date sent" required value={date} onChange={setDate} />
+          <Field label={t('transfers.doc.dateSent')} grow={false} width={160}>
+            <DateInput label={t('transfers.doc.dateSent')} required value={date} onChange={setDate} />
           </Field>
         </div>
         <div className="row">
-          <Field label="Transport cost (ETB, optional)" grow={false} width={220}>
+          <Field label={t('transfers.doc.transportCostEtbOptional')} grow={false} width={220}>
             <input
               className="in"
               inputMode="decimal"
@@ -192,20 +197,20 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
               onChange={(e) => setExtraCost(e.target.value)}
             />
           </Field>
-          <Field label="About the transport cost">
+          <Field label={t('transfers.doc.aboutTheTransportCost')}>
             <input className="in" value={extraNote} onChange={(e) => setExtraNote(e.target.value)} />
           </Field>
         </div>
       </div>
       <div className="card stack">
-        <h2 className="h">Items to move</h2>
+        <h2 className="h">{t('transfers.doc.itemsToMove')}</h2>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Item</th>
-                {showStock && <th className="num">On hand in source</th>}
-                <th className="num">Quantity</th>
+                <th>{t('common.item')}</th>
+                {showStock && <th className="num">{t('transfers.doc.onHandInSource')}</th>}
+                <th className="num">{t('common.quantity')}</th>
                 <th />
               </tr>
             </thead>
@@ -217,7 +222,7 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
                       items={items}
                       value={l.itemId}
                       current={l.current}
-                      label={`Item, line ${i + 1}`}
+                      label={t('common.itemLine', { v: i + 1 })}
                       onChange={(itemId) => setLines(setAt(lines, i, { itemId }))}
                     />
                   </td>
@@ -225,7 +230,7 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
                   <td>
                     <input
                       className="in"
-                      aria-label={`Quantity, line ${i + 1}`}
+                      aria-label={t('common.quantityLine', { v: i + 1 })}
                       inputMode="decimal"
                       required
                       value={l.qty}
@@ -239,7 +244,7 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
                         className="btn small"
                         onClick={() => setLines(removeAt(lines, i))}
                       >
-                        Remove
+                        {t('common.remove')}
                       </button>
                     )}
                   </td>
@@ -254,23 +259,23 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
             className="btn small"
             onClick={() => setLines([...lines, { itemId: '', qty: '' }])}
           >
-            Add line
+            {t('common.addLine')}
           </button>
         </div>
-        <Field label="Note">
+        <Field label={t('common.note')}>
           <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
       <div className="row">
         <button type="button" className="btn primary" disabled={act.busy} onClick={() => void dispatch()}>
-          Dispatch
+          {t('transfers.doc.dispatch')}
         </button>
         <button className="btn" disabled={act.busy}>
-          Save draft
+          {t('common.saveDraft')}
         </button>
         {transfer && (
           <button type="button" className="btn" disabled={act.busy} onClick={() => void cancel()}>
-            Cancel transfer
+            {t('transfers.doc.cancelTransfer')}
           </button>
         )}
       </div>
@@ -278,44 +283,47 @@ function TransferForm({ transfer, onSaved }: { transfer: Transfer | null; onSave
   );
 }
 
-function TransferView({ t, onChanged }: { t: Transfer; onChanged(t: Transfer): void }) {
+function TransferView({ tr, onChanged }: { tr: Transfer; onChanged(t: Transfer): void }) {
   const ask = useConfirm();
   const { can } = useSession();
   const act = useAction();
   const [receivedDate, setReceivedDate] = useState(today());
-  const inTransit = t.status === 'in_transit';
-  const cost = t.lines.some((l) => l.batches.some((b) => b.sourceUnitCost !== undefined));
+  const inTransit = tr.status === 'in_transit';
+  const cost = tr.lines.some((l) => l.batches.some((b) => b.sourceUnitCost !== undefined));
 
   async function receive(e: FormEvent) {
     e.preventDefault();
-    await act.run(async () => {
-      onChanged(
-        (
-          await api<{ transfer: Transfer }>(`/api/transfers/${t.id}/receive`, {
-            method: 'POST',
-            body: { receivedDate },
-          })
-        ).transfer,
-      );
-    }, `Received in ${t.toStore.name}.`);
+    await act.run(
+      async () => {
+        onChanged(
+          (
+            await api<{ transfer: Transfer }>(`/api/transfers/${tr.id}/receive`, {
+              method: 'POST',
+              body: { receivedDate },
+            })
+          ).transfer,
+        );
+      },
+      t('transfers.doc.receivedIn', { name: tr.toStore.name }),
+    );
   }
 
   async function cancel() {
     if (
       !(await ask({
-        title: 'Cancel this transfer?',
-        message: `The goods go back to ${t.fromStore.name}.`,
-        confirmLabel: 'Cancel transfer',
-        cancelLabel: 'Keep it',
+        title: t('transfers.doc.cancelThisTransfer'),
+        message: t('transfers.doc.theGoodsGoBackTo', { name: tr.fromStore.name }),
+        confirmLabel: t('transfers.doc.cancelTransfer'),
+        cancelLabel: t('common.keepIt'),
         danger: true,
       }))
     )
       return;
     await act.run(async () => {
       onChanged(
-        (await api<{ transfer: Transfer }>(`/api/transfers/${t.id}/cancel`, { method: 'POST' })).transfer,
+        (await api<{ transfer: Transfer }>(`/api/transfers/${tr.id}/cancel`, { method: 'POST' })).transfer,
       );
-    }, 'Transfer cancelled. The goods are back in the source store.');
+    }, t('transfers.doc.transferCancelledTheGoodsAre'));
   }
 
   return (
@@ -323,38 +331,45 @@ function TransferView({ t, onChanged }: { t: Transfer; onChanged(t: Transfer): v
       <DocHead
         quiet={act.busy}
         back="/transfers"
-        backLabel="Transfers"
-        title={`Transfer ${docNo(t.number)}`}
-        status={t.status}
+        backLabel={t('common.transfers')}
+        title={t('transfers.doc.transfer', { number: docNo(tr.number) })}
+        status={tr.status}
       >
         {inTransit && can('transfers.create') && (
           <button className="btn" disabled={act.busy} onClick={() => void cancel()}>
-            Cancel transfer
+            {t('transfers.doc.cancelTransfer')}
           </button>
         )}
       </DocHead>
       <Alerts error={act.error} notice={act.notice} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {t.fromStore.name} → {t.toStore.name} · sent <DateText value={t.transferDate} />
-          {t.receivedDate && (
+          {t('transfers.doc.sent', { name: tr.fromStore.name, name2: tr.toStore.name })}{' '}
+          <DateText value={tr.transferDate} />
+          {tr.receivedDate && (
             <>
               {' '}
-              · received <DateText value={t.receivedDate} />
+              {t('transfers.doc.received')} <DateText value={tr.receivedDate} />
             </>
           )}
-          {t.extraCost !== undefined && ` · transport cost ETB ${fmtMoney(t.extraCost)}`}
-          {t.extraCostNote && ` (${t.extraCostNote})`}
+          {tr.extraCost !== undefined &&
+            t('transfers.doc.transportCostEtb', { extraCost: fmtMoney(tr.extraCost) })}
+          {tr.extraCostNote && ` (${tr.extraCostNote})`}
         </p>
-        {t.note && <p className="muted">{t.note}</p>}
+        {tr.note && <p className="muted">{tr.note}</p>}
       </div>
       {inTransit && can('transfers.receive') && (
         <form className="card row" style={{ alignItems: 'flex-end' }} onSubmit={receive}>
-          <Field label="Date received" grow={false} width={170}>
-            <DateInput label="Date received" required value={receivedDate} onChange={setReceivedDate} />
+          <Field label={t('transfers.doc.dateReceived')} grow={false} width={170}>
+            <DateInput
+              label={t('transfers.doc.dateReceived')}
+              required
+              value={receivedDate}
+              onChange={setReceivedDate}
+            />
           </Field>
           <button className="btn primary" disabled={act.busy}>
-            Receive in {t.toStore.name}
+            {t('transfers.doc.receiveIn', { name: tr.toStore.name })}
           </button>
         </form>
       )}
@@ -362,15 +377,15 @@ function TransferView({ t, onChanged }: { t: Transfer; onChanged(t: Transfer): v
         <table className="tbl">
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="num">Quantity</th>
-              <th>From batches</th>
-              {cost && <th className="num">Cost each (ETB)</th>}
-              {cost && <th className="num">With transport (ETB)</th>}
+              <th>{t('common.item')}</th>
+              <th className="num">{t('common.quantity')}</th>
+              <th>{t('transfers.doc.fromBatches')}</th>
+              {cost && <th className="num">{t('common.costEachEtb')}</th>}
+              {cost && <th className="num">{t('transfers.doc.withTransportEtb')}</th>}
             </tr>
           </thead>
           <tbody>
-            {t.lines.map((l) =>
+            {tr.lines.map((l) =>
               (l.batches.length ? l.batches : [null]).map((b, i) => (
                 <tr key={`${l.id}-${i}`}>
                   <td>{i === 0 ? `${l.item.sku} — ${l.item.name}` : ''}</td>

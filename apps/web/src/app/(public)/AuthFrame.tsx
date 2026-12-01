@@ -2,7 +2,7 @@
 // The split sign-in layout from docs/mockups-source/Main.dc.html: tenant brand panel left, form right.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useBranding } from '@/lib/branding';
-import { LanguageSwitch } from '@/lib/i18n';
+import { LanguageSwitch, t } from '@/lib/i18n';
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   const { branding, notFound } = useBranding();
@@ -17,17 +17,15 @@ export function AuthFrame({ children }: { children: ReactNode }) {
     return (
       <div className="split-form" style={{ minHeight: '100vh' }}>
         <div className="stack" style={{ maxWidth: 380 }}>
-          <h1>Workspace not found</h1>
-          <p className="muted">
-            There is no EziTrd workspace at this address. Check the spelling of your company address.
-          </p>
+          <h1>{t('authFrame.workspaceNotFound')}</h1>
+          <p className="muted">{t('authFrame.thereIsNoEzitrdWorkspace')}</p>
           {/* /workspace is the log-in page on ezitrd.com (D-147); on any other address it sends you there. */}
           <p>
-            <a href="/workspace">Find your workspace</a>
+            <a href="/workspace">{t('authFrame.findYourWorkspace')}</a>
           </p>
           {home && (
             <p>
-              <a href={home}>Back to EziTrd home</a>
+              <a href={home}>{t('authFrame.backToEzitrdHome')}</a>
             </p>
           )}
         </div>
@@ -46,10 +44,10 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           <div style={{ fontSize: 16, opacity: 0.9 }}>{host}</div>
         </div>
         <div style={{ fontSize: 14, opacity: 0.9, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <span>Powered by EziTrd</span>
+          <span>{t('authFrame.poweredByEzitrd')}</span>
           {home && (
             <a href={home} style={{ color: '#fff' }}>
-              ← Back to EziTrd home
+              {t('authFrame.backToEzitrdHome2')}
             </a>
           )}
         </div>
@@ -75,7 +73,7 @@ export function landingUrl(loc: { protocol: string; host: string }): string {
 export function TenantNote() {
   return (
     <div style={{ fontSize: 12, color: '#5B6470', borderTop: '1px solid #E3E6EA', paddingTop: 16 }}>
-      This workspace is separate from every other company on EziTrd. Your data is never shared with them.
+      {t('authFrame.thisWorkspaceIsSeparateFrom')}
     </div>
   );
 }

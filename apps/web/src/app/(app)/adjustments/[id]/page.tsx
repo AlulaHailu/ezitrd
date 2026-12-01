@@ -29,6 +29,7 @@ import { Alerts, Field } from '@/lib/ui';
 import { REASONS } from '../reasons';
 import { DateInput, DateText } from '@/lib/dates';
 import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface Adjustment {
   id: string;
@@ -83,7 +84,7 @@ export default function AdjustmentPage({ params }: { params: Promise<{ id: strin
   );
   if (!can('stock.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!isNew && !doc) return <div className="muted">Loading…</div>;
+  if (!isNew && !doc) return <div className="muted">{t('common.loading')}</div>;
   if (isNew && !adjust) return <NoAccess />;
   return adjust && (isNew || doc!.status === 'draft') ? (
     <AdjustmentForm key={doc?.id ?? 'new'} adj={doc} onSaved={setDoc} />
@@ -148,14 +149,14 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void act.run(saveDraft, null, 'Draft saved.');
+    void act.run(saveDraft, null, t('common.draftSaved'));
   }
 
-  const post = () => act.run(saveDraft, step('post'), 'Adjustment posted. Stock is updated.');
+  const post = () => act.run(saveDraft, step('post'), t('adjustments.doc.adjustmentPostedStockIsUpdated'));
 
   async function discard() {
-    if (!adj || !(await ask(DISCARD_DRAFT))) return;
-    void act.run(null, step('discard'), 'Draft discarded.');
+    if (!adj || !(await ask(DISCARD_DRAFT()))) return;
+    void act.run(null, step('discard'), t('common.draftDiscarded'));
   }
 
   return (
@@ -163,16 +164,20 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
       <DocHead
         quiet={act.busy}
         back="/adjustments"
-        backLabel="Stock adjustments"
-        title={adj ? `Adjustment ${docNo(adj.number)}` : 'New stock adjustment'}
+        backLabel={t('adjustments.doc.stockAdjustments')}
+        title={
+          adj
+            ? t('adjustments.doc.adjustment', { number: docNo(adj.number) })
+            : t('adjustments.doc.newStockAdjustment')
+        }
         status={adj?.status}
       />
       <Alerts error={act.error || stores.error || itemsError} notice={act.notice} />
       <div className="card stack">
         <div className="row">
-          <Field label="Store">
+          <Field label={t('common.store')}>
             <select className="in" required value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Choose store…</option>
+              <option value="">{t('common.chooseStore')}</option>
               {stores.rows.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -180,7 +185,7 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
               ))}
             </select>
           </Field>
-          <Field label="Reason" grow={false} width={180}>
+          <Field label={t('adjustments.doc.reason')} grow={false} width={180}>
             <select className="in" value={reason} onChange={(e) => setReason(e.target.value)}>
               {ADJUSTMENT_REASONS.map((r) => (
                 <option key={r} value={r}>
@@ -189,14 +194,12 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
               ))}
             </select>
           </Field>
-          <Field label="Date" grow={false} width={160}>
-            <DateInput label="Date" required value={date} onChange={setDate} />
+          <Field label={t('common.date')} grow={false} width={160}>
+            <DateInput label={t('common.date')} required value={date} onChange={setDate} />
           </Field>
         </div>
         <p className="muted" style={{ margin: 0 }}>
-          {opening
-            ? 'Opening stock: enter what is on the shelf today and what each unit cost you (ETB).'
-            : 'Type 5 to add stock (then a cost per unit is needed) or -5 to take stock out.'}
+          {opening ? t('adjustments.doc.openingStockEnterWhatIs') : t('adjustments.doc.type5ToAddStock')}
         </p>
       </div>
       <div className="card stack">
@@ -204,10 +207,10 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
           <table className="tbl">
             <thead>
               <tr>
-                <th>Item</th>
-                <th className="num">Quantity (+/−)</th>
-                <th className="num">Cost per unit (ETB)</th>
-                <th>Take from batch</th>
+                <th>{t('common.item')}</th>
+                <th className="num">{t('adjustments.doc.quantity')}</th>
+                <th className="num">{t('adjustments.doc.costPerUnitEtb')}</th>
+                <th>{t('adjustments.doc.takeFromBatch')}</th>
                 <th />
               </tr>
             </thead>
@@ -219,14 +222,14 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
                       items={items}
                       value={l.itemId}
                       current={l.current}
-                      label={`Item, line ${i + 1}`}
+                      label={t('common.itemLine', { v: i + 1 })}
                       onChange={(itemId) => setLines(setAt(lines, i, { itemId, batchId: '' }))}
                     />
                   </td>
                   <td style={{ width: 130 }}>
                     <input
                       className="in"
-                      aria-label={`Quantity, line ${i + 1}`}
+                      aria-label={t('common.quantityLine', { v: i + 1 })}
                       required
                       value={l.qtyDelta}
                       onChange={(e) => setLines(setAt(lines, i, { qtyDelta: e.target.value }))}
@@ -236,7 +239,7 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
                     {isIncrease(l.qtyDelta) ? (
                       <input
                         className="in"
-                        aria-label={`Cost per unit, line ${i + 1}`}
+                        aria-label={t('adjustments.doc.costPerUnitLine', { v: i + 1 })}
                         inputMode="decimal"
                         required
                         value={l.unitCost}
@@ -253,8 +256,8 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
                         storeId={storeId}
                         value={l.batchId}
                         current={l.currentBatch}
-                        label={`Batch, line ${i + 1}`}
-                        emptyLabel="Oldest first (FIFO)"
+                        label={t('adjustments.doc.batchLine', { v: i + 1 })}
+                        emptyLabel={t('adjustments.doc.oldestFirstFifo')}
                         onChange={(batchId) => setLines(setAt(lines, i, { batchId }))}
                       />
                     ) : (
@@ -268,7 +271,7 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
                         className="btn small"
                         onClick={() => setLines(removeAt(lines, i))}
                       >
-                        Remove
+                        {t('common.remove')}
                       </button>
                     )}
                   </td>
@@ -279,23 +282,23 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
         </div>
         <div>
           <button type="button" className="btn small" onClick={() => setLines([...lines, blank()])}>
-            Add line
+            {t('common.addLine')}
           </button>
         </div>
-        <Field label="Note">
+        <Field label={t('common.note')}>
           <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
       <div className="row">
         <button type="button" className="btn primary" disabled={act.busy} onClick={() => void post()}>
-          Post adjustment
+          {t('adjustments.doc.postAdjustment')}
         </button>
         <button className="btn" disabled={act.busy}>
-          Save draft
+          {t('common.saveDraft')}
         </button>
         {adj && (
           <button type="button" className="btn" disabled={act.busy} onClick={() => void discard()}>
-            Discard draft
+            {t('common.discardDraft')}
           </button>
         )}
       </div>
@@ -309,15 +312,15 @@ function AdjustmentView({ a, onChanged }: { a: Adjustment; onChanged(a: Adjustme
     <div className="stack">
       <DocHead
         back="/adjustments"
-        backLabel="Stock adjustments"
-        title={`Adjustment ${docNo(a.number)}`}
+        backLabel={t('adjustments.doc.stockAdjustments')}
+        title={t('adjustments.doc.adjustment', { number: docNo(a.number) })}
         status={a.status}
       >
         {a.status === 'posted' && can('stock.adjust') && (
           <CancelPosted
             url={`/api/adjustments/${a.id}/cancel`}
-            label="Cancel adjustment"
-            explain="Every line is reversed (dated today) and the adjustment keeps its number. Added stock can only be taken back while none of it was sold, moved or returned."
+            label={t('adjustments.doc.cancelAdjustment')}
+            explain={t('adjustments.doc.everyLineIsReversedDated')}
             onDone={(b) => onChanged((b as { adjustment: Adjustment }).adjustment)}
           />
         )}
@@ -333,10 +336,10 @@ function AdjustmentView({ a, onChanged }: { a: Adjustment; onChanged(a: Adjustme
         <table className="tbl">
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="num">Quantity (+/−)</th>
-              <th className="num">Cost per unit (ETB)</th>
-              <th>Batch</th>
+              <th>{t('common.item')}</th>
+              <th className="num">{t('adjustments.doc.quantity')}</th>
+              <th className="num">{t('adjustments.doc.costPerUnitEtb')}</th>
+              <th>{t('common.batch')}</th>
             </tr>
           </thead>
           <tbody>
@@ -349,7 +352,9 @@ function AdjustmentView({ a, onChanged }: { a: Adjustment; onChanged(a: Adjustme
                 <td className="num">{l.unitCost ?? '—'}</td>
                 <td>
                   {l.batch?.batchNo ??
-                    (a.status === 'posted' && l.qtyDelta.startsWith('-') ? 'Oldest first' : '—')}
+                    (a.status === 'posted' && l.qtyDelta.startsWith('-')
+                      ? t('adjustments.doc.oldestFirst')
+                      : '—')}
                 </td>
               </tr>
             ))}

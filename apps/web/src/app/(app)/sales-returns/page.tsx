@@ -5,6 +5,7 @@ import { DocListPage, docNo, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { fmtMoney } from '@/lib/ui';
 import { DateText } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface Row {
   id: string;
@@ -21,7 +22,7 @@ export default function SalesReturnsPage() {
   return (
     <>
       <DocListPage<Row>
-        title="Customer returns"
+        title={t('common.customerReturns')}
         permission={can('sales.view')}
         createPermission={false}
         base="/sales-returns"
@@ -29,21 +30,19 @@ export default function SalesReturnsPage() {
         pick={(b) => (b as { salesReturns: Row[] }).salesReturns}
         statuses={['draft', 'posted', 'cancelled']}
         newLabel=""
-        searchHint="Search by number, sale number or customer"
+        searchHint={t('salesReturns.list.searchByNumberSaleNumber')}
         columns={[
-          { label: 'Date', render: (r) => <DateText value={r.returnDate} /> },
-          { label: 'Customer', render: (r) => r.customer.name },
-          { label: 'Sale', render: (r) => (r.sale ? docNo(r.sale.number) : '—') },
+          { label: t('common.date'), render: (r) => <DateText value={r.returnDate} /> },
+          { label: t('common.customer'), render: (r) => r.customer.name },
+          { label: t('common.sale'), render: (r) => (r.sale ? docNo(r.sale.number) : '—') },
           {
-            label: 'Credit (ETB)',
+            label: t('common.creditEtb'),
             num: true,
             render: (r) => (r.status === 'posted' ? fmtMoney(r.creditTotal) : '—'),
           },
         ]}
       />
-      {can('returns.create') && (
-        <p className="muted">To record a return, open the sale and choose “Return goods”.</p>
-      )}
+      {can('returns.create') && <p className="muted">{t('salesReturns.list.toRecordAReturnOpen')}</p>}
     </>
   );
 }

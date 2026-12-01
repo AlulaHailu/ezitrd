@@ -13,7 +13,8 @@ export type Language = (typeof LANGUAGES)[number];
 export const languageSchema = z.enum(LANGUAGES);
 export const updateLanguageBody = z.object({ language: languageSchema }).strict();
 
-export type Params = Record<string, string | number>;
+/** Values for {named} places. Like React, null / undefined / false show as nothing (`{cond && x}`). */
+export type Params = Record<string, string | number | null | undefined | false>;
 export type Entry = string | ((p: Params) => string);
 export type MessageKey = keyof typeof en;
 export type Dictionary = { readonly [K in MessageKey]: Entry };
@@ -24,11 +25,13 @@ export function isLanguage(v: unknown): v is Language {
   return v === 'en' || v === 'am';
 }
 
-/** 'Available: {n}' + { n: 12 } -> 'Available: 12'. A value that was not given stays visible as {n}. */
+/** 'Available: {n}' + { n: 12 } -> 'Available: 12'. A name that was not given at all stays visible as {n}. */
 export function fillParams(text: string, params: Params): string {
-  return text.replace(/\{(\w+)\}/g, (all, name: string) =>
-    params[name] === undefined ? all : String(params[name]),
-  );
+  return text.replace(/\{(\w+)\}/g, (all, name: string) => {
+    if (!(name in params)) return all;
+    const v = params[name];
+    return v === null || v === undefined || v === false ? '' : String(v);
+  });
 }
 
 /** The text for `key` in `lang`. An unknown language (old cookie, bad value) gives English. */

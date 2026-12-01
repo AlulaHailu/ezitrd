@@ -5,6 +5,7 @@ import { ApiError } from '@/lib/api';
 import { safeNext } from '@/lib/idle';
 import { useSession } from '@/lib/session';
 import { AuthFrame, TenantNote } from '../AuthFrame';
+import { t } from '@/lib/i18n';
 
 export default function LoginPage() {
   const { signIn, session, loading } = useSession();
@@ -35,7 +36,7 @@ export default function LoginPage() {
       await signIn(email, password);
       router.replace(after);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not sign in. Try again.');
+      setError(err instanceof ApiError ? err.message : t('login.list.couldNotSignInTry'));
     } finally {
       setBusy(false);
     }
@@ -44,10 +45,10 @@ export default function LoginPage() {
   return (
     <AuthFrame>
       <form onSubmit={submit}>
-        <h1 style={{ fontSize: 28 }}>Sign in to your workspace</h1>
+        <h1 style={{ fontSize: 28 }}>{t('login.list.signInToYourWorkspace')}</h1>
         {idle && !error && (
           <div className="notice" role="status">
-            You were signed out after 15 minutes of inactivity.
+            {t('login.list.youWereSignedOutAfter')}
           </div>
         )}
         {error && (
@@ -57,7 +58,7 @@ export default function LoginPage() {
         )}
         <div>
           <label className="lbl" htmlFor="email">
-            Email
+            {t('common.email')}
           </label>
           <input
             id="email"
@@ -71,7 +72,7 @@ export default function LoginPage() {
         </div>
         <div>
           <label className="lbl" htmlFor="password">
-            Password
+            {t('login.list.password')}
           </label>
           <input
             id="password"
@@ -84,10 +85,10 @@ export default function LoginPage() {
           />
         </div>
         <button className="btn primary" style={{ height: 44 }} disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? t('login.list.signingIn') : t('login.list.signIn')}
         </button>
         <a href="/forgot-password" style={{ fontSize: 13 }}>
-          Forgot password?
+          {t('login.list.forgotPassword')}
         </a>
         <TenantNote />
       </form>

@@ -2,7 +2,7 @@
 // (TypeScript refuses a missing or extra key, see the Dictionary type), these tests pin the behaviour of t().
 import { describe, expect, it } from 'vitest';
 import { formatEthiopian, ETHIOPIAN_MONTHS_AM } from '../src/ethiopic';
-import { am } from '../src/i18n/am';
+import { am, amWritten } from '../src/i18n/am';
 import { en } from '../src/i18n/en';
 import { fillParams, isLanguage, languageFrom, t, type MessageKey } from '../src/i18n';
 
@@ -19,6 +19,9 @@ describe('t()', () => {
 
   it('leaves a value that was not given visible, so a mistake shows on screen instead of vanishing', () => {
     expect(fillParams('Hello {name}', {})).toBe('Hello {name}');
+    // Like React: an empty value shows as nothing (`{cond && x}`).
+    expect(fillParams('a{x}b{y}c{z}', { x: null, y: undefined, z: false })).toBe('abc');
+    expect(fillParams('{n}', { n: 0 })).toBe('0');
   });
 
   it('uses the function form for plurals', () => {
@@ -38,7 +41,8 @@ describe('t()', () => {
   it('every Amharic text is written in Ethiopic letters or is a deliberate exception', () => {
     // Texts that are the same in both languages on purpose (brand names, codes).
     const sameOnPurpose = new Set<MessageKey>([]);
-    for (const key of Object.keys(en) as MessageKey[]) {
+    // Until step 4 only the texts written so far (amWritten); the rest still shows in English (D-151).
+    for (const key of Object.keys(amWritten) as MessageKey[]) {
       const value = am[key];
       if (typeof value !== 'string' || sameOnPurpose.has(key)) continue;
       expect(/[ሀ-᎟]/.test(value), `${key}: "${value}" has no Amharic letters`).toBe(true);

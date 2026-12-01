@@ -14,7 +14,7 @@ import {
   type Language,
 } from '@ezitrd/shared';
 import { useEffect, useState } from 'react';
-import { useLanguage } from './i18n';
+import { currentLanguage, useLanguage, t } from './i18n';
 import { useSession } from './session';
 
 export type Calendar = 'gregorian' | 'ethiopian';
@@ -32,14 +32,22 @@ function localIsoDate(d: Date): string {
 
 /** 'YYYY-MM-DD' (or a full timestamp) -> text in the chosen calendar. Empty -> '—'.
  *  D-149: Ethiopian month names follow the screen language; Gregorian dates stay 'YYYY-MM-DD' in both. */
-export function fmtDate(value: string | null | undefined, cal: Calendar, lang: Language = 'en'): string {
+export function fmtDate(
+  value: string | null | undefined,
+  cal: Calendar,
+  lang: Language = currentLanguage(),
+): string {
   if (!value) return '—';
   const iso = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : localIsoDate(new Date(value));
   return cal === 'ethiopian' ? formatEthiopian(iso, lang) : iso;
 }
 
 /** A timestamp -> 'date HH:MM' in the browser's time zone, the date in the chosen calendar. */
-export function fmtDateTime(value: string | null | undefined, cal: Calendar, lang: Language = 'en'): string {
+export function fmtDateTime(
+  value: string | null | undefined,
+  cal: Calendar,
+  lang: Language = currentLanguage(),
+): string {
   if (!value) return '—';
   const d = new Date(value);
   return `${fmtDate(localIsoDate(d), cal, lang)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -135,12 +143,12 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
         <select
           className={cls}
           style={{ width: 78 }}
-          aria-label={`${label} day`}
+          aria-label={t('dates.day', { label })}
           required={required}
           value={parts.d}
           onChange={(e) => set('d', e.target.value)}
         >
-          <option value="">Day</option>
+          <option value="">{t('dates.day2')}</option>
           {Array.from({ length: days }, (_, i) => (
             <option key={i + 1} value={String(i + 1)}>
               {i + 1}
@@ -150,12 +158,12 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
         <select
           className={cls}
           style={{ width: 132 }}
-          aria-label={`${label} month`}
+          aria-label={t('dates.month', { label })}
           required={required}
           value={parts.m}
           onChange={(e) => set('m', e.target.value)}
         >
-          <option value="">Month</option>
+          <option value="">{t('dates.month2')}</option>
           {monthNames.map((name, i) => (
             <option key={name} value={String(i + 1)}>
               {name}
@@ -165,12 +173,12 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
         <select
           className={cls}
           style={{ width: 98 }}
-          aria-label={`${label} year`}
+          aria-label={t('dates.year', { label })}
           required={required}
           value={parts.y}
           onChange={(e) => set('y', e.target.value)}
         >
-          <option value="">Year</option>
+          <option value="">{t('dates.year2')}</option>
           {years.map((y) => (
             <option key={y} value={String(y)}>
               {y}
@@ -185,7 +193,7 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
           style={{ fontSize: 12, position: 'absolute', top: '100%', left: 0, whiteSpace: 'nowrap' }}
           data-testid="gregorian-equivalent"
         >
-          = {iso} (Gregorian)
+          {t('dates.gregorian', { iso })}
         </span>
       )}
     </span>

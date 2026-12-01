@@ -35,6 +35,7 @@ import { Alerts, errorText, Field, fmtDec, fmtMoney, trimDec } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 import { WithholdingCard, type WithholdingInfo } from '@/lib/withholding';
 import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface Purchase {
   id: string;
@@ -121,25 +122,25 @@ interface Cost {
   manualAmounts: string[];
 }
 
-const KIND_LABEL: Record<string, string> = {
-  freight: 'Freight',
-  customs: 'Customs duty',
-  clearing: 'Clearing',
-  insurance: 'Insurance',
-  other: 'Other',
-};
-const METHOD_LABEL: Record<string, string> = {
-  by_value: 'By value',
-  by_qty: 'By quantity',
-  manual: 'Manual split',
-};
-const PAY_LABEL: Record<string, string> = {
-  cash: 'Cash',
-  bank_transfer: 'Bank transfer',
-  mobile_money: 'Mobile money',
-  cheque: 'Cheque',
-  other: 'Other',
-};
+const KIND_LABEL = (): Record<string, string> => ({
+  freight: t('purchases.doc.freight'),
+  customs: t('purchases.doc.customsDuty'),
+  clearing: t('purchases.doc.clearing'),
+  insurance: t('purchases.doc.insurance'),
+  other: t('common.other'),
+});
+const METHOD_LABEL = (): Record<string, string> => ({
+  by_value: t('purchases.doc.byValue'),
+  by_qty: t('purchases.doc.byQuantity'),
+  manual: t('purchases.doc.manualSplit'),
+});
+const PAY_LABEL = (): Record<string, string> => ({
+  cash: t('common.cash'),
+  bank_transfer: t('purchases.doc.bankTransfer'),
+  mobile_money: t('purchases.doc.mobileMoney'),
+  cheque: t('purchases.doc.cheque'),
+  other: t('common.other'),
+});
 
 export default function PurchasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -152,7 +153,7 @@ export default function PurchasePage({ params }: { params: Promise<{ id: string 
   );
   if (!can('purchases.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!isNew && !doc) return <div className="muted">Loading…</div>;
+  if (!isNew && !doc) return <div className="muted">{t('common.loading')}</div>;
   if (isNew && !create) return <NoAccess />;
   return create && (isNew || doc!.status === 'draft') ? (
     <PurchaseForm key={doc?.id ?? 'new'} purchase={doc} onSaved={setDoc} />
@@ -298,7 +299,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void act.run(saveDraft, null, 'Draft saved.');
+    void act.run(saveDraft, null, t('common.draftSaved'));
   }
 
   function post() {
@@ -306,12 +307,12 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
       canPay && payAmount.trim()
         ? { amount: payAmount.trim(), method: payMethod, reference: payRef }
         : undefined;
-    void act.run(saveDraft, step('post', { payment }), 'Purchase posted. Stock is in.');
+    void act.run(saveDraft, step('post', { payment }), t('purchases.doc.purchasePostedStockIsIn'));
   }
 
   async function discard() {
-    if (!purchase || !(await ask(DISCARD_DRAFT))) return;
-    void act.run(null, step('discard'), 'Draft discarded.');
+    if (!purchase || !(await ask(DISCARD_DRAFT()))) return;
+    void act.run(null, step('discard'), t('common.draftDiscarded'));
   }
 
   const goods = sum(lines.map((l) => preview(l.qty, l.unitPrice, rateNow)));
@@ -321,16 +322,22 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
       <DocHead
         quiet={act.busy}
         back="/purchases"
-        backLabel="Purchases"
-        title={purchase ? `Purchase ${docNo(purchase.number)}` : 'New purchase'}
+        backLabel={t('common.purchases')}
+        title={
+          purchase
+            ? t('purchases.doc.purchase', { number: docNo(purchase.number) })
+            : t('purchases.doc.newPurchase')
+        }
         status={purchase?.status}
       />
-      {orderId && <p className="sub">Receiving goods from order {docNo(orderNo)}</p>}
+      {orderId && (
+        <p className="sub">{t('purchases.doc.receivingGoodsFromOrder', { orderNo: docNo(orderNo) })}</p>
+      )}
       <Alerts error={act.error || vendors.error || stores.error || itemsError} notice={act.notice} />
 
       <div className="card stack">
         <div className="row">
-          <Field label="Vendor" required>
+          <Field label={t('common.vendor')} required>
             <select
               className="in"
               required
@@ -338,7 +345,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
               disabled={!!orderId}
               onChange={(e) => pickVendor(e.target.value)}
             >
-              <option value="">Choose vendor…</option>
+              <option value="">{t('common.chooseVendor')}</option>
               {vendors.rows.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
@@ -346,9 +353,9 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
               ))}
             </select>
           </Field>
-          <Field label="Receiving store" required>
+          <Field label={t('purchases.doc.receivingStore')} required>
             <select className="in" required value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Choose store…</option>
+              <option value="">{t('common.chooseStore')}</option>
               {stores.rows.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -356,12 +363,12 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
               ))}
             </select>
           </Field>
-          <Field label="Date" grow={false} width={160} required>
-            <DateInput label="Date" required value={date} onChange={setDate} />
+          <Field label={t('common.date')} grow={false} width={160} required>
+            <DateInput label={t('common.date')} required value={date} onChange={setDate} />
           </Field>
         </div>
         <div className="row">
-          <Field label="Currency" grow={false} width={110}>
+          <Field label={t('common.currency')} grow={false} width={110}>
             <input
               className="in"
               maxLength={3}
@@ -371,7 +378,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
             />
           </Field>
           {!etb && (
-            <Field label="Exchange rate to ETB" grow={false} width={170}>
+            <Field label={t('purchases.doc.exchangeRateToEtb')} grow={false} width={170}>
               <input
                 className="in"
                 inputMode="decimal"
@@ -381,26 +388,26 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
               />
             </Field>
           )}
-          <Field label="Payment due" grow={false} width={160}>
-            <DateInput label="Payment due" value={dueDate} onChange={setDueDate} />
+          <Field label={t('purchases.doc.paymentDue')} grow={false} width={160}>
+            <DateInput label={t('purchases.doc.paymentDue')} value={dueDate} onChange={setDueDate} />
           </Field>
-          <Field label="Vendor invoice no.">
+          <Field label={t('purchases.doc.vendorInvoiceNo')}>
             <input className="in" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
           </Field>
         </div>
       </div>
 
       <div className="card stack">
-        <h2 className="h">Items received</h2>
+        <h2 className="h">{t('purchases.doc.itemsReceived')}</h2>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Item</th>
-                <th className="num">Quantity</th>
-                <th className="num">Unit price ({currency || '—'})</th>
-                <th className="num">Value (ETB)</th>
-                {tax.taxEnabled && <th>Tax</th>}
+                <th>{t('common.item')}</th>
+                <th className="num">{t('common.quantity')}</th>
+                <th className="num">{t('purchases.doc.unitPrice', { v: currency || '—' })}</th>
+                <th className="num">{t('common.valueEtb')}</th>
+                {tax.taxEnabled && <th>{t('common.tax')}</th>}
                 <th />
               </tr>
             </thead>
@@ -412,14 +419,14 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                       items={items}
                       value={l.itemId}
                       current={l.current}
-                      label={`Item, line ${i + 1}`}
+                      label={t('common.itemLine', { v: i + 1 })}
                       onChange={(itemId) => setLines(setAt(lines, i, { itemId, orderLineId: null }))}
                     />
                   </td>
                   <td>
                     <input
                       className="in"
-                      aria-label={`Quantity, line ${i + 1}`}
+                      aria-label={t('common.quantityLine', { v: i + 1 })}
                       inputMode="decimal"
                       required
                       value={l.qty}
@@ -429,7 +436,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                   <td>
                     <input
                       className="in"
-                      aria-label={`Unit price, line ${i + 1}`}
+                      aria-label={t('purchases.doc.unitPriceLine', { v: i + 1 })}
                       inputMode="decimal"
                       required
                       value={l.unitPrice}
@@ -441,12 +448,12 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                     <td style={{ minWidth: 140 }}>
                       <select
                         className="in"
-                        aria-label={`Tax, line ${i + 1}`}
+                        aria-label={t('purchases.doc.taxLine', { v: i + 1 })}
                         value={l.taxRateId}
                         onChange={(e) => setLines(setAt(lines, i, { taxRateId: e.target.value }))}
                       >
-                        <option value="">Item&apos;s tax</option>
-                        <option value="none">No tax</option>
+                        <option value="">{t('purchases.doc.itemAposSTax')}</option>
+                        <option value="none">{t('purchases.doc.noTax')}</option>
                         {tax.rates
                           .filter((r) => r.kind !== 'withholding')
                           .map((r) => (
@@ -460,7 +467,7 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                   <td>
                     {lines.length > 1 && (
                       <button type="button" className="btn small" onClick={() => removeLine(i)}>
-                        Remove
+                        {t('common.remove')}
                       </button>
                     )}
                   </td>
@@ -471,22 +478,22 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
         </div>
         <div>
           <button type="button" className="btn small" onClick={() => setLines([...lines, blankLine()])}>
-            Add line
+            {t('common.addLine')}
           </button>
         </div>
       </div>
 
       <div className="card stack">
-        <h2 className="h">Additional costs (ETB), added to the cost of the goods</h2>
+        <h2 className="h">{t('purchases.doc.additionalCostsEtbAddedTo')}</h2>
         {costs.length === 0 && (
           <p className="muted" style={{ margin: 0 }}>
-            None.
+            {t('purchases.doc.none')}
           </p>
         )}
         {costs.map((c, ci) => (
           <div key={ci} className="stack" style={{ borderBottom: '1px solid #eef0f2', paddingBottom: 12 }}>
             <div className="row">
-              <Field label="Cost" grow={false} width={150}>
+              <Field label={t('purchases.doc.cost')} grow={false} width={150}>
                 <select
                   className="in"
                   value={c.kind}
@@ -494,19 +501,19 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                 >
                   {ADDITIONAL_COST_KINDS.map((k) => (
                     <option key={k} value={k}>
-                      {KIND_LABEL[k]}
+                      {KIND_LABEL()[k]}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label="Description">
+              <Field label={t('purchases.doc.description')}>
                 <input
                   className="in"
                   value={c.description}
                   onChange={(e) => setCosts(setAt(costs, ci, { description: e.target.value }))}
                 />
               </Field>
-              <Field label="Amount (ETB)" grow={false} width={150}>
+              <Field label={t('common.amountEtb')} grow={false} width={150}>
                 <input
                   className="in"
                   inputMode="decimal"
@@ -515,13 +522,13 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                   onChange={(e) => setCosts(setAt(costs, ci, { amount: e.target.value }))}
                 />
               </Field>
-              <Field label="Share across lines" grow={false} width={160}>
+              <Field label={t('purchases.doc.shareAcrossLines')} grow={false} width={160}>
                 <select
                   className="in"
                   value={c.method}
                   onChange={(e) => setCosts(setAt(costs, ci, { method: e.target.value }))}
                 >
-                  {Object.entries(METHOD_LABEL).map(([k, v]) => (
+                  {Object.entries(METHOD_LABEL()).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}
                     </option>
@@ -534,26 +541,34 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                   checked={c.payableToVendor}
                   onChange={(e) => setCosts(setAt(costs, ci, { payableToVendor: e.target.checked }))}
                 />
-                Owed to this vendor
+                {t('purchases.doc.owedToThisVendor')}
               </label>
               <button type="button" className="btn small" onClick={() => setCosts(removeAt(costs, ci))}>
-                Remove
+                {t('common.remove')}
               </button>
             </div>
             {c.method === 'manual' && (
               <div className="stack">
                 <span className="lbl">
-                  Amount per line (must add up to {fmtMoney(c.amount)}; now {fmtMoney(sum(c.manualAmounts))})
+                  {t('purchases.doc.amountPerLineMustAdd', {
+                    amount: fmtMoney(c.amount),
+                    v: fmtMoney(sum(c.manualAmounts)),
+                  })}
                 </span>
                 <div className="row">
                   {lines.map((l, li) => {
                     const it = items.find((x) => x.id === l.itemId) ?? l.current;
                     return (
-                      <Field key={li} label={it ? it.name : `Line ${li + 1}`} grow={false} width={160}>
+                      <Field
+                        key={li}
+                        label={it ? it.name : t('purchases.doc.line', { v: li + 1 })}
+                        grow={false}
+                        width={160}
+                      >
                         <input
                           className="in"
                           inputMode="decimal"
-                          aria-label={`Manual amount, line ${li + 1}`}
+                          aria-label={t('purchases.doc.manualAmountLine', { v: li + 1 })}
                           value={c.manualAmounts[li] ?? ''}
                           onChange={(e) => {
                             const m = lines.map((_, k) => c.manualAmounts[k] ?? '');
@@ -587,39 +602,39 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
               ])
             }
           >
-            Add cost
+            {t('purchases.doc.addCost')}
           </button>
         </div>
       </div>
 
       <div className="card stack">
-        <h2 className="h">Money</h2>
+        <h2 className="h">{t('purchases.doc.money')}</h2>
         <table className="tbl" style={{ maxWidth: 420 }}>
           <tbody>
             <tr>
-              <td>Goods value</td>
-              <td className="num">ETB {fmtMoney(goods)}</td>
+              <td>{t('purchases.doc.goodsValue')}</td>
+              <td className="num">{t('purchases.doc.etb', { goods: fmtMoney(goods) })}</td>
             </tr>
             <tr>
-              <td>Additional costs</td>
-              <td className="num">ETB {fmtMoney(extra)}</td>
+              <td>{t('purchases.doc.additionalCosts')}</td>
+              <td className="num">{t('purchases.doc.etb2', { extra: fmtMoney(extra) })}</td>
             </tr>
             <tr>
               <td>
-                <b>Total landed cost</b>
+                <b>{t('purchases.doc.totalLandedCost')}</b>
               </td>
               <td className="num">
-                <b>ETB {fmtMoney(sum([goods, extra]))}</b>
+                <b>{t('common.etb', { v: fmtMoney(sum([goods, extra])) })}</b>
               </td>
             </tr>
           </tbody>
         </table>
         <p className="muted" style={{ margin: 0 }}>
-          A preview. The final amounts and the landed cost of each item are worked out when you post.
+          {t('purchases.doc.aPreviewTheFinalAmounts')}
         </p>
         {canPay && (
           <div className="row">
-            <Field label="Paid now (ETB, optional)" grow={false} width={190}>
+            <Field label={t('purchases.doc.paidNowEtbOptional')} grow={false} width={190}>
               <input
                 className="in"
                 inputMode="decimal"
@@ -627,35 +642,35 @@ function PurchaseForm({ purchase, onSaved }: { purchase: Purchase | null; onSave
                 onChange={(e) => setPayAmount(e.target.value)}
               />
             </Field>
-            <Field label="Paid by" grow={false} width={170}>
+            <Field label={t('purchases.doc.paidBy')} grow={false} width={170}>
               <select className="in" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
                 {PAYMENT_METHODS.map((m) => (
                   <option key={m} value={m}>
-                    {PAY_LABEL[m]}
+                    {PAY_LABEL()[m]}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Reference">
+            <Field label={t('purchases.doc.reference')}>
               <input className="in" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
             </Field>
           </div>
         )}
-        <Field label="Note">
+        <Field label={t('common.note')}>
           <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
 
       <div className="row">
         <button type="button" className="btn primary" disabled={act.busy} onClick={() => void post()}>
-          Post purchase
+          {t('purchases.doc.postPurchase')}
         </button>
         <button className="btn" disabled={act.busy}>
-          Save draft
+          {t('common.saveDraft')}
         </button>
         {purchase && (
           <button type="button" className="btn" disabled={act.busy} onClick={() => void discard()}>
-            Discard draft
+            {t('common.discardDraft')}
           </button>
         )}
       </div>
@@ -679,25 +694,25 @@ function PurchaseView({
     <div className="stack">
       <DocHead
         back="/purchases"
-        backLabel="Purchases"
-        title={`Purchase ${docNo(p.number)}`}
+        backLabel={t('common.purchases')}
+        title={t('purchases.doc.purchase', { number: docNo(p.number) })}
         status={p.status}
       >
         {posted && p.paymentStatus !== 'paid' && can('payments.record') && (
           <a className="btn" href={`/payments/new?direction=out&partyId=${p.vendor.id}`}>
-            Record payment
+            {t('common.recordPayment')}
           </a>
         )}
         {posted && can('returns.create') && (
           <a className="btn" href={`/purchase-returns/new?purchaseId=${p.id}`}>
-            Return goods
+            {t('purchases.doc.returnGoods')}
           </a>
         )}
         {posted && can('purchases.cancel') && (
           <CancelPosted
             url={`/api/purchases/${p.id}/cancel`}
-            label="Cancel purchase"
-            explain="The goods come out of stock again (dated today) and the purchase keeps its number. This only works while none of these goods were sold, moved or returned, and when no payment is recorded."
+            label={t('purchases.doc.cancelPurchase')}
+            explain={t('purchases.doc.theGoodsComeOutOf')}
             onDone={(b) => onChanged((b as { purchase: Purchase }).purchase)}
           />
         )}
@@ -705,12 +720,15 @@ function PurchaseView({
       <CancelledNote c={p.cancellation} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {p.vendor.name} · into {p.store.name} · <DateText value={p.purchaseDate} />
-          {p.vendorInvoiceNo && ` · vendor invoice ${p.vendorInvoiceNo}`}
-          {p.currency !== 'ETB' && ` · ${p.currency} at ${fmtDec(p.exchangeRate)}`}
+          {t('purchases.doc.into', { name: p.vendor.name, name2: p.store.name })}{' '}
+          <DateText value={p.purchaseDate} />
+          {p.vendorInvoiceNo && t('purchases.doc.vendorInvoice', { vendorInvoiceNo: p.vendorInvoiceNo })}
+          {p.currency !== 'ETB' &&
+            t('purchases.doc.at', { currency: p.currency, exchangeRate: fmtDec(p.exchangeRate) })}
           {p.order && (
             <>
-              {' · from order '}
+              {' '}
+              {t('purchases.doc.fromOrder')}{' '}
               <a className="link" href={`/purchase-orders/${p.order.id}`}>
                 {docNo(p.order.number)}
               </a>
@@ -723,14 +741,14 @@ function PurchaseView({
         <table className="tbl">
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="num">Quantity</th>
-              <th className="num">Unit price ({p.currency})</th>
-              <th className="num">Value (ETB)</th>
-              {p.taxLines.length > 0 && <th>Tax</th>}
-              {cost && <th className="num">Added costs (ETB)</th>}
-              {cost && <th className="num">Landed cost each (ETB)</th>}
-              <th>Batch</th>
+              <th>{t('common.item')}</th>
+              <th className="num">{t('common.quantity')}</th>
+              <th className="num">{t('purchases.doc.unitPrice2', { currency: p.currency })}</th>
+              <th className="num">{t('common.valueEtb')}</th>
+              {p.taxLines.length > 0 && <th>{t('common.tax')}</th>}
+              {cost && <th className="num">{t('purchases.doc.addedCostsEtb')}</th>}
+              {cost && <th className="num">{t('purchases.doc.landedCostEachEtb')}</th>}
+              <th>{t('common.batch')}</th>
             </tr>
           </thead>
           <tbody>
@@ -755,25 +773,25 @@ function PurchaseView({
       </div>
       {p.costs.length > 0 && (
         <div className="card tbl-wrap">
-          <h2 className="h">Additional costs</h2>
+          <h2 className="h">{t('purchases.doc.additionalCosts')}</h2>
           <table className="tbl">
             <thead>
               <tr>
-                <th>Cost</th>
-                <th>Shared</th>
-                <th>Owed to vendor</th>
-                <th className="num">Amount (ETB)</th>
+                <th>{t('purchases.doc.cost')}</th>
+                <th>{t('purchases.doc.shared')}</th>
+                <th>{t('purchases.doc.owedToVendor')}</th>
+                <th className="num">{t('common.amountEtb')}</th>
               </tr>
             </thead>
             <tbody>
               {p.costs.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    {KIND_LABEL[c.kind] ?? c.kind}
+                    {KIND_LABEL()[c.kind] ?? c.kind}
                     {c.description && <span className="muted"> · {c.description}</span>}
                   </td>
-                  <td>{METHOD_LABEL[c.method] ?? c.method}</td>
-                  <td>{c.payableToVendor ? 'Yes' : 'No'}</td>
+                  <td>{METHOD_LABEL()[c.method] ?? c.method}</td>
+                  <td>{c.payableToVendor ? t('common.yes') : t('common.no')}</td>
                   <td className="num">{fmtMoney(c.amount)}</td>
                 </tr>
               ))}
@@ -785,48 +803,58 @@ function PurchaseView({
         <table className="tbl" style={{ maxWidth: 420 }}>
           <tbody>
             <tr>
-              <td>Goods value</td>
-              <td className="num">ETB {fmtMoney(p.goodsTotal)}</td>
+              <td>{t('purchases.doc.goodsValue')}</td>
+              <td className="num">{t('purchases.doc.etb3', { goodsTotal: fmtMoney(p.goodsTotal) })}</td>
             </tr>
             <tr>
-              <td>Additional costs</td>
-              <td className="num">ETB {fmtMoney(p.additionalCostTotal)}</td>
+              <td>{t('purchases.doc.additionalCosts')}</td>
+              <td className="num">
+                {t('purchases.doc.etb4', { additionalCostTotal: fmtMoney(p.additionalCostTotal) })}
+              </td>
             </tr>
             {posted &&
-              p.taxLines.map((t) => (
-                <tr key={`${t.kind}${t.ratePct}`}>
+              p.taxLines.map((tl) => (
+                <tr key={`${tl.kind}${tl.ratePct}`}>
                   <td>
-                    {t.kind.toUpperCase()} {fmtDec(t.ratePct)}% on {fmtMoney(t.base)}
+                    {t('common.on', {
+                      kind: tl.kind.toUpperCase(),
+                      ratePct: fmtDec(tl.ratePct),
+                      base: fmtMoney(tl.base),
+                    })}
                   </td>
-                  <td className="num">ETB {fmtMoney(t.tax)}</td>
+                  <td className="num">{t('purchases.doc.etb5', { tax: fmtMoney(tl.tax) })}</td>
                 </tr>
               ))}
             {posted && (
               <>
                 <tr>
-                  <td>Owed to vendor (total)</td>
-                  <td className="num">ETB {fmtMoney(p.vendorPayableTotal)}</td>
+                  <td>{t('purchases.doc.owedToVendorTotal')}</td>
+                  <td className="num">
+                    {t('purchases.doc.etb6', { vendorPayableTotal: fmtMoney(p.vendorPayableTotal) })}
+                  </td>
                 </tr>
                 <tr>
-                  <td>Paid</td>
-                  <td className="num">ETB {fmtMoney(p.paidTotal)}</td>
+                  <td>{t('common.paid')}</td>
+                  <td className="num">{t('purchases.doc.etb7', { paidTotal: fmtMoney(p.paidTotal) })}</td>
                 </tr>
                 {p.creditedTotal !== '0.00' && (
                   <tr>
-                    <td>Credited by returns</td>
-                    <td className="num">ETB {fmtMoney(p.creditedTotal)}</td>
+                    <td>{t('purchases.doc.creditedByReturns')}</td>
+                    <td className="num">
+                      {t('purchases.doc.etb8', { creditedTotal: fmtMoney(p.creditedTotal) })}
+                    </td>
                   </tr>
                 )}
                 <tr>
                   <td>
-                    <strong>Still owed</strong>
+                    <strong>{t('purchases.doc.stillOwed')}</strong>
                   </td>
                   <td className="num">
-                    <strong>ETB {fmtMoney(p.outstanding)}</strong>
+                    <strong>{t('purchases.doc.etb9', { outstanding: fmtMoney(p.outstanding) })}</strong>
                   </td>
                 </tr>
                 <tr>
-                  <td>Payment</td>
+                  <td>{t('common.payment')}</td>
                   <td className="num">
                     <StatusPill status={p.paymentStatus} />
                   </td>
@@ -839,16 +867,20 @@ function PurchaseView({
       <WithholdingCard info={p.withholding} direction="out" docId={p.id} onRecorded={onReload} />
       {p.payments.length > 0 && (
         <div className="card stack">
-          <h2 className="h">Payments</h2>
+          <h2 className="h">{t('common.payments')}</h2>
           <ul style={{ margin: 0 }}>
             {p.payments.map((x) => (
               <li key={x.id}>
                 <a className="link" href={`/payments/${x.id}`}>
                   {x.number}
                 </a>{' '}
-                · <DateText value={x.date} /> · {PAYMENT_METHOD_LABEL[x.method] ?? x.method}
-                {x.method === 'withholding' && x.reference && ` ${x.reference}`} · ETB {fmtMoney(x.amount)}
-                {x.status === 'void' && <span className="pill bad"> void</span>}
+                · <DateText value={x.date} />{' '}
+                {t('purchases.doc.etb10', {
+                  v: PAYMENT_METHOD_LABEL()[x.method] ?? x.method,
+                  v2: x.method === 'withholding' && x.reference && ` ${x.reference}`,
+                  amount: fmtMoney(x.amount),
+                })}
+                {x.status === 'void' && <span className="pill bad"> {t('purchases.doc.void')}</span>}
               </li>
             ))}
           </ul>

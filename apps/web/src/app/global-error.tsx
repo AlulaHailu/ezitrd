@@ -2,6 +2,7 @@
 // Last-resort in-app message when even the page frame fails (D-144). It replaces the root layout, so it brings
 // its own <html> and styles.
 import './globals.css';
+import { t } from '@/lib/i18n';
 
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset(): void }) {
   return (
@@ -10,17 +11,15 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
         <main className="content" style={{ margin: '40px auto' }}>
           <div className="card stack" role="alert" style={{ maxWidth: 560 }}>
             <h1 className="h" style={{ fontSize: 18 }}>
-              Something went wrong
+              {t('globalError.somethingWentWrong')}
             </h1>
-            <p style={{ margin: 0 }}>
-              The page could not be loaded. Nothing was saved by this error. Try again, or reload the page.
-            </p>
+            <p style={{ margin: 0 }}>{t('globalError.thePageCouldNotBe')}</p>
             <div className="row">
               <button type="button" className="btn primary" onClick={reset}>
-                Try again
+                {t('globalError.tryAgain')}
               </button>
               <a className="btn" href="/">
-                Start page
+                {t('globalError.startPage')}
               </a>
             </div>
           </div>

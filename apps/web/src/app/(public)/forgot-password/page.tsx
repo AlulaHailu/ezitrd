@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { AuthFrame } from '../AuthFrame';
+import { t } from '@/lib/i18n';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -20,7 +21,7 @@ export default function ForgotPasswordPage() {
       });
       setMessage(r.message);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong.');
+      setError(err instanceof ApiError ? err.message : t('common.somethingWentWrong'));
     } finally {
       setBusy(false);
     }
@@ -29,7 +30,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthFrame>
       <form onSubmit={submit}>
-        <h1 style={{ fontSize: 28 }}>Reset your password</h1>
+        <h1 style={{ fontSize: 28 }}>{t('forgotPassword.list.resetYourPassword')}</h1>
         {message ? (
           <div className="notice" role="status">
             {message}
@@ -43,7 +44,7 @@ export default function ForgotPasswordPage() {
             )}
             <div>
               <label className="lbl" htmlFor="email">
-                Email
+                {t('common.email')}
               </label>
               <input
                 id="email"
@@ -55,12 +56,12 @@ export default function ForgotPasswordPage() {
               />
             </div>
             <button className="btn primary" disabled={busy}>
-              Send reset link
+              {t('forgotPassword.list.sendResetLink')}
             </button>
           </>
         )}
         <a href="/login" style={{ fontSize: 13 }}>
-          Back to sign in
+          {t('forgotPassword.list.backToSignIn')}
         </a>
       </form>
     </AuthFrame>

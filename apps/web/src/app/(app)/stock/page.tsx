@@ -9,6 +9,7 @@ import { useStores, type BatchRef, type ItemRef, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, fmtMoney, useAction } from '@/lib/ui';
 import { DateText } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface OnHand {
   item: ItemRef;
@@ -42,17 +43,17 @@ const DOC_PATH: Record<string, string> = {
   adjustment: '/adjustments',
   purchase_return: '/purchase-returns',
 };
-const TYPE_LABEL: Record<string, string> = {
-  purchase_in: 'Purchase',
-  sale_out: 'Sale',
-  transfer_out: 'Transfer out',
-  transfer_in: 'Transfer in',
-  adjustment_in: 'Adjustment +',
-  adjustment_out: 'Adjustment −',
-  opening: 'Opening stock',
-  purchase_return_out: 'Return to vendor',
-  sales_return_in: 'Customer return',
-};
+const TYPE_LABEL = (): Record<string, string> => ({
+  purchase_in: t('common.purchase'),
+  sale_out: t('common.sale'),
+  transfer_out: t('stock.list.transferOut'),
+  transfer_in: t('stock.list.transferIn'),
+  adjustment_in: t('stock.list.adjustment'),
+  adjustment_out: t('stock.list.adjustment2'),
+  opening: t('stock.list.openingStock'),
+  purchase_return_out: t('stock.list.returnToVendor'),
+  sales_return_in: t('stock.list.customerReturn'),
+});
 
 export default function StockPage() {
   const { can } = useSession();
@@ -92,16 +93,16 @@ export default function StockPage() {
   return (
     <>
       <div className="head">
-        <h1>Stock</h1>
+        <h1>{t('common.stock')}</h1>
         <div className="row">
           {can('stock.adjust') && (
             <a className="btn" href="/adjustments/new">
-              Adjust stock
+              {t('stock.list.adjustStock')}
             </a>
           )}
           {can('transfers.create') && (
             <a className="btn" href="/transfers/new">
-              Transfer
+              {t('stock.list.transfer')}
             </a>
           )}
         </div>
@@ -110,7 +111,7 @@ export default function StockPage() {
 
       {valuation && (
         <div className="card stack">
-          <h2 className="h">Stock value (cost, ETB)</h2>
+          <h2 className="h">{t('stock.list.stockValueCostEtb')}</h2>
           <div className="row">
             {valuation.stores.map((s) => (
               <div key={s.store.id} style={{ minWidth: 150 }}>
@@ -119,11 +120,11 @@ export default function StockPage() {
               </div>
             ))}
             <div style={{ minWidth: 150 }}>
-              <div className="muted">In transit</div>
+              <div className="muted">{t('stock.list.inTransit')}</div>
               <b>{fmtMoney(valuation.inTransit)}</b>
             </div>
             <div style={{ minWidth: 150 }}>
-              <div className="muted">Total</div>
+              <div className="muted">{t('common.total')}</div>
               <b>{fmtMoney(valuation.total)}</b>
             </div>
           </div>
@@ -141,11 +142,11 @@ export default function StockPage() {
           <select
             className="in"
             style={{ width: 200 }}
-            aria-label="Store"
+            aria-label={t('common.store')}
             value={storeId}
             onChange={(e) => setStoreId(e.target.value)}
           >
-            <option value="">All stores</option>
+            <option value="">{t('stock.list.allStores')}</option>
             {stores.rows.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -154,26 +155,26 @@ export default function StockPage() {
           </select>
           <input
             className="in grow"
-            placeholder="Search by item name or SKU"
-            aria-label="Search stock"
+            placeholder={t('stock.list.searchByItemNameOr')}
+            aria-label={t('stock.list.searchStock')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <button className="btn">Search</button>
+          <button className="btn">{t('common.search')}</button>
           <label className="check">
             <input type="checkbox" checked={zero} onChange={(e) => setZero(e.target.checked)} />
-            Show items with no stock
+            {t('stock.list.showItemsWithNoStock')}
           </label>
         </form>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Item</th>
-                <th>Store</th>
-                <th className="num">On hand</th>
-                <th className="num">Reorder at</th>
-                {showValue && <th className="num">Value (ETB)</th>}
+                <th>{t('common.item')}</th>
+                <th>{t('common.store')}</th>
+                <th className="num">{t('common.onHand')}</th>
+                <th className="num">{t('stock.list.reorderAt')}</th>
+                {showValue && <th className="num">{t('common.valueEtb')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -194,7 +195,7 @@ export default function StockPage() {
                       </td>
                       <td>{r.store.name}</td>
                       <td className="num">
-                        {r.qty} {r.belowMin && <span className="pill warn">Low</span>}
+                        {r.qty} {r.belowMin && <span className="pill warn">{t('stock.list.low')}</span>}
                       </td>
                       <td className="num">{r.minQty ?? '—'}</td>
                       {showValue && <td className="num">{fmtMoney(r.value)}</td>}
@@ -212,7 +213,7 @@ export default function StockPage() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={showValue ? 5 : 4} className="muted">
-                    No stock yet. Post a purchase or opening stock to see it here.
+                    {t('stock.list.noStockYetPostA')}
                   </td>
                 </tr>
               )}
@@ -241,18 +242,18 @@ function ItemDetail({ itemId, storeId }: { itemId: string; storeId: string }) {
       .catch((e) => setError(errorText(e)));
   }, [itemId, storeId]);
   if (error) return <div className="error">{error}</div>;
-  if (!batches || !moves) return <span className="muted">Loading…</span>;
+  if (!batches || !moves) return <span className="muted">{t('common.loading')}</span>;
   const cost = moves.some((m) => m.unitCost !== undefined) || batches.some((b) => b.unitCost !== undefined);
   return (
     <div className="stack">
-      <h3 className="h">Open batches (oldest first; sales take from the top)</h3>
+      <h3 className="h">{t('stock.list.openBatchesOldestFirstSales')}</h3>
       <table className="tbl">
         <thead>
           <tr>
-            <th>Batch</th>
-            <th>Received</th>
-            <th className="num">Left</th>
-            {cost && <th className="num">Cost each (ETB)</th>}
+            <th>{t('common.batch')}</th>
+            <th>{t('common.received')}</th>
+            <th className="num">{t('stock.list.left')}</th>
+            {cost && <th className="num">{t('common.costEachEtb')}</th>}
           </tr>
         </thead>
         <tbody>
@@ -269,22 +270,22 @@ function ItemDetail({ itemId, storeId }: { itemId: string; storeId: string }) {
           {batches.length === 0 && (
             <tr>
               <td colSpan={4} className="muted">
-                No open batches.
+                {t('stock.list.noOpenBatches')}
               </td>
             </tr>
           )}
         </tbody>
       </table>
-      <h3 className="h">Movements (latest 50)</h3>
+      <h3 className="h">{t('stock.list.movementsLatest50')}</h3>
       <table className="tbl">
         <thead>
           <tr>
-            <th>Date</th>
-            <th>What</th>
-            <th>Document</th>
-            <th>Batch</th>
-            <th className="num">Quantity</th>
-            {cost && <th className="num">Cost each (ETB)</th>}
+            <th>{t('common.date')}</th>
+            <th>{t('stock.list.what')}</th>
+            <th>{t('common.document')}</th>
+            <th>{t('common.batch')}</th>
+            <th className="num">{t('common.quantity')}</th>
+            {cost && <th className="num">{t('common.costEachEtb')}</th>}
           </tr>
         </thead>
         <tbody>
@@ -293,7 +294,7 @@ function ItemDetail({ itemId, storeId }: { itemId: string; storeId: string }) {
               <td>
                 <DateText value={m.date} />
               </td>
-              <td>{TYPE_LABEL[m.type] ?? m.type}</td>
+              <td>{TYPE_LABEL()[m.type] ?? m.type}</td>
               <td>
                 {DOC_PATH[m.doc.type] ? (
                   <a className="link" href={`${DOC_PATH[m.doc.type]}/${m.doc.id}`}>

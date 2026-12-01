@@ -9,6 +9,7 @@ import { DateInput, DateText } from './dates';
 import { today } from './docs';
 import { useSession } from './session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney } from './ui';
+import { t } from './i18n';
 
 export interface WithholdingInfo {
   receipt: {
@@ -48,7 +49,7 @@ export function WithholdingCard({
   const mayRecord = info.canRecord && can('payments.record') && info.rates.length > 0;
   if (!info.receipt && !mayRecord && !(info.canRecord && info.suggested)) return null;
 
-  const who = direction === 'in' ? 'The customer' : 'We';
+  const who = direction === 'in' ? t('withholding.theCustomer') : t('withholding.we');
   function pickRate(id: string) {
     setRateId(id);
     setAmount(info!.rates.find((r) => r.id === id)?.amount ?? '');
@@ -76,13 +77,16 @@ export function WithholdingCard({
   }
 
   return (
-    <div className="card stack" aria-label="Withholding">
-      <h2 className="h">Withholding</h2>
+    <div className="card stack" aria-label={t('common.withholding')}>
+      <h2 className="h">{t('common.withholding')}</h2>
       {info.receipt ? (
         <p style={{ margin: 0 }}>
-          Withholding receipt <strong>{info.receipt.receiptNo}</strong> ·{' '}
-          <DateText value={info.receipt.date} /> · {fmtDec(info.receipt.ratePct)}% · ETB{' '}
-          {fmtMoney(info.receipt.amount)} ·{' '}
+          {t('withholding.withholdingReceipt')} <strong>{info.receipt.receiptNo}</strong> ·{' '}
+          <DateText value={info.receipt.date} />{' '}
+          {t('withholding.etb', {
+            ratePct: fmtDec(info.receipt.ratePct),
+            amount: fmtMoney(info.receipt.amount),
+          })}{' '}
           <a className="link" href={`/payments/${info.receipt.id}`}>
             {info.receipt.number}
           </a>
@@ -91,28 +95,31 @@ export function WithholdingCard({
         <>
           <p style={{ margin: 0 }} className={info.suggested ? '' : 'muted'}>
             {info.suggested
-              ? `${who} probably ${direction === 'in' ? 'withholds' : 'withhold'} tax on this ${direction === 'in' ? 'sale' : 'purchase'}: the amount before VAT is ETB ${fmtMoney(info.base)}. `
-              : `Amount before VAT: ETB ${fmtMoney(info.base)}. `}
+              ? t(direction === 'in' ? 'withholding.probablyOnSale' : 'withholding.probablyOnPurchase', {
+                  who,
+                  base: fmtMoney(info.base),
+                })
+              : t('withholding.amountBeforeVatEtb', { base: fmtMoney(info.base) })}
             {direction === 'in'
-              ? 'Record the receipt the customer gave you; it settles that part of the sale.'
-              : 'Record the receipt you gave the vendor; it settles that part of what you owe.'}
+              ? t('withholding.recordTheReceiptTheCustomer')
+              : t('withholding.recordTheReceiptYouGave')}
           </p>
           {info.rates.length === 0 && (
             <p className="muted" style={{ margin: 0 }}>
-              Add a withholding rate in Settings → Tax first.
+              {t('withholding.addAWithholdingRateIn')}
             </p>
           )}
           {mayRecord && !open && (
             <div>
               <button type="button" className="btn" onClick={start}>
-                Record withholding receipt
+                {t('withholding.recordWithholdingReceipt')}
               </button>
             </div>
           )}
           {open && (
             <form className="stack" onSubmit={submit}>
               <div className="row wrap">
-                <Field label="Rate">
+                <Field label={t('withholding.rate')}>
                   <select className="in" value={rateId} onChange={(e) => pickRate(e.target.value)} required>
                     {info.rates.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -121,10 +128,10 @@ export function WithholdingCard({
                     ))}
                   </select>
                 </Field>
-                <Field label="Amount withheld (ETB)">
+                <Field label={t('withholding.amountWithheldEtb')}>
                   <input className="in" value={amount} onChange={(e) => setAmount(e.target.value)} required />
                 </Field>
-                <Field label="Receipt number">
+                <Field label={t('withholding.receiptNumber')}>
                   <input
                     className="in"
                     value={receiptNo}
@@ -133,20 +140,20 @@ export function WithholdingCard({
                     required
                   />
                 </Field>
-                <Field label="Date">
-                  <DateInput label="Date" value={date} onChange={setDate} required />
+                <Field label={t('common.date')}>
+                  <DateInput label={t('common.date')} value={date} onChange={setDate} required />
                 </Field>
               </div>
               <p className="muted" style={{ margin: 0 }}>
-                Suggested: amount before VAT × rate. Type the amount on the receipt if it differs.
+                {t('withholding.suggestedAmountBeforeVatRate')}
               </p>
               <Alerts error={error} notice="" />
               <div className="row">
                 <button type="submit" className="btn primary" disabled={busy}>
-                  Save receipt
+                  {t('withholding.saveReceipt')}
                 </button>
                 <button type="button" className="btn" onClick={() => setOpen(false)} disabled={busy}>
-                  Cancel
+                  {t('common.cancel')}
                 </button>
               </div>
             </form>

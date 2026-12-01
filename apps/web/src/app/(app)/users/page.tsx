@@ -5,6 +5,7 @@ import { NoAccess } from '@/components/NoAccess';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { DateText } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface Role {
   id: string;
@@ -58,21 +59,24 @@ export default function UsersPage() {
       setNotice(success);
       await load();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong.');
+      setError(e instanceof ApiError ? e.message : t('common.somethingWentWrong'));
     }
   }
 
   function invite(e: FormEvent) {
     e.preventDefault();
-    void run(async () => {
-      await api('/api/users', { method: 'POST', body: form });
-      setForm((f) => ({ ...f, email: '', fullName: '' }));
-    }, `Invite sent to ${form.email}.`);
+    void run(
+      async () => {
+        await api('/api/users', { method: 'POST', body: form });
+        setForm((f) => ({ ...f, email: '', fullName: '' }));
+      },
+      t('users.list.inviteSentTo', { email: form.email }),
+    );
   }
 
   return (
     <>
-      <h1>Users</h1>
+      <h1>{t('users.list.users')}</h1>
       {error && (
         <div className="error" role="alert">
           {error}
@@ -85,14 +89,14 @@ export default function UsersPage() {
       )}
 
       <form className="card stack" onSubmit={invite}>
-        <h2 className="h">Invite a user</h2>
+        <h2 className="h">{t('users.list.inviteAUser')}</h2>
         <p className="muted" style={{ margin: 0 }}>
-          They get an email link to choose their own password.
+          {t('users.list.theyGetAnEmailLink')}
         </p>
         <div className="row">
           <div className="grow">
             <label className="lbl" htmlFor="fn">
-              Full name
+              {t('users.list.fullName')}
             </label>
             <input
               id="fn"
@@ -104,7 +108,7 @@ export default function UsersPage() {
           </div>
           <div className="grow">
             <label className="lbl" htmlFor="em">
-              Email
+              {t('common.email')}
             </label>
             <input
               id="em"
@@ -117,7 +121,7 @@ export default function UsersPage() {
           </div>
           <div style={{ minWidth: 160 }}>
             <label className="lbl" htmlFor="rl">
-              Role
+              {t('users.list.role')}
             </label>
             <select
               id="rl"
@@ -132,7 +136,7 @@ export default function UsersPage() {
               ))}
             </select>
           </div>
-          <button className="btn primary">Send invite</button>
+          <button className="btn primary">{t('users.list.sendInvite')}</button>
         </div>
       </form>
 
@@ -140,11 +144,11 @@ export default function UsersPage() {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Last sign-in</th>
+              <th>{t('common.name')}</th>
+              <th>{t('common.email')}</th>
+              <th>{t('users.list.role')}</th>
+              <th>{t('common.status')}</th>
+              <th>{t('users.list.lastSignIn')}</th>
               <th />
             </tr>
           </thead>
@@ -155,7 +159,7 @@ export default function UsersPage() {
                 <tr key={u.id}>
                   <td>
                     {u.fullName}
-                    {self && <span className="muted"> (you)</span>}
+                    {self && <span className="muted"> {t('users.list.you')}</span>}
                   </td>
                   <td>{u.email}</td>
                   <td>
@@ -164,12 +168,12 @@ export default function UsersPage() {
                       style={{ height: 32, minWidth: 130 }}
                       value={u.role.id}
                       disabled={self}
-                      aria-label={`Role for ${u.fullName}`}
+                      aria-label={t('users.list.roleFor', { fullName: u.fullName })}
                       onChange={(e) =>
                         void run(
                           () =>
                             api(`/api/users/${u.id}`, { method: 'PATCH', body: { roleId: e.target.value } }),
-                          `Role changed for ${u.fullName}.`,
+                          t('users.list.roleChangedFor', { fullName: u.fullName }),
                         )
                       }
                     >
@@ -193,11 +197,11 @@ export default function UsersPage() {
                         onClick={() =>
                           void run(
                             () => api(`/api/users/${u.id}/resend-invite`, { method: 'POST' }),
-                            `Invite re-sent to ${u.email}.`,
+                            t('users.list.inviteReSentTo', { email: u.email }),
                           )
                         }
                       >
-                        Resend invite
+                        {t('users.list.resendInvite')}
                       </button>
                     )}{' '}
                     {!self && (
@@ -211,7 +215,7 @@ export default function UsersPage() {
                           )
                         }
                       >
-                        {u.isActive ? 'Deactivate' : 'Reactivate'}
+                        {u.isActive ? t('common.deactivate') : t('common.reactivate')}
                       </button>
                     )}
                   </td>

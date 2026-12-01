@@ -30,6 +30,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface Return {
   id: string;
@@ -85,7 +86,7 @@ export default function PurchaseReturnPage({ params }: { params: Promise<{ id: s
   );
   if (!can('purchases.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!isNew && !doc) return <div className="muted">Loading…</div>;
+  if (!isNew && !doc) return <div className="muted">{t('common.loading')}</div>;
   if (isNew && !create) return <NoAccess />;
   return create && (isNew || doc!.status === 'draft') ? (
     <ReturnForm key={doc?.id ?? 'new'} ret={doc} onSaved={setDoc} />
@@ -182,15 +183,14 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void act.run(saveDraft, null, 'Draft saved.');
+    void act.run(saveDraft, null, t('common.draftSaved'));
   }
 
-  const post = () =>
-    act.run(saveDraft, step('post'), 'Return posted. The stock is out and the vendor balance is reduced.');
+  const post = () => act.run(saveDraft, step('post'), t('purchaseReturns.doc.returnPostedTheStockIs'));
 
   async function discard() {
-    if (!ret || !(await ask(DISCARD_DRAFT))) return;
-    void act.run(null, step('discard'), 'Draft discarded.');
+    if (!ret || !(await ask(DISCARD_DRAFT()))) return;
+    void act.run(null, step('discard'), t('common.draftDiscarded'));
   }
 
   const fromPurchase = !!purchase;
@@ -199,13 +199,17 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
       <DocHead
         quiet={act.busy}
         back="/purchase-returns"
-        backLabel="Returns to vendors"
-        title={ret ? `Return ${docNo(ret.number)}` : 'New return to vendor'}
+        backLabel={t('common.returnsToVendors')}
+        title={
+          ret
+            ? t('purchaseReturns.doc.return', { number: docNo(ret.number) })
+            : t('purchaseReturns.doc.newReturnToVendor')
+        }
         status={ret?.status}
       />
       {purchase && (
         <p className="sub">
-          Returning goods from purchase{' '}
+          {t('purchaseReturns.doc.returningGoodsFromPurchase')}{' '}
           <a className="link" href={`/purchases/${purchase.id}`}>
             {docNo(purchase.number)}
           </a>
@@ -214,7 +218,7 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
       <Alerts error={act.error || vendors.error || stores.error || itemsError} notice={act.notice} />
       <div className="card stack">
         <div className="row">
-          <Field label="Vendor">
+          <Field label={t('common.vendor')}>
             <select
               className="in"
               required
@@ -222,7 +226,7 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
               value={vendorId}
               onChange={(e) => setVendorId(e.target.value)}
             >
-              <option value="">Choose vendor…</option>
+              <option value="">{t('common.chooseVendor')}</option>
               {vendors.rows.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
@@ -230,9 +234,9 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
               ))}
             </select>
           </Field>
-          <Field label="From store">
+          <Field label={t('common.fromStore')}>
             <select className="in" required value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Choose store…</option>
+              <option value="">{t('common.chooseStore')}</option>
               {stores.rows.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -240,21 +244,21 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
               ))}
             </select>
           </Field>
-          <Field label="Date" grow={false} width={160}>
-            <DateInput label="Date" required value={date} onChange={setDate} />
+          <Field label={t('common.date')} grow={false} width={160}>
+            <DateInput label={t('common.date')} required value={date} onChange={setDate} />
           </Field>
         </div>
       </div>
       <div className="card stack">
-        <h2 className="h">Items returned</h2>
+        <h2 className="h">{t('purchaseReturns.doc.itemsReturned')}</h2>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Item</th>
-                <th>Batch</th>
-                <th className="num">Quantity</th>
-                <th className="num">Credit (ETB, blank = default)</th>
+                <th>{t('common.item')}</th>
+                <th>{t('common.batch')}</th>
+                <th className="num">{t('common.quantity')}</th>
+                <th className="num">{t('purchaseReturns.doc.creditEtbBlankDefault')}</th>
                 <th />
               </tr>
             </thead>
@@ -266,7 +270,7 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
                       items={items}
                       value={l.itemId}
                       current={l.current}
-                      label={`Item, line ${i + 1}`}
+                      label={t('common.itemLine', { v: i + 1 })}
                       onChange={(itemId) =>
                         setLines(setAt(lines, i, { itemId, batchId: '', purchaseLineId: null }))
                       }
@@ -278,8 +282,8 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
                       storeId={storeId}
                       value={l.batchId}
                       current={l.currentBatch}
-                      label={`Batch, line ${i + 1}`}
-                      emptyLabel="Choose batch…"
+                      label={t('purchaseReturns.doc.batchLine', { v: i + 1 })}
+                      emptyLabel={t('purchaseReturns.doc.chooseBatch')}
                       required={!l.purchaseLineId}
                       onChange={(batchId) => setLines(setAt(lines, i, { batchId }))}
                     />
@@ -287,7 +291,7 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
                   <td style={{ width: 120 }}>
                     <input
                       className="in"
-                      aria-label={`Quantity, line ${i + 1}`}
+                      aria-label={t('common.quantityLine', { v: i + 1 })}
                       inputMode="decimal"
                       required
                       value={l.qty}
@@ -297,7 +301,7 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
                   <td style={{ width: 170 }}>
                     <input
                       className="in"
-                      aria-label={`Credit, line ${i + 1}`}
+                      aria-label={t('purchaseReturns.doc.creditLine', { v: i + 1 })}
                       inputMode="decimal"
                       value={l.creditAmount}
                       onChange={(e) => setLines(setAt(lines, i, { creditAmount: e.target.value }))}
@@ -310,7 +314,7 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
                         className="btn small"
                         onClick={() => setLines(removeAt(lines, i))}
                       >
-                        Remove
+                        {t('common.remove')}
                       </button>
                     )}
                   </td>
@@ -321,23 +325,23 @@ function ReturnForm({ ret, onSaved }: { ret: Return | null; onSaved(r: Return): 
         </div>
         <div>
           <button type="button" className="btn small" onClick={() => setLines([...lines, blank()])}>
-            Add line
+            {t('common.addLine')}
           </button>
         </div>
-        <Field label="Note">
+        <Field label={t('common.note')}>
           <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
       <div className="row">
         <button type="button" className="btn primary" disabled={act.busy} onClick={() => void post()}>
-          Post return
+          {t('purchaseReturns.doc.postReturn')}
         </button>
         <button className="btn" disabled={act.busy}>
-          Save draft
+          {t('common.saveDraft')}
         </button>
         {ret && (
           <button type="button" className="btn" disabled={act.busy} onClick={() => void discard()}>
-            Discard draft
+            {t('common.discardDraft')}
           </button>
         )}
       </div>
@@ -352,15 +356,15 @@ function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void })
     <div className="stack">
       <DocHead
         back="/purchase-returns"
-        backLabel="Returns to vendors"
-        title={`Return ${docNo(r.number)}`}
+        backLabel={t('common.returnsToVendors')}
+        title={t('purchaseReturns.doc.return', { number: docNo(r.number) })}
         status={r.status}
       >
         {r.status === 'posted' && can('purchases.cancel') && (
           <CancelPosted
             url={`/api/purchase-returns/${r.id}/cancel`}
-            label="Cancel return"
-            explain="The goods go back into stock in their original batches (dated today) and the return keeps its number."
+            label={t('purchaseReturns.doc.cancelReturn')}
+            explain={t('purchaseReturns.doc.theGoodsGoBackInto')}
             onDone={(b) => onChanged((b as { purchaseReturn: Return }).purchaseReturn)}
           />
         )}
@@ -368,16 +372,18 @@ function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void })
       <CancelledNote c={r.cancellation} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {r.vendor.name} · from {r.store.name} · <DateText value={r.returnDate} />
+          {t('purchaseReturns.doc.from', { name: r.vendor.name, name2: r.store.name })}{' '}
+          <DateText value={r.returnDate} />
           {r.purchase && (
             <>
-              {' · purchase '}
+              {' '}
+              {t('purchaseReturns.doc.purchase')}{' '}
               <a className="link" href={`/purchases/${r.purchase.id}`}>
                 {docNo(r.purchase.number)}
               </a>
             </>
           )}
-          {r.creditTotal && ` · credit ETB ${fmtMoney(r.creditTotal)}`}
+          {r.creditTotal && t('purchaseReturns.doc.creditEtb', { creditTotal: fmtMoney(r.creditTotal) })}
         </p>
         {r.note && <p className="muted">{r.note}</p>}
       </div>
@@ -385,12 +391,12 @@ function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void })
         <table className="tbl">
           <thead>
             <tr>
-              <th>Item</th>
-              <th>Batch</th>
-              <th className="num">Quantity</th>
-              {cost && <th className="num">Cost each (ETB)</th>}
-              <th className="num">Credit (ETB)</th>
-              {r.taxLines.length > 0 && <th className="num">VAT (ETB)</th>}
+              <th>{t('common.item')}</th>
+              <th>{t('common.batch')}</th>
+              <th className="num">{t('common.quantity')}</th>
+              {cost && <th className="num">{t('common.costEachEtb')}</th>}
+              <th className="num">{t('common.creditEtb')}</th>
+              {r.taxLines.length > 0 && <th className="num">{t('purchaseReturns.doc.vatEtb')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -402,7 +408,9 @@ function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void })
                 <td>{l.batch.batchNo}</td>
                 <td className="num">{l.qty}</td>
                 {cost && <td className="num">{l.unitCost}</td>}
-                <td className="num">{l.creditAmount ? fmtMoney(l.creditAmount) : 'Default'}</td>
+                <td className="num">
+                  {l.creditAmount ? fmtMoney(l.creditAmount) : t('purchaseReturns.doc.default')}
+                </td>
                 {r.taxLines.length > 0 && <td className="num">{fmtMoney(l.taxAmount)}</td>}
               </tr>
             ))}
@@ -411,26 +419,30 @@ function ReturnView({ r, onChanged }: { r: Return; onChanged(r: Return): void })
       </div>
       {r.taxLines.length > 0 && (
         <div className="card tbl-wrap">
-          <table className="tbl" aria-label="Credit with VAT">
+          <table className="tbl" aria-label={t('purchaseReturns.doc.creditWithVat')}>
             <tbody>
               <tr>
-                <td>Goods credit</td>
-                <td className="num">ETB {fmtMoney(r.subtotal)}</td>
+                <td>{t('purchaseReturns.doc.goodsCredit')}</td>
+                <td className="num">{t('purchaseReturns.doc.etb', { subtotal: fmtMoney(r.subtotal) })}</td>
               </tr>
-              {r.taxLines.map((t) => (
-                <tr key={`${t.kind}${t.ratePct}`}>
+              {r.taxLines.map((tl) => (
+                <tr key={`${tl.kind}${tl.ratePct}`}>
                   <td>
-                    {t.kind.toUpperCase()} {fmtDec(t.ratePct)}% on {fmtMoney(t.base)} (as on the purchase)
+                    {t('purchaseReturns.doc.onAsOnThePurchase', {
+                      kind: tl.kind.toUpperCase(),
+                      ratePct: fmtDec(tl.ratePct),
+                      base: fmtMoney(tl.base),
+                    })}
                   </td>
-                  <td className="num">ETB {fmtMoney(t.tax)}</td>
+                  <td className="num">{t('purchaseReturns.doc.etb2', { tax: fmtMoney(tl.tax) })}</td>
                 </tr>
               ))}
               <tr>
                 <td>
-                  <strong>Credit from vendor</strong>
+                  <strong>{t('purchaseReturns.doc.creditFromVendor')}</strong>
                 </td>
                 <td className="num">
-                  <strong>ETB {fmtMoney(r.creditTotal ?? '0')}</strong>
+                  <strong>{t('common.etb', { v: fmtMoney(r.creditTotal ?? '0') })}</strong>
                 </td>
               </tr>
             </tbody>

@@ -6,6 +6,7 @@ import { NoAccess } from '@/components/NoAccess';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, useAction } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 interface Store {
   id: string;
@@ -35,7 +36,7 @@ export default function StoresPage() {
   if (!seeStores && !seeUnits) return <NoAccess />;
   return (
     <>
-      <h1>Stores and units</h1>
+      <h1>{t('common.storesAndUnits')}</h1>
       <Alerts error={act.error} notice={act.notice} />
       {seeStores && <Stores run={act.run} setError={act.setError} />}
       {seeUnits && <Units run={act.run} setError={act.setError} />}
@@ -86,16 +87,16 @@ function Stores({ run, setError }: { run: Run; setError(s: string): void }) {
       <div className="card stack">
         <div className="head">
           <h2 className="h" style={{ margin: 0 }}>
-            Stores
+            {t('stores.list.stores')}
           </h2>
           <div className="row" style={{ alignItems: 'center' }}>
             <label className="check">
               <input type="checkbox" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />
-              Show inactive
+              {t('common.showInactive')}
             </label>
             {manage && (
               <button className="btn primary" onClick={() => setEditing('new')}>
-                New store
+                {t('stores.list.newStore')}
               </button>
             )}
           </div>
@@ -104,10 +105,10 @@ function Stores({ run, setError }: { run: Run; setError(s: string): void }) {
           <table className="tbl">
             <thead>
               <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Location</th>
-                <th>Responsible</th>
+                <th>{t('stores.list.code')}</th>
+                <th>{t('common.name')}</th>
+                <th>{t('stores.list.location')}</th>
+                <th>{t('stores.list.responsible')}</th>
                 {manage && <th />}
               </tr>
             </thead>
@@ -117,14 +118,14 @@ function Stores({ run, setError }: { run: Run; setError(s: string): void }) {
                   <td>{s.code}</td>
                   <td>
                     {s.name}
-                    {!s.isActive && <span className="pill mute"> inactive</span>}
+                    {!s.isActive && <span className="pill mute"> {t('common.inactive')}</span>}
                   </td>
                   <td>{s.location ?? '—'}</td>
                   <td>{s.responsibleUser?.fullName ?? '—'}</td>
                   {manage && (
                     <td>
                       <button className="btn small" onClick={() => setEditing(s)}>
-                        Edit
+                        {t('common.edit')}
                       </button>
                     </td>
                   )}
@@ -133,7 +134,7 @@ function Stores({ run, setError }: { run: Run; setError(s: string): void }) {
               {stores.length === 0 && (
                 <tr>
                   <td colSpan={manage ? 5 : 4} className="muted">
-                    No stores.
+                    {t('stores.list.noStores')}
                   </td>
                 </tr>
               )}
@@ -179,17 +180,20 @@ function StoreForm({
     const ok = store
       ? await run(
           () => api(`/api/stores/${store.id}`, { method: 'PATCH', body }),
-          `Store "${f.name.trim()}" saved.`,
+          t('stores.list.storeSaved', { name: f.name.trim() }),
         )
-      : await run(() => api('/api/stores', { method: 'POST', body }), `Store "${f.name.trim()}" added.`);
+      : await run(
+          () => api('/api/stores', { method: 'POST', body }),
+          t('stores.list.storeAdded', { name: f.name.trim() }),
+        );
     if (ok) await onDone();
   }
 
   return (
     <form className="card stack" onSubmit={submit}>
-      <h2 className="h">{store ? `Edit ${store.name}` : 'New store'}</h2>
+      <h2 className="h">{store ? t('common.edit2', { name: store.name }) : t('stores.list.newStore')}</h2>
       <div className="row">
-        <Field label="Code" grow={false} width={130}>
+        <Field label={t('stores.list.code')} grow={false} width={130}>
           <input
             className="in"
             required
@@ -197,7 +201,7 @@ function StoreForm({
             onChange={(e) => setF({ ...f, code: e.target.value })}
           />
         </Field>
-        <Field label="Name">
+        <Field label={t('common.name')}>
           <input
             className="in"
             required
@@ -205,7 +209,7 @@ function StoreForm({
             onChange={(e) => setF({ ...f, name: e.target.value })}
           />
         </Field>
-        <Field label="Location">
+        <Field label={t('stores.list.location')}>
           <input
             className="in"
             value={f.location}
@@ -214,14 +218,14 @@ function StoreForm({
         </Field>
       </div>
       <div className="row">
-        <Field label="Responsible person" grow={false} width={240}>
+        <Field label={t('stores.list.responsiblePerson')} grow={false} width={240}>
           {users ? (
             <select
               className="in"
               value={f.responsibleUserId}
               onChange={(e) => setF({ ...f, responsibleUserId: e.target.value })}
             >
-              <option value="">Nobody</option>
+              <option value="">{t('stores.list.nobody')}</option>
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.fullName}
@@ -239,14 +243,14 @@ function StoreForm({
               checked={f.isActive}
               onChange={(e) => setF({ ...f, isActive: e.target.checked })}
             />
-            Active
+            {t('common.active')}
           </label>
         )}
       </div>
       <div className="row">
-        <button className="btn primary">{store ? 'Save' : 'Add store'}</button>
+        <button className="btn primary">{store ? t('common.save') : t('stores.list.addStore')}</button>
         <button type="button" className="btn" onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </form>
@@ -274,7 +278,7 @@ function Units({ run, setError }: { run: Run; setError(s: string): void }) {
     if (
       await run(
         () => api('/api/units', { method: 'POST', body: { code, name } }),
-        `Unit ${code.trim()} added.`,
+        t('stores.list.unitAdded', { code: code.trim() }),
       )
     ) {
       setCode('');
@@ -284,7 +288,9 @@ function Units({ run, setError }: { run: Run; setError(s: string): void }) {
   }
 
   async function save(id: string) {
-    if (await run(() => api(`/api/units/${id}`, { method: 'PATCH', body: edit }), 'Unit saved.')) {
+    if (
+      await run(() => api(`/api/units/${id}`, { method: 'PATCH', body: edit }), t('stores.list.unitSaved'))
+    ) {
       setEditId(null);
       await load();
     }
@@ -292,13 +298,13 @@ function Units({ run, setError }: { run: Run; setError(s: string): void }) {
 
   return (
     <div className="card stack">
-      <h2 className="h">Units of measure</h2>
+      <h2 className="h">{t('stores.list.unitsOfMeasure')}</h2>
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Name</th>
+              <th>{t('stores.list.code')}</th>
+              <th>{t('common.name')}</th>
               {manage && <th />}
             </tr>
           </thead>
@@ -309,7 +315,7 @@ function Units({ run, setError }: { run: Run; setError(s: string): void }) {
                   <td>
                     <input
                       className="in sm"
-                      aria-label="Code"
+                      aria-label={t('stores.list.code')}
                       value={edit.code}
                       onChange={(e) => setEdit({ ...edit, code: e.target.value })}
                     />
@@ -317,17 +323,17 @@ function Units({ run, setError }: { run: Run; setError(s: string): void }) {
                   <td>
                     <input
                       className="in sm"
-                      aria-label="Name"
+                      aria-label={t('common.name')}
                       value={edit.name}
                       onChange={(e) => setEdit({ ...edit, name: e.target.value })}
                     />
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button className="btn small primary" onClick={() => void save(u.id)}>
-                      Save
+                      {t('common.save')}
                     </button>{' '}
                     <button className="btn small" onClick={() => setEditId(null)}>
-                      Cancel
+                      {t('common.cancel')}
                     </button>
                   </td>
                 </tr>
@@ -344,7 +350,7 @@ function Units({ run, setError }: { run: Run; setError(s: string): void }) {
                           setEdit({ code: u.code, name: u.name });
                         }}
                       >
-                        Edit
+                        {t('common.edit')}
                       </button>
                     </td>
                   )}
@@ -354,7 +360,7 @@ function Units({ run, setError }: { run: Run; setError(s: string): void }) {
             {units.length === 0 && (
               <tr>
                 <td colSpan={manage ? 3 : 2} className="muted">
-                  No units.
+                  {t('stores.list.noUnits')}
                 </td>
               </tr>
             )}
@@ -363,25 +369,25 @@ function Units({ run, setError }: { run: Run; setError(s: string): void }) {
       </div>
       {manage && (
         <form className="row" onSubmit={add}>
-          <Field label="Code" grow={false} width={130}>
+          <Field label={t('stores.list.code')} grow={false} width={130}>
             <input
               className="in"
               required
-              placeholder="PCS"
+              placeholder={t('stores.list.pcs')}
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
           </Field>
-          <Field label="Name">
+          <Field label={t('common.name')}>
             <input
               className="in"
               required
-              placeholder="Pieces"
+              placeholder={t('stores.list.pieces')}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          <button className="btn">Add unit</button>
+          <button className="btn">{t('stores.list.addUnit')}</button>
         </form>
       )}
     </div>

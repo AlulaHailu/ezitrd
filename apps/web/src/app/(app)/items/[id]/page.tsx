@@ -11,6 +11,7 @@ import { flattenTree, indent, type Attribute, type Category, type CategoryDetail
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, useAction } from '@/lib/ui';
 import { DateInput } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface Unit {
   id: string;
@@ -86,7 +87,7 @@ export default function ItemPage() {
   const [conversions, setConversions] = useState<{ uomId: string; factor: string }[]>([]);
   const [reorder, setReorder] = useState<{ storeId: string; minQty: string; reorderQty: string }[]>([]);
   const [prices, setPrices] = useState<{ groupId: string; price: string }[]>([]);
-  const [title, setTitle] = useState('New item');
+  const [title, setTitle] = useState(t('items.doc.newItem'));
   const [loaded, setLoaded] = useState(false);
 
   const fill = useCallback((it: ItemView) => {
@@ -194,7 +195,7 @@ export default function ItemPage() {
     } else {
       await act.run(async () => {
         fill((await api<{ item: ItemView }>(`/api/items/${id}`, { method: 'PATCH', body: body() })).item);
-      }, 'Saved.');
+      }, t('items.doc.saved'));
     }
   }
 
@@ -205,22 +206,22 @@ export default function ItemPage() {
   return (
     <>
       <div className="crumbs">
-        <a href="/items">Items</a> › {title}
+        <a href="/items">{t('common.items2')}</a> › {title}
       </div>
       <h1>{title}</h1>
       <Alerts error={act.error} notice={act.notice} />
       {!loaded ? (
-        <div className="muted">Loading…</div>
+        <div className="muted">{t('common.loading')}</div>
       ) : (
         <form onSubmit={save}>
           <fieldset className="stack" disabled={!manage || act.busy}>
             <div className="card stack">
-              <h2 className="h">Item</h2>
+              <h2 className="h">{t('common.item')}</h2>
               <div className="row">
-                <Field label="SKU" grow={false} width={160}>
+                <Field label={t('items.doc.sku')} grow={false} width={160}>
                   <input className="in" required value={f.sku} onChange={(e) => set('sku', e.target.value)} />
                 </Field>
-                <Field label="Name">
+                <Field label={t('common.name')}>
                   <input
                     className="in"
                     required
@@ -230,14 +231,14 @@ export default function ItemPage() {
                 </Field>
               </div>
               <div className="row">
-                <Field label="Category">
+                <Field label={t('items.doc.category')}>
                   <select
                     className="in"
                     required
                     value={f.categoryId}
                     onChange={(e) => void changeCategory(e.target.value)}
                   >
-                    <option value="">Choose…</option>
+                    <option value="">{t('items.doc.choose')}</option>
                     {tree.map(({ cat, depth }) => (
                       <option key={cat.id} value={cat.id} disabled={!cat.isActive && cat.id !== f.categoryId}>
                         {indent(cat.name, depth)}
@@ -245,7 +246,7 @@ export default function ItemPage() {
                     ))}
                   </select>
                 </Field>
-                <Field label="Base unit" grow={false} width={140}>
+                <Field label={t('items.doc.baseUnit')} grow={false} width={140}>
                   <select
                     className="in"
                     required
@@ -259,7 +260,7 @@ export default function ItemPage() {
                     ))}
                   </select>
                 </Field>
-                <Field label="Default sale price (ETB)" grow={false} width={180}>
+                <Field label={t('items.doc.defaultSalePriceEtb')} grow={false} width={180}>
                   <input
                     className="in"
                     inputMode="decimal"
@@ -269,13 +270,13 @@ export default function ItemPage() {
                   />
                 </Field>
                 {taxEnabled && (
-                  <Field label="Tax rate" grow={false} width={180}>
+                  <Field label={t('items.doc.taxRate')} grow={false} width={180}>
                     <select
                       className="in"
                       value={f.taxRateId}
                       onChange={(e) => set('taxRateId', e.target.value)}
                     >
-                      <option value="">None</option>
+                      <option value="">{t('items.doc.none')}</option>
                       {usableRates.map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.name} ({fmtDec(r.ratePct)}%)
@@ -286,7 +287,7 @@ export default function ItemPage() {
                 )}
               </div>
               <div className="row">
-                <Field label="Barcode" grow={false} width={220}>
+                <Field label={t('items.doc.barcode')} grow={false} width={220}>
                   <input className="in" value={f.barcode} onChange={(e) => set('barcode', e.target.value)} />
                 </Field>
                 <label className="check">
@@ -295,10 +296,10 @@ export default function ItemPage() {
                     checked={f.isActive}
                     onChange={(e) => set('isActive', e.target.checked)}
                   />
-                  Active
+                  {t('common.active')}
                 </label>
               </div>
-              <Field label="Description">
+              <Field label={t('items.doc.description')}>
                 <textarea
                   className="in"
                   value={f.description}
@@ -307,8 +308,8 @@ export default function ItemPage() {
               </Field>
               {units.length === 0 && (
                 <p className="muted" style={{ margin: 0 }}>
-                  No units yet. Add units (for example PCS, BOX) on the <a href="/stores">Stores and units</a>{' '}
-                  page.
+                  {t('items.doc.noUnitsYetAddUnits')} <a href="/stores">{t('common.storesAndUnits')}</a>{' '}
+                  {t('items.doc.page')}
                 </p>
               )}
             </div>
@@ -323,13 +324,13 @@ export default function ItemPage() {
             />
 
             <div className="card stack">
-              <h2 className="h">Other units</h2>
+              <h2 className="h">{t('items.doc.otherUnits')}</h2>
               <p className="muted" style={{ margin: 0 }}>
-                For example 1 BOX = 12 PCS. Stock is always kept in the base unit.
+                {t('items.doc.forExample1Box12')}
               </p>
               {conversions.map((c, i) => (
                 <div className="row" key={i}>
-                  <Field label="Unit" grow={false} width={180}>
+                  <Field label={t('items.doc.unit')} grow={false} width={180}>
                     <select
                       className="in"
                       value={c.uomId}
@@ -348,7 +349,7 @@ export default function ItemPage() {
                         ))}
                     </select>
                   </Field>
-                  <Field label={`Base units in one`} grow={false} width={160}>
+                  <Field label={t('items.doc.baseUnitsInOne')} grow={false} width={160}>
                     <input
                       className="in"
                       inputMode="decimal"
@@ -366,7 +367,7 @@ export default function ItemPage() {
                     className="btn"
                     onClick={() => setConversions(conversions.filter((_, j) => j !== i))}
                   >
-                    Remove
+                    {t('common.remove')}
                   </button>
                 </div>
               ))}
@@ -382,20 +383,20 @@ export default function ItemPage() {
                     ])
                   }
                 >
-                  Add unit
+                  {t('items.doc.addUnit')}
                 </button>
               </div>
             </div>
 
             {stores !== null && (
               <div className="card stack">
-                <h2 className="h">Reorder level per store</h2>
+                <h2 className="h">{t('items.doc.reorderLevelPerStore')}</h2>
                 <p className="muted" style={{ margin: 0 }}>
-                  The dashboard warns when stock in a store falls to the minimum (in base units).
+                  {t('items.doc.theDashboardWarnsWhenStock')}
                 </p>
                 {reorder.map((r, i) => (
                   <div className="row" key={i}>
-                    <Field label="Store">
+                    <Field label={t('common.store')}>
                       <select
                         className="in"
                         value={r.storeId}
@@ -410,7 +411,7 @@ export default function ItemPage() {
                         ))}
                       </select>
                     </Field>
-                    <Field label="Minimum" grow={false} width={130}>
+                    <Field label={t('items.doc.minimum')} grow={false} width={130}>
                       <input
                         className="in"
                         inputMode="decimal"
@@ -421,7 +422,7 @@ export default function ItemPage() {
                         }
                       />
                     </Field>
-                    <Field label="Reorder quantity" grow={false} width={150}>
+                    <Field label={t('items.doc.reorderQuantity')} grow={false} width={150}>
                       <input
                         className="in"
                         inputMode="decimal"
@@ -438,7 +439,7 @@ export default function ItemPage() {
                       className="btn"
                       onClick={() => setReorder(reorder.filter((_, j) => j !== i))}
                     >
-                      Remove
+                      {t('common.remove')}
                     </button>
                   </div>
                 ))}
@@ -459,7 +460,7 @@ export default function ItemPage() {
                       ])
                     }
                   >
-                    Add store
+                    {t('items.doc.addStore')}
                   </button>
                 </div>
               </div>
@@ -467,13 +468,13 @@ export default function ItemPage() {
 
             {groups !== null && (
               <div className="card stack">
-                <h2 className="h">Prices for customer groups</h2>
+                <h2 className="h">{t('items.doc.pricesForCustomerGroups')}</h2>
                 <p className="muted" style={{ margin: 0 }}>
-                  A fixed price for a group replaces the default price and the group discount.
+                  {t('items.doc.aFixedPriceForA')}
                 </p>
                 {prices.map((p, i) => (
                   <div className="row" key={i}>
-                    <Field label="Group">
+                    <Field label={t('items.doc.group')}>
                       <select
                         className="in"
                         value={p.groupId}
@@ -488,7 +489,7 @@ export default function ItemPage() {
                         ))}
                       </select>
                     </Field>
-                    <Field label="Price (ETB)" grow={false} width={160}>
+                    <Field label={t('common.priceEtb')} grow={false} width={160}>
                       <input
                         className="in"
                         inputMode="decimal"
@@ -504,7 +505,7 @@ export default function ItemPage() {
                       className="btn"
                       onClick={() => setPrices(prices.filter((_, j) => j !== i))}
                     >
-                      Remove
+                      {t('common.remove')}
                     </button>
                   </div>
                 ))}
@@ -524,7 +525,7 @@ export default function ItemPage() {
                       ])
                     }
                   >
-                    Add group price
+                    {t('items.doc.addGroupPrice')}
                   </button>
                 </div>
               </div>
@@ -532,9 +533,11 @@ export default function ItemPage() {
 
             {manage && (
               <div className="row">
-                <button className="btn primary">{isNew ? 'Create item' : 'Save'}</button>
+                <button className="btn primary">
+                  {isNew ? t('items.doc.createItem') : t('common.save')}
+                </button>
                 <a className="btn" href="/items">
-                  Cancel
+                  {t('common.cancel')}
                 </a>
               </div>
             )}
@@ -557,19 +560,19 @@ function AttributesCard({
   const set = onChange;
   return (
     <div className="card stack">
-      <h2 className="h">Attributes</h2>
+      <h2 className="h">{t('items.doc.attributes')}</h2>
       {defs.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
-          The chosen category has no attributes.
+          {t('items.doc.theChosenCategoryHasNo')}
         </p>
       ) : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Attribute</th>
-                <th>Value</th>
-                <th>Defined in</th>
+                <th>{t('items.doc.attribute')}</th>
+                <th>{t('items.doc.value')}</th>
+                <th>{t('items.doc.definedIn')}</th>
               </tr>
             </thead>
             <tbody>
@@ -580,7 +583,7 @@ function AttributesCard({
                   <tr key={d.id}>
                     <td>
                       {d.name}
-                      {d.isRequired && <span aria-label="required"> *</span>}
+                      {d.isRequired && <span aria-label={t('items.doc.required')}> *</span>}
                     </td>
                     <td style={{ minWidth: 220 }}>
                       {d.dataType === 'boolean' ? (
@@ -591,8 +594,8 @@ function AttributesCard({
                           onChange={(e) => set(d.id, e.target.value === '' ? null : e.target.value === 'yes')}
                         >
                           <option value="">—</option>
-                          <option value="yes">Yes</option>
-                          <option value="no">No</option>
+                          <option value="yes">{t('common.yes')}</option>
+                          <option value="no">{t('common.no')}</option>
                         </select>
                       ) : d.dataType === 'select' ? (
                         <select

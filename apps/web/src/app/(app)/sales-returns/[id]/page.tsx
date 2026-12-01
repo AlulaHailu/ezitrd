@@ -21,6 +21,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface Return {
   id: string;
@@ -78,7 +79,7 @@ export default function SalesReturnPage({ params }: { params: Promise<{ id: stri
   );
   if (!can('sales.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!isNew && !doc) return <div className="muted">Loading…</div>;
+  if (!isNew && !doc) return <div className="muted">{t('common.loading')}</div>;
   if (isNew && !create) return <NoAccess />;
   const showForm = create && (doc ? doc.status === 'draft' : isNew);
   return showForm ? <ReturnForm ret={doc} onDone={setDoc} /> : <ReturnView r={doc!} />;
@@ -116,7 +117,7 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
     if (ret) return;
     const sid = new URLSearchParams(window.location.search).get('saleId');
     if (!sid) {
-      setError('Open the sale and choose “Return goods”.');
+      setError(t('salesReturns.doc.openTheSaleAndChoose'));
       return;
     }
     api<{ sale: SaleForReturn }>(`/api/sales/${sid}`)
@@ -180,8 +181,8 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
     e.preventDefault();
     void run(async () => {
       const r = await saveDraft();
-      if (!ret) finish(r, 'Draft saved.');
-      else setNotice('Draft saved.');
+      if (!ret) finish(r, t('common.draftSaved'));
+      else setNotice(t('common.draftSaved'));
     });
   };
   const post = () =>
@@ -190,19 +191,25 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
       try {
         const p = (await api<{ salesReturn: Return }>(`/api/sales-returns/${r.id}/post`, { method: 'POST' }))
           .salesReturn;
-        finish(p, `Return ${p.number} posted. The customer is credited ETB ${fmtMoney(p.creditTotal)}.`);
+        finish(
+          p,
+          t('salesReturns.doc.returnPostedTheCustomerIs', {
+            number: p.number,
+            creditTotal: fmtMoney(p.creditTotal),
+          }),
+        );
       } catch (e) {
         if (ret) throw e; // the draft is saved; the refusal shows on it
         finish(r, errorText(e), 'error');
       }
     });
   async function discard() {
-    if (!ret || !(await ask(DISCARD_DRAFT))) return;
+    if (!ret || !(await ask(DISCARD_DRAFT()))) return;
     void run(async () =>
       finish(
         (await api<{ salesReturn: Return }>(`/api/sales-returns/${ret.id}/discard`, { method: 'POST' }))
           .salesReturn,
-        'Draft discarded.',
+        t('common.draftDiscarded'),
       ),
     );
   }
@@ -213,13 +220,17 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
       <DocHead
         quiet={busy}
         back="/sales-returns"
-        backLabel="Customer returns"
-        title={ret ? `Return ${docNo(ret.number)}` : 'New customer return'}
+        backLabel={t('common.customerReturns')}
+        title={
+          ret
+            ? t('salesReturns.doc.return', { number: docNo(ret.number) })
+            : t('salesReturns.doc.newCustomerReturn')
+        }
         status={ret?.status}
       />
       {sale && (
         <p className="sub">
-          {sale.customer.name} · returning goods from sale{' '}
+          {t('salesReturns.doc.returningGoodsFromSale', { name: sale.customer.name })}{' '}
           <a className="link" href={`/sales/${sale.id}`}>
             {docNo(sale.number)}
           </a>
@@ -228,9 +239,9 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
       <Alerts error={error || stores.error} notice={notice} />
       <div className="card stack">
         <div className="row">
-          <Field label="Back into store">
+          <Field label={t('salesReturns.doc.backIntoStore')}>
             <select className="in" required value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Choose store…</option>
+              <option value="">{t('common.chooseStore')}</option>
               {stores.rows.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -238,22 +249,22 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
               ))}
             </select>
           </Field>
-          <Field label="Date" grow={false} width={160}>
-            <DateInput label="Date" required value={date} onChange={setDate} />
+          <Field label={t('common.date')} grow={false} width={160}>
+            <DateInput label={t('common.date')} required value={date} onChange={setDate} />
           </Field>
         </div>
       </div>
       <div className="card stack">
-        <h2 className="h">Items returned (leave empty for items not returned)</h2>
+        <h2 className="h">{t('salesReturns.doc.itemsReturnedLeaveEmptyFor')}</h2>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Item</th>
-                <th className="num">Sold</th>
-                <th className="num">Price (ETB)</th>
-                <th className="num">Quantity returned</th>
-                <th>Condition</th>
+                <th>{t('common.item')}</th>
+                <th className="num">{t('salesReturns.doc.sold')}</th>
+                <th className="num">{t('common.priceEtb')}</th>
+                <th className="num">{t('salesReturns.doc.quantityReturned')}</th>
+                <th>{t('salesReturns.doc.condition')}</th>
               </tr>
             </thead>
             <tbody>
@@ -265,14 +276,16 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
                   <td className="num">
                     {l.sold}
                     {l.returnable && l.returnable !== l.sold && (
-                      <div className="muted">{l.returnable} can still be returned</div>
+                      <div className="muted">
+                        {t('salesReturns.doc.canStillBeReturned', { returnable: l.returnable })}
+                      </div>
                     )}
                   </td>
                   <td className="num">{fmtMoney(l.price)}</td>
                   <td style={{ width: 140 }}>
                     <input
                       className="in"
-                      aria-label={`Quantity returned, ${l.item.sku}`}
+                      aria-label={t('salesReturns.doc.quantityReturned2', { sku: l.item.sku })}
                       inputMode="decimal"
                       value={l.qty}
                       placeholder="0"
@@ -282,12 +295,12 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
                   <td style={{ width: 210 }}>
                     <select
                       className="in"
-                      aria-label={`Condition, ${l.item.sku}`}
+                      aria-label={t('salesReturns.doc.condition2', { sku: l.item.sku })}
                       value={l.restock ? 'restock' : 'damaged'}
                       onChange={(e) => setLines(setAt(lines, i, { restock: e.target.value === 'restock' }))}
                     >
-                      <option value="restock">Back on the shelf</option>
-                      <option value="damaged">Damaged (no stock back)</option>
+                      <option value="restock">{t('salesReturns.doc.backOnTheShelf')}</option>
+                      <option value="damaged">{t('salesReturns.doc.damagedNoStockBack')}</option>
                     </select>
                   </td>
                 </tr>
@@ -295,20 +308,20 @@ function ReturnForm({ ret, onDone }: { ret: Return | null; onDone(r: Return): vo
             </tbody>
           </table>
         </div>
-        <Field label="Note">
+        <Field label={t('common.note')}>
           <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
       <div className="row">
         <button type="button" className="btn primary" disabled={disabled} onClick={() => void post()}>
-          Post return
+          {t('salesReturns.doc.postReturn')}
         </button>
         <button className="btn" disabled={disabled}>
-          Save draft
+          {t('common.saveDraft')}
         </button>
         {ret && (
           <button type="button" className="btn" disabled={busy} onClick={() => discard()}>
-            Discard draft
+            {t('common.discardDraft')}
           </button>
         )}
       </div>
@@ -321,16 +334,18 @@ function ReturnView({ r }: { r: Return }) {
     <div className="stack">
       <DocHead
         back="/sales-returns"
-        backLabel="Customer returns"
-        title={`Return ${docNo(r.number)}`}
+        backLabel={t('common.customerReturns')}
+        title={t('salesReturns.doc.return', { number: docNo(r.number) })}
         status={r.status}
       />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {r.customer.name} · into {r.store.name} · <DateText value={r.returnDate} />
+          {t('salesReturns.doc.into', { name: r.customer.name, name2: r.store.name })}{' '}
+          <DateText value={r.returnDate} />
           {r.sale && (
             <>
-              {' · sale '}
+              {' '}
+              {t('salesReturns.doc.sale')}{' '}
               <a className="link" href={`/sales/${r.sale.id}`}>
                 {docNo(r.sale.number)}
               </a>
@@ -343,11 +358,11 @@ function ReturnView({ r }: { r: Return }) {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="num">Quantity</th>
-              <th>Condition</th>
-              <th className="num">Price (ETB)</th>
-              <th className="num">Credit (ETB)</th>
+              <th>{t('common.item')}</th>
+              <th className="num">{t('common.quantity')}</th>
+              <th>{t('salesReturns.doc.condition')}</th>
+              <th className="num">{t('common.priceEtb')}</th>
+              <th className="num">{t('common.creditEtb')}</th>
             </tr>
           </thead>
           <tbody>
@@ -357,7 +372,7 @@ function ReturnView({ r }: { r: Return }) {
                   {l.item.sku} — {l.item.name}
                 </td>
                 <td className="num">{l.qty}</td>
-                <td>{l.restock ? 'Back on the shelf' : 'Damaged'}</td>
+                <td>{l.restock ? t('salesReturns.doc.backOnTheShelf') : t('salesReturns.doc.damaged')}</td>
                 <td className="num">{fmtMoney(l.unitPrice)}</td>
                 <td className="num">{fmtMoney(l.lineTotal)}</td>
               </tr>
@@ -368,9 +383,13 @@ function ReturnView({ r }: { r: Return }) {
       {r.status === 'posted' && (
         <div className="card">
           <p style={{ margin: 0 }}>
-            Credit ETB <strong>{fmtMoney(r.creditTotal)}</strong>
-            {r.taxTotal !== '0.00' && ` (tax included: ETB ${fmtMoney(r.taxTotal)})`} · settled on the sale
-            ETB {fmtMoney(r.appliedTotal)} · on account ETB {fmtMoney(r.onAccount)}
+            {t('salesReturns.doc.creditEtb')} <strong>{fmtMoney(r.creditTotal)}</strong>
+            {r.taxTotal !== '0.00' &&
+              t('salesReturns.doc.taxIncludedEtb', { taxTotal: fmtMoney(r.taxTotal) })}
+            {t('salesReturns.doc.settledOnTheSaleEtb', {
+              appliedTotal: fmtMoney(r.appliedTotal),
+              onAccount: fmtMoney(r.onAccount),
+            })}
           </p>
         </div>
       )}

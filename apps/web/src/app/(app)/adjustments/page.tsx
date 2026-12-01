@@ -4,6 +4,7 @@ import { DocListPage, type Named } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { REASONS } from './reasons';
 import { DateText } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface Row {
   id: string;
@@ -19,20 +20,20 @@ export default function AdjustmentsPage() {
   const { can } = useSession();
   return (
     <DocListPage<Row>
-      title="Stock adjustments"
+      title={t('adjustments.list.stockAdjustments')}
       permission={can('stock.view')}
       createPermission={can('stock.adjust')}
       base="/adjustments"
       api="/api/adjustments"
       pick={(b) => (b as { adjustments: Row[] }).adjustments}
       statuses={['draft', 'posted', 'cancelled']}
-      newLabel="New adjustment"
-      searchHint="Search by number or store"
+      newLabel={t('adjustments.list.newAdjustment')}
+      searchHint={t('adjustments.list.searchByNumberOrStore')}
       columns={[
-        { label: 'Date', render: (r) => <DateText value={r.adjustmentDate} /> },
-        { label: 'Store', render: (r) => r.store.name },
-        { label: 'Reason', render: (r) => REASONS[r.reason] ?? r.reason },
-        { label: 'Lines', num: true, render: (r) => r.lineCount },
+        { label: t('common.date'), render: (r) => <DateText value={r.adjustmentDate} /> },
+        { label: t('common.store'), render: (r) => r.store.name },
+        { label: t('adjustments.list.reason'), render: (r) => REASONS[r.reason] ?? r.reason },
+        { label: t('adjustments.list.lines'), num: true, render: (r) => r.lineCount },
       ]}
     />
   );

@@ -34,6 +34,7 @@ import { Alerts, errorText, Field, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 import { WithholdingCard, type WithholdingInfo } from '@/lib/withholding';
 import { DISCARD_DRAFT, useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface SaleLine {
   id: string;
@@ -114,7 +115,7 @@ export default function SalePage({ params }: { params: Promise<{ id: string }> }
   );
   if (!can('sales.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!isNew && !doc) return <div className="muted">Loading…</div>;
+  if (!isNew && !doc) return <div className="muted">{t('common.loading')}</div>;
   if (isNew && !create) return <NoAccess />;
   const showForm = create && (doc ? doc.status === 'draft' : isNew);
   return showForm ? (
@@ -185,12 +186,12 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
   }, [seeStock, storeId, itemKey]);
   /** Quantity asked for an item over all lines, or null while a quantity is not a number yet. */
   function asked(itemId: string) {
-    let t = dec('0');
+    let total = dec('0');
     for (const l of lines.filter((x) => x.itemId === itemId)) {
       if (!/^\d+(\.\d+)?$/.test(l.qty.trim())) return null;
-      t = t.plus(l.qty.trim());
+      total = total.plus(l.qty.trim());
     }
-    return t;
+    return total;
   }
 
   // Lines without their own price take the customer's price (always, for users who may not change it).
@@ -274,8 +275,8 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
     e.preventDefault();
     void run(async () => {
       const s = await saveDraft();
-      if (!sale) finish(s, 'notice', 'Draft saved.');
-      else setNotice('Draft saved.');
+      if (!sale) finish(s, 'notice', t('common.draftSaved'));
+      else setNotice(t('common.draftSaved'));
     });
   };
 
@@ -294,7 +295,7 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
           body: { payment: payment(), confirmOverLimit },
         });
         setCredit(null);
-        finish(r.sale, 'notice', `Sale ${r.sale.number} posted.`);
+        finish(r.sale, 'notice', t('sales.doc.salePosted', { number: r.sale.number }));
       } catch (e) {
         if (e instanceof ApiError && e.code === 'CREDIT_LIMIT') return setCredit(e.details as CreditDetails);
         throw e;
@@ -303,10 +304,10 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
   }
 
   async function discard() {
-    if (!saved || !(await ask(DISCARD_DRAFT))) return;
+    if (!saved || !(await ask(DISCARD_DRAFT()))) return;
     void run(async () => {
       const r = await api<{ sale: Sale }>(`/api/sales/${saved.id}/discard`, { method: 'POST' });
-      finish(r.sale, 'notice', 'Draft discarded.');
+      finish(r.sale, 'notice', t('common.draftDiscarded'));
     });
   }
 
@@ -316,40 +317,42 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
       <DocHead
         quiet={busy}
         back="/sales"
-        backLabel="Sales"
-        title={saved ? `Sale ${docNo(saved.number)}` : 'New sale'}
+        backLabel={t('common.sales')}
+        title={saved ? t('sales.doc.sale', { number: docNo(saved.number) }) : t('sales.doc.newSale')}
         status={saved?.status}
       />
       <Alerts error={error || customers.error || stores.error || itemsError} notice={notice} />
       {credit && (
-        <div className="card stack" role="dialog" aria-label="Credit limit">
-          <strong>This sale takes the customer over the credit limit.</strong>
+        <div className="card stack" role="dialog" aria-label={t('sales.doc.creditLimit')}>
+          <strong>{t('sales.doc.thisSaleTakesTheCustomer')}</strong>
           <p style={{ margin: 0 }}>
-            Credit limit ETB {fmtMoney(credit.limit)} · owed now ETB {fmtMoney(credit.balance)} · this sale
-            adds ETB {fmtMoney(credit.unpaid)}.
+            {t('sales.doc.creditLimitEtbOwedNow', {
+              limit: fmtMoney(credit.limit),
+              balance: fmtMoney(credit.balance),
+              unpaid: fmtMoney(credit.unpaid),
+            })}
           </p>
           {credit.canOverride ? (
             <div className="row">
               <button type="button" className="btn primary" disabled={busy} onClick={() => void post(true)}>
-                {credit.mode === 'block' ? 'Override and post' : 'Post anyway'}
+                {credit.mode === 'block' ? t('sales.doc.overrideAndPost') : t('sales.doc.postAnyway')}
               </button>
               <button type="button" className="btn" disabled={busy} onClick={() => setCredit(null)}>
-                Do not post
+                {t('sales.doc.doNotPost')}
               </button>
             </div>
           ) : (
             <p className="muted" style={{ margin: 0 }}>
-              Credit sales over the limit are blocked. The draft is saved; ask a manager to post it, or take a
-              payment now.
+              {t('sales.doc.creditSalesOverTheLimit')}
             </p>
           )}
         </div>
       )}
       <div className="card stack">
         <div className="row">
-          <Field label="Customer" required>
+          <Field label={t('common.customer')} required>
             <select className="in" required value={customerId} onChange={(e) => pickCustomer(e.target.value)}>
-              <option value="">Choose customer…</option>
+              <option value="">{t('sales.doc.chooseCustomer')}</option>
               {customers.rows.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -357,9 +360,9 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
               ))}
             </select>
           </Field>
-          <Field label="From store" required>
+          <Field label={t('common.fromStore')} required>
             <select className="in" required value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Choose store…</option>
+              <option value="">{t('common.chooseStore')}</option>
               {stores.rows.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -367,41 +370,41 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
               ))}
             </select>
           </Field>
-          <Field label="Date" grow={false} width={160} required>
-            <DateInput label="Date" required value={date} onChange={setDate} />
+          <Field label={t('common.date')} grow={false} width={160} required>
+            <DateInput label={t('common.date')} required value={date} onChange={setDate} />
           </Field>
         </div>
         <div className="row">
-          <Field label="Payment" grow={false} width={160} required>
+          <Field label={t('common.payment')} grow={false} width={160} required>
             <select
               className="in"
-              aria-label="Payment type"
+              aria-label={t('sales.doc.paymentType')}
               value={paymentType}
               onChange={(e) => setPaymentType(e.target.value as 'cash' | 'credit')}
             >
-              <option value="cash">Cash</option>
-              <option value="credit">Credit</option>
+              <option value="cash">{t('common.cash')}</option>
+              <option value="credit">{t('sales.doc.credit')}</option>
             </select>
           </Field>
           {paymentType === 'credit' && (
-            <Field label="Due date (blank = customer terms)" grow={false} width={240}>
-              <DateInput label="Due date" value={dueDate} onChange={setDueDate} />
+            <Field label={t('sales.doc.dueDateBlankCustomerTerms')} grow={false} width={240}>
+              <DateInput label={t('sales.doc.dueDate')} value={dueDate} onChange={setDueDate} />
             </Field>
           )}
         </div>
       </div>
       <div className="card stack">
-        <h2 className="h">Items</h2>
+        <h2 className="h">{t('common.items2')}</h2>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Item</th>
-                <th className="num">Quantity</th>
-                <th className="num">Price (ETB)</th>
-                <th className="num">Discount %</th>
-                {tax.taxEnabled && <th>Tax</th>}
-                <th className="num">Total (ETB)</th>
+                <th>{t('common.item')}</th>
+                <th className="num">{t('common.quantity')}</th>
+                <th className="num">{t('common.priceEtb')}</th>
+                <th className="num">{t('common.discount')}</th>
+                {tax.taxEnabled && <th>{t('common.tax')}</th>}
+                <th className="num">{t('common.totalEtb')}</th>
                 <th />
               </tr>
             </thead>
@@ -413,14 +416,14 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
                       items={items}
                       value={l.itemId}
                       current={l.current}
-                      label={`Item, line ${i + 1}`}
+                      label={t('common.itemLine', { v: i + 1 })}
                       onChange={(v) => pickItem(i, v)}
                     />
                   </td>
                   <td style={{ width: 110 }}>
                     <input
                       className="in"
-                      aria-label={`Quantity, line ${i + 1}`}
+                      aria-label={t('common.quantityLine', { v: i + 1 })}
                       inputMode="decimal"
                       required
                       value={l.qty}
@@ -430,14 +433,14 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
                       <div
                         className={`line-hint${asked(l.itemId)?.greaterThan(avail.get(l.itemId)!) ? ' short' : ''}`}
                       >
-                        Available: {fmtDec(avail.get(l.itemId)!)}
+                        {t('sales.doc.available', { v: fmtDec(avail.get(l.itemId)!) })}
                       </div>
                     )}
                   </td>
                   <td style={{ width: 130 }}>
                     <input
                       className="in"
-                      aria-label={`Price, line ${i + 1}`}
+                      aria-label={t('sales.doc.priceLine', { v: i + 1 })}
                       inputMode="decimal"
                       readOnly={!override}
                       value={l.unitPrice}
@@ -447,7 +450,7 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
                   <td style={{ width: 100 }}>
                     <input
                       className="in"
-                      aria-label={`Discount, line ${i + 1}`}
+                      aria-label={t('sales.doc.discountLine', { v: i + 1 })}
                       inputMode="decimal"
                       readOnly={!override}
                       value={l.discountPct}
@@ -458,11 +461,11 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
                     <td style={{ minWidth: 140 }}>
                       <select
                         className="in"
-                        aria-label={`Tax, line ${i + 1}`}
+                        aria-label={t('sales.doc.taxLine', { v: i + 1 })}
                         value={l.taxRateId}
                         onChange={(e) => setLines(setAt(lines, i, { taxRateId: e.target.value }))}
                       >
-                        <option value="">No tax</option>
+                        <option value="">{t('sales.doc.noTax')}</option>
                         {tax.rates
                           .filter((r) => r.kind !== 'withholding')
                           .map((r) => (
@@ -481,7 +484,7 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
                         className="btn small"
                         onClick={() => setLines(removeAt(lines, i))}
                       >
-                        Remove
+                        {t('common.remove')}
                       </button>
                     )}
                   </td>
@@ -492,29 +495,29 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
         </div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <button type="button" className="btn small" onClick={() => setLines([...lines, blank()])}>
-            Add line
+            {t('common.addLine')}
           </button>
           <span>
-            Total before tax: <strong>ETB {fmtMoney(total)}</strong>
-            {tax.taxEnabled && <span className="muted"> (tax is added when posting)</span>}
+            {t('sales.doc.totalBeforeTax')} <strong>{t('sales.doc.etb', { total: fmtMoney(total) })}</strong>
+            {tax.taxEnabled && <span className="muted"> {t('sales.doc.taxIsAddedWhenPosting')}</span>}
           </span>
         </div>
         {!override && (
           <p className="muted" style={{ margin: 0 }}>
-            Prices and discounts come from the customer and item; you cannot change them.
+            {t('sales.doc.pricesAndDiscountsComeFrom')}
           </p>
         )}
-        <Field label="Note">
+        <Field label={t('common.note')}>
           <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
       <div className="card stack">
         <h2 className="h">
-          {paymentType === 'cash' ? 'Payment (paid in full when posted)' : 'Paid now (optional)'}
+          {paymentType === 'cash' ? t('sales.doc.paymentPaidInFullWhen') : t('sales.doc.paidNowOptional')}
         </h2>
         <div className="row">
           {paymentType === 'credit' && (
-            <Field label="Amount paid now (ETB)" grow={false} width={200}>
+            <Field label={t('sales.doc.amountPaidNowEtb')} grow={false} width={200}>
               <input
                 className="in"
                 inputMode="decimal"
@@ -524,10 +527,10 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
               />
             </Field>
           )}
-          <Field label="Method" grow={false} width={180}>
+          <Field label={t('common.method')} grow={false} width={180}>
             <MethodSelect value={method} onChange={setMethod} />
           </Field>
-          <Field label="Reference (optional)" grow={false} width={220}>
+          <Field label={t('sales.doc.referenceOptional')} grow={false} width={220}>
             <input
               className="in"
               value={reference}
@@ -539,14 +542,14 @@ function SaleForm({ sale, onDone }: { sale: Sale | null; onDone(s: Sale): void }
       </div>
       <div className="row">
         <button type="button" className="btn primary" disabled={busy} onClick={() => void post(false)}>
-          Post sale
+          {t('sales.doc.postSale')}
         </button>
         <button className="btn" disabled={busy}>
-          Save draft
+          {t('common.saveDraft')}
         </button>
         {saved && can('sales.cancel') && (
           <button type="button" className="btn" disabled={busy} onClick={() => discard()}>
-            Discard draft
+            {t('common.discardDraft')}
           </button>
         )}
       </div>
@@ -570,31 +573,37 @@ function SaleView({ s, onChanged }: { s: Sale; onChanged(): void }) {
   const owed = s.outstanding !== '0.00';
   return (
     <div className="stack">
-      <DocHead back="/sales" backLabel="Sales" title={`Sale ${docNo(s.number)}`} status={s.status}>
+      <DocHead
+        back="/sales"
+        backLabel={t('common.sales')}
+        title={t('sales.doc.sale', { number: docNo(s.number) })}
+        status={s.status}
+      >
         {posted && (
           <a className="btn" href={`/sales/${s.id}/print`}>
-            Print invoice
+            {t('sales.doc.printInvoice')}
           </a>
         )}
         {posted && can('returns.create') && (
           <a className="btn" href={`/sales-returns/new?saleId=${s.id}`}>
-            Return goods
+            {t('sales.doc.returnGoods')}
           </a>
         )}
         {posted && owed && can('payments.record') && (
           <a className="btn primary" href={`/payments/new?direction=in&partyId=${s.customer.id}`}>
-            Record payment
+            {t('common.recordPayment')}
           </a>
         )}
       </DocHead>
       <div className="card">
         <p style={{ margin: 0 }}>
-          {s.customer.name} · from {s.store.name} · <DateText value={s.saleDate} /> ·{' '}
-          {s.paymentType === 'cash' ? 'Cash sale' : 'Credit sale'}
+          {t('sales.doc.from', { name: s.customer.name, name2: s.store.name })}{' '}
+          <DateText value={s.saleDate} /> ·{' '}
+          {s.paymentType === 'cash' ? t('sales.doc.cashSale') : t('sales.doc.creditSale')}
           {s.dueDate && (
             <>
-              {' · due '}
-              <DateText value={s.dueDate} />
+              {' '}
+              {t('sales.doc.due')} <DateText value={s.dueDate} />
             </>
           )}
           {posted && (
@@ -610,13 +619,13 @@ function SaleView({ s, onChanged }: { s: Sale; onChanged(): void }) {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="num">Quantity</th>
-              <th className="num">Price (ETB)</th>
-              <th className="num">Discount %</th>
-              {s.taxLines.length > 0 && <th>Tax</th>}
-              <th className="num">Total (ETB)</th>
-              {s.cogsTotal !== undefined && <th className="num">Cost (ETB)</th>}
+              <th>{t('common.item')}</th>
+              <th className="num">{t('common.quantity')}</th>
+              <th className="num">{t('common.priceEtb')}</th>
+              <th className="num">{t('common.discount')}</th>
+              {s.taxLines.length > 0 && <th>{t('common.tax')}</th>}
+              <th className="num">{t('common.totalEtb')}</th>
+              {s.cogsTotal !== undefined && <th className="num">{t('sales.doc.costEtb')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -641,48 +650,61 @@ function SaleView({ s, onChanged }: { s: Sale; onChanged(): void }) {
       <div className="card">
         <table className="tbl" style={{ maxWidth: 420, marginLeft: 'auto' }}>
           <tbody>
-            <Total label="Subtotal" v={s.subtotal} />
-            {s.discountTotal !== '0.00' && <Total label="Discount" v={`-${s.discountTotal}`} />}
-            {s.taxLines.map((t) => (
+            <Total label={t('sales.doc.subtotal')} v={s.subtotal} />
+            {s.discountTotal !== '0.00' && (
+              <Total label={t('sales.doc.discount')} v={`-${s.discountTotal}`} />
+            )}
+            {s.taxLines.map((tl) => (
               <Total
-                key={`${t.kind}${t.ratePct}`}
-                label={`${t.kind.toUpperCase()} ${fmtDec(t.ratePct)}% on ${fmtMoney(t.base)}`}
-                v={t.tax}
+                key={`${tl.kind}${tl.ratePct}`}
+                label={t('common.on', {
+                  kind: tl.kind.toUpperCase(),
+                  ratePct: fmtDec(tl.ratePct),
+                  base: fmtMoney(tl.base),
+                })}
+                v={tl.tax}
               />
             ))}
-            <Total label="Total" v={s.grandTotal} strong />
-            {posted && <Total label="Paid" v={s.paidTotal} />}
+            <Total label={t('common.total')} v={s.grandTotal} strong />
+            {posted && <Total label={t('common.paid')} v={s.paidTotal} />}
             {posted && s.creditedTotal !== '0.00' && (
-              <Total label="Credited by returns" v={s.creditedTotal} />
+              <Total label={t('sales.doc.creditedByReturns')} v={s.creditedTotal} />
             )}
-            {posted && <Total label="Still owed" v={s.outstanding} strong />}
-            {s.cogsTotal !== undefined && posted && <Total label="Cost of goods" v={s.cogsTotal} />}
-            {s.margin && <Total label="Margin" v={s.margin} />}
+            {posted && <Total label={t('sales.doc.stillOwed')} v={s.outstanding} strong />}
+            {s.cogsTotal !== undefined && posted && (
+              <Total label={t('sales.doc.costOfGoods')} v={s.cogsTotal} />
+            )}
+            {s.margin && <Total label={t('sales.doc.margin')} v={s.margin} />}
           </tbody>
         </table>
       </div>
       <WithholdingCard info={s.withholding} direction="in" docId={s.id} onRecorded={onChanged} />
       {(s.payments.length > 0 || s.returns.length > 0) && (
         <div className="card stack">
-          <h2 className="h">Payments and returns</h2>
+          <h2 className="h">{t('sales.doc.paymentsAndReturns')}</h2>
           <ul style={{ margin: 0 }}>
             {s.payments.map((p) => (
               <li key={p.id}>
                 <a className="link" href={`/payments/${p.id}`}>
                   {p.number}
                 </a>{' '}
-                · <DateText value={p.date} /> · {PAYMENT_METHOD_LABEL[p.method] ?? p.method}
-                {p.method === 'withholding' && p.reference && ` ${p.reference}`} · ETB {fmtMoney(p.amount)}
-                {p.status === 'void' && <span className="pill bad"> void</span>}
+                · <DateText value={p.date} />{' '}
+                {t('sales.doc.etb2', {
+                  v: PAYMENT_METHOD_LABEL()[p.method] ?? p.method,
+                  v2: p.method === 'withholding' && p.reference && ` ${p.reference}`,
+                  amount: fmtMoney(p.amount),
+                })}
+                {p.status === 'void' && <span className="pill bad"> {t('sales.doc.void')}</span>}
               </li>
             ))}
             {s.returns.map((r) => (
               <li key={r.id}>
-                Return{' '}
+                {t('sales.doc.return')}{' '}
                 <a className="link" href={`/sales-returns/${r.id}`}>
                   {r.number}
                 </a>{' '}
-                · <DateText value={r.date} /> · credit ETB {fmtMoney(r.creditTotal)}
+                · <DateText value={r.date} />{' '}
+                {t('sales.doc.creditEtb', { creditTotal: fmtMoney(r.creditTotal) })}
               </li>
             ))}
           </ul>

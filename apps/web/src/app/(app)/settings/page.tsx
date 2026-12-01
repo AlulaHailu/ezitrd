@@ -13,6 +13,7 @@ import { RemindersSection } from './RemindersSection';
 import { SalesSection } from './SalesSection';
 import { StockSection } from './StockSection';
 import { TaxSection } from './TaxSection';
+import { t } from '@/lib/i18n';
 
 export default function SettingsPage() {
   const { can } = useSession();
@@ -43,7 +44,7 @@ export default function SettingsPage() {
   if (!allowed)
     return (
       <>
-        <h1>Settings</h1>
+        <h1>{t('settings.list.settings')}</h1>
         <RemindersSection />
       </>
     );
@@ -56,7 +57,7 @@ export default function SettingsPage() {
       apply(await action());
       setNotice(success);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong.');
+      setError(e instanceof ApiError ? e.message : t('common.somethingWentWrong'));
     } finally {
       setBusy(false);
     }
@@ -66,7 +67,7 @@ export default function SettingsPage() {
     e.preventDefault();
     void run(
       () => api<Branding>('/api/settings/branding', { method: 'PATCH', body: { companyName, brandColor } }),
-      'Saved.',
+      t('settings.list.saved'),
     );
   }
 
@@ -74,12 +75,15 @@ export default function SettingsPage() {
     if (!file) return;
     const form = new FormData();
     form.append('file', file);
-    void run(() => api<Branding>('/api/settings/logo', { method: 'POST', form }), 'Logo updated.');
+    void run(
+      () => api<Branding>('/api/settings/logo', { method: 'POST', form }),
+      t('settings.list.logoUpdated'),
+    );
   }
 
   return (
     <>
-      <h1>Settings</h1>
+      <h1>{t('settings.list.settings')}</h1>
       <div className="settings-layout">
         <SettingsMenu showReminders={reminders} />
         <div className="settings-body">
@@ -96,11 +100,11 @@ export default function SettingsPage() {
 
           <section id="company">
             <form className="card stack" onSubmit={save}>
-              <h2 className="h">Company and branding</h2>
+              <h2 className="h">{t('settings.list.companyAndBranding')}</h2>
               <div className="row">
                 <div className="grow">
                   <label className="lbl" htmlFor="cn">
-                    Company name
+                    {t('settings.list.companyName')}
                   </label>
                   <input
                     id="cn"
@@ -113,7 +117,7 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <label className="lbl" htmlFor="bc">
-                    Brand colour
+                    {t('settings.list.brandColour')}
                   </label>
                   <div className="row" style={{ gap: 8, alignItems: 'center' }}>
                     <input
@@ -133,33 +137,37 @@ export default function SettingsPage() {
                       className="in"
                       style={{ width: 110 }}
                       value={brandColor}
-                      aria-label="Brand colour hex"
+                      aria-label={t('settings.list.brandColourHex')}
                       onChange={(e) => setBrandColor(e.target.value)}
                       pattern="#[0-9A-Fa-f]{6}"
                     />
                   </div>
                 </div>
                 <button className="btn primary" disabled={busy}>
-                  Save
+                  {t('common.save')}
                 </button>
               </div>
               <div>
-                <span className="lbl">Workspace address</span>
+                <span className="lbl">{t('settings.list.workspaceAddress')}</span>
                 <span>{typeof window !== 'undefined' ? window.location.host : ''}</span>
-                <span className="muted"> — the address cannot be changed.</span>
+                <span className="muted"> {t('settings.list.theAddressCannotBeChanged')}</span>
               </div>
             </form>
           </section>
 
           <section id="logo">
             <div className="card stack">
-              <h2 className="h">Logo</h2>
+              <h2 className="h">{t('settings.list.logo')}</h2>
               <div className="row" style={{ alignItems: 'center' }}>
                 <div className="logo" style={{ width: 64, height: 64, borderRadius: 14, fontSize: 28 }}>
-                  {b?.logoUrl ? <img src={b.logoUrl} alt="Current logo" /> : companyName.charAt(0)}
+                  {b?.logoUrl ? (
+                    <img src={b.logoUrl} alt={t('settings.list.currentLogo')} />
+                  ) : (
+                    companyName.charAt(0)
+                  )}
                 </div>
                 <label className="btn">
-                  Upload PNG or JPEG (max 1 MB)
+                  {t('settings.list.uploadPngOrJpegMax')}
                   <input
                     type="file"
                     accept="image/png,image/jpeg"
@@ -174,11 +182,11 @@ export default function SettingsPage() {
                     onClick={() =>
                       void run(
                         () => api<Branding>('/api/settings/logo', { method: 'DELETE' }),
-                        'Logo removed.',
+                        t('settings.list.logoRemoved'),
                       )
                     }
                   >
-                    Remove logo
+                    {t('settings.list.removeLogo')}
                   </button>
                 )}
               </div>
@@ -210,22 +218,22 @@ export default function SettingsPage() {
   );
 }
 
-const SECTIONS = [
-  { id: 'company', label: 'Company and branding' },
-  { id: 'logo', label: 'Logo' },
-  { id: 'preferences', label: 'Preferences' },
-  { id: 'tax', label: 'Tax' },
-  { id: 'stock', label: 'Stock' },
-  { id: 'sales', label: 'Sales' },
-  { id: 'reminders', label: 'Reminders' },
-  { id: 'data', label: 'Your data' },
+const SECTIONS = () => [
+  { id: 'company', label: t('settings.list.companyAndBranding') },
+  { id: 'logo', label: t('settings.list.logo') },
+  { id: 'preferences', label: t('settings.list.preferences') },
+  { id: 'tax', label: t('common.tax') },
+  { id: 'stock', label: t('common.stock') },
+  { id: 'sales', label: t('common.sales') },
+  { id: 'reminders', label: t('common.reminders') },
+  { id: 'data', label: t('settings.list.yourData') },
 ];
 
 /** Side menu (owner's reference "Input 2"): every section stays on the page; the menu jumps to one and marks
  * the section at the top of the screen. */
 function SettingsMenu({ showReminders }: { showReminders: boolean }) {
   const sections = useMemo(
-    () => SECTIONS.filter((x) => x.id !== 'reminders' || showReminders),
+    () => SECTIONS().filter((x) => x.id !== 'reminders' || showReminders),
     [showReminders],
   );
   const [active, setActive] = useState(sections[0]?.id ?? '');
@@ -247,7 +255,7 @@ function SettingsMenu({ showReminders }: { showReminders: boolean }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, [sections]);
   return (
-    <nav className="subnav no-print" aria-label="Settings sections">
+    <nav className="subnav no-print" aria-label={t('settings.list.settingsSections')}>
       {sections.map((x) => (
         <a
           key={x.id}

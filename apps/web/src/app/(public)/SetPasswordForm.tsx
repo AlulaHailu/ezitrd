@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { t } from '@/lib/i18n';
 
 export function SetPasswordForm({
   endpoint,
@@ -24,7 +25,7 @@ export function SetPasswordForm({
     e.preventDefault();
     setError('');
     if (password !== confirm) {
-      setError('The two passwords do not match.');
+      setError(t('setPasswordForm.theTwoPasswordsDoNot'));
       return;
     }
     setBusy(true);
@@ -36,7 +37,7 @@ export function SetPasswordForm({
         err instanceof ApiError ? (err.details as { fieldErrors?: { password?: string[] } }) : undefined;
       setError(
         details?.fieldErrors?.password?.[0] ??
-          (err instanceof ApiError ? err.message : 'Something went wrong.'),
+          (err instanceof ApiError ? err.message : t('common.somethingWentWrong')),
       );
     } finally {
       setBusy(false);
@@ -52,11 +53,11 @@ export function SetPasswordForm({
             {done}
           </div>
           <a className="btn primary" href="/login">
-            Sign in
+            {t('setPasswordForm.signIn')}
           </a>
         </>
       ) : !token ? (
-        <div className="error">This link is incomplete. Open the link from your email again.</div>
+        <div className="error">{t('setPasswordForm.thisLinkIsIncompleteOpen')}</div>
       ) : (
         <>
           {error && (
@@ -66,7 +67,7 @@ export function SetPasswordForm({
           )}
           <div>
             <label className="lbl" htmlFor="pw">
-              New password (at least 10 characters)
+              {t('setPasswordForm.newPasswordAtLeast10')}
             </label>
             <input
               id="pw"
@@ -81,7 +82,7 @@ export function SetPasswordForm({
           </div>
           <div>
             <label className="lbl" htmlFor="pw2">
-              Repeat new password
+              {t('setPasswordForm.repeatNewPassword')}
             </label>
             <input
               id="pw2"
@@ -94,7 +95,7 @@ export function SetPasswordForm({
             />
           </div>
           <button className="btn primary" disabled={busy}>
-            Save password
+            {t('setPasswordForm.savePassword')}
           </button>
         </>
       )}

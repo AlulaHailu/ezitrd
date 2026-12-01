@@ -26,6 +26,7 @@ import { useSession } from '@/lib/session';
 import { Alerts, Field, fmtDec, fmtMoney, trimDec, useAction } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
 import { useConfirm } from '@/lib/confirm';
+import { t } from '@/lib/i18n';
 
 interface Order {
   id: string;
@@ -67,7 +68,7 @@ export default function PurchaseOrderPage({ params }: { params: Promise<{ id: st
   });
   if (!can('orders.view')) return <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!isNew && !doc) return <div className="muted">Loading…</div>;
+  if (!isNew && !doc) return <div className="muted">{t('common.loading')}</div>;
   if (isNew && !manage) return <NoAccess />;
   const editable = manage && (isNew || EDITABLE.includes(doc!.status));
   return editable ? (
@@ -132,24 +133,24 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void act.run(saveDraft, null, 'Order saved.');
+    void act.run(saveDraft, null, t('purchaseOrders.doc.orderSaved'));
   }
 
-  const send = () => act.run(saveDraft, step('send'), 'Order marked as sent.');
+  const send = () => act.run(saveDraft, step('send'), t('purchaseOrders.doc.orderMarkedAsSent'));
 
   async function cancel() {
     if (
       !order ||
       !(await ask({
-        title: 'Cancel this order?',
-        message: 'This cannot be undone.',
-        confirmLabel: 'Cancel order',
-        cancelLabel: 'Keep order',
+        title: t('purchaseOrders.doc.cancelThisOrder'),
+        message: t('purchaseOrders.doc.thisCannotBeUndone'),
+        confirmLabel: t('purchaseOrders.doc.cancelOrder'),
+        cancelLabel: t('purchaseOrders.doc.keepOrder'),
         danger: true,
       }))
     )
       return;
-    void act.run(null, step('cancel'), 'Order cancelled.');
+    void act.run(null, step('cancel'), t('purchaseOrders.doc.orderCancelled'));
   }
 
   const total = sum(lines.map((l) => preview(l.qty, l.unitPrice)));
@@ -158,27 +159,31 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
       <DocHead
         quiet={act.busy}
         back="/purchase-orders"
-        backLabel="Purchase orders"
-        title={order ? `Purchase order ${docNo(order.number)}` : 'New purchase order'}
+        backLabel={t('common.purchaseOrders')}
+        title={
+          order
+            ? t('purchaseOrders.doc.purchaseOrder', { number: docNo(order.number) })
+            : t('purchaseOrders.doc.newPurchaseOrder')
+        }
         status={order?.status}
       >
         {order && (
           <a className="btn" href={`/purchase-orders/${order.id}/print`}>
-            Print
+            {t('common.print')}
           </a>
         )}
         {order?.status === 'sent' && can('purchases.create') && (
           <a className="btn" href={`/purchases/new?orderId=${order.id}`}>
-            Receive goods
+            {t('purchaseOrders.doc.receiveGoods')}
           </a>
         )}
       </DocHead>
       <Alerts error={act.error || vendors.error || stores.error || itemsError} notice={act.notice} />
       <div className="card stack">
         <div className="row">
-          <Field label="Vendor">
+          <Field label={t('common.vendor')}>
             <select className="in" required value={vendorId} onChange={(e) => pickVendor(e.target.value)}>
-              <option value="">Choose vendor…</option>
+              <option value="">{t('common.chooseVendor')}</option>
               {vendors.rows.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
@@ -186,17 +191,26 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
               ))}
             </select>
           </Field>
-          <Field label="Order date" grow={false} width={160}>
-            <DateInput label="Order date" required value={orderDate} onChange={setOrderDate} />
+          <Field label={t('purchaseOrders.doc.orderDate')} grow={false} width={160}>
+            <DateInput
+              label={t('purchaseOrders.doc.orderDate')}
+              required
+              value={orderDate}
+              onChange={setOrderDate}
+            />
           </Field>
-          <Field label="Expected delivery" grow={false} width={160}>
-            <DateInput label="Expected delivery" value={expected} onChange={setExpected} />
+          <Field label={t('purchaseOrders.doc.expectedDelivery')} grow={false} width={160}>
+            <DateInput
+              label={t('purchaseOrders.doc.expectedDelivery')}
+              value={expected}
+              onChange={setExpected}
+            />
           </Field>
         </div>
         <div className="row">
-          <Field label="Deliver to store">
+          <Field label={t('purchaseOrders.doc.deliverToStore')}>
             <select className="in" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Not decided</option>
+              <option value="">{t('purchaseOrders.doc.notDecided')}</option>
               {stores.rows.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -204,7 +218,7 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
               ))}
             </select>
           </Field>
-          <Field label="Currency" grow={false} width={110}>
+          <Field label={t('common.currency')} grow={false} width={110}>
             <input
               className="in"
               maxLength={3}
@@ -213,7 +227,7 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
             />
           </Field>
           {!etb && (
-            <Field label="Exchange rate to ETB" grow={false} width={170}>
+            <Field label={t('purchaseOrders.doc.exchangeRateToEtb')} grow={false} width={170}>
               <input
                 className="in"
                 inputMode="decimal"
@@ -227,15 +241,15 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
       </div>
 
       <div className="card stack">
-        <h2 className="h">Items ordered</h2>
+        <h2 className="h">{t('purchaseOrders.doc.itemsOrdered')}</h2>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Item</th>
-                <th className="num">Quantity</th>
-                <th className="num">Unit price ({currency || '—'})</th>
-                <th className="num">Value ({currency || '—'})</th>
+                <th>{t('common.item')}</th>
+                <th className="num">{t('common.quantity')}</th>
+                <th className="num">{t('purchaseOrders.doc.unitPrice', { v: currency || '—' })}</th>
+                <th className="num">{t('purchaseOrders.doc.value', { v: currency || '—' })}</th>
                 <th />
               </tr>
             </thead>
@@ -247,14 +261,14 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
                       items={items}
                       value={l.itemId}
                       current={l.current}
-                      label={`Item, line ${i + 1}`}
+                      label={t('common.itemLine', { v: i + 1 })}
                       onChange={(itemId) => setLines(setAt(lines, i, { itemId }))}
                     />
                   </td>
                   <td>
                     <input
                       className="in"
-                      aria-label={`Quantity, line ${i + 1}`}
+                      aria-label={t('common.quantityLine', { v: i + 1 })}
                       inputMode="decimal"
                       required
                       value={l.qty}
@@ -264,7 +278,7 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
                   <td>
                     <input
                       className="in"
-                      aria-label={`Unit price, line ${i + 1}`}
+                      aria-label={t('purchaseOrders.doc.unitPriceLine', { v: i + 1 })}
                       inputMode="decimal"
                       required
                       value={l.unitPrice}
@@ -279,7 +293,7 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
                         className="btn small"
                         onClick={() => setLines(removeAt(lines, i))}
                       >
-                        Remove
+                        {t('common.remove')}
                       </button>
                     )}
                   </td>
@@ -287,7 +301,7 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
               ))}
               <tr>
                 <td colSpan={3} className="num">
-                  Total
+                  {t('common.total')}
                 </td>
                 <td className="num">
                   <b>{fmtMoney(total)}</b>
@@ -303,26 +317,26 @@ function OrderForm({ order, onSaved }: { order: Order | null; onSaved(o: Order):
             className="btn small"
             onClick={() => setLines([...lines, { itemId: '', qty: '', unitPrice: '' }])}
           >
-            Add line
+            {t('common.addLine')}
           </button>
         </div>
-        <Field label="Note">
+        <Field label={t('common.note')}>
           <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
 
       <div className="row">
         <button className="btn primary" disabled={act.busy}>
-          Save
+          {t('common.save')}
         </button>
         {order?.status !== 'sent' && (
           <button type="button" className="btn" disabled={act.busy} onClick={() => void send()}>
-            Save and mark as sent
+            {t('purchaseOrders.doc.saveAndMarkAsSent')}
           </button>
         )}
         {order && (
           <button type="button" className="btn" disabled={act.busy} onClick={() => void cancel()}>
-            Cancel order
+            {t('purchaseOrders.doc.cancelOrder')}
           </button>
         )}
       </div>
@@ -339,10 +353,10 @@ function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): vo
   async function close() {
     if (
       !(await ask({
-        title: 'Close this order?',
-        message: 'What was not delivered will no longer be expected.',
-        confirmLabel: 'Close order',
-        cancelLabel: 'Keep it open',
+        title: t('purchaseOrders.doc.closeThisOrder'),
+        message: t('purchaseOrders.doc.whatWasNotDeliveredWill'),
+        confirmLabel: t('purchaseOrders.doc.closeOrder'),
+        cancelLabel: t('purchaseOrders.doc.keepItOpen'),
       }))
     )
       return;
@@ -350,7 +364,7 @@ function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): vo
       onChanged(
         (await api<{ order: Order }>(`/api/purchase-orders/${order.id}/close`, { method: 'POST' })).order,
       );
-    }, 'Order closed.');
+    }, t('purchaseOrders.doc.orderClosed'));
   }
 
   return (
@@ -358,36 +372,38 @@ function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): vo
       <DocHead
         quiet={act.busy}
         back="/purchase-orders"
-        backLabel="Purchase orders"
-        title={`Purchase order ${docNo(order.number)}`}
+        backLabel={t('common.purchaseOrders')}
+        title={t('purchaseOrders.doc.purchaseOrder', { number: docNo(order.number) })}
         status={order.status}
       >
         <a className="btn" href={`/purchase-orders/${order.id}/print`}>
-          Print
+          {t('common.print')}
         </a>
         {open && can('purchases.create') && (
           <a className="btn" href={`/purchases/new?orderId=${order.id}`}>
-            Receive goods
+            {t('purchaseOrders.doc.receiveGoods')}
           </a>
         )}
         {open && can('orders.manage') && (
           <button className="btn" disabled={act.busy} onClick={() => void close()}>
-            Close short
+            {t('purchaseOrders.doc.closeShort')}
           </button>
         )}
       </DocHead>
       <Alerts error={act.error} notice={act.notice} />
       <div className="card">
         <p style={{ margin: 0 }}>
-          {order.vendor.name} · ordered <DateText value={order.orderDate} />
+          {t('purchaseOrders.doc.ordered', { name: order.vendor.name })} <DateText value={order.orderDate} />
           {order.expectedDeliveryDate && (
             <>
               {' '}
-              · expected <DateText value={order.expectedDeliveryDate} />
+              {t('purchaseOrders.doc.expected')} <DateText value={order.expectedDeliveryDate} />
             </>
           )}
-          {order.deliverToStore && ` · to ${order.deliverToStore.name}`} · {order.currency}
-          {order.currency !== 'ETB' && ` at ${fmtDec(order.exchangeRate)}`}
+          {order.deliverToStore && t('purchaseOrders.doc.to', { name: order.deliverToStore.name })} ·{' '}
+          {order.currency}
+          {order.currency !== 'ETB' &&
+            t('purchaseOrders.doc.at', { exchangeRate: fmtDec(order.exchangeRate) })}
         </p>
         {order.note && <p className="muted">{order.note}</p>}
       </div>
@@ -395,11 +411,11 @@ function OrderView({ order, onChanged }: { order: Order; onChanged(o: Order): vo
         <table className="tbl">
           <thead>
             <tr>
-              <th>Item</th>
-              <th className="num">Ordered</th>
-              <th className="num">Received</th>
-              <th className="num">Still open</th>
-              <th className="num">Unit price ({order.currency})</th>
+              <th>{t('common.item')}</th>
+              <th className="num">{t('purchaseOrders.doc.ordered2')}</th>
+              <th className="num">{t('common.received')}</th>
+              <th className="num">{t('purchaseOrders.doc.stillOpen')}</th>
+              <th className="num">{t('purchaseOrders.doc.unitPrice2', { currency: order.currency })}</th>
             </tr>
           </thead>
           <tbody>

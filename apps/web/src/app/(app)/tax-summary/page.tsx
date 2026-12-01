@@ -11,6 +11,7 @@ import { today } from '@/lib/docs';
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface TaxReport {
   taxEnabled: boolean;
@@ -65,41 +66,44 @@ export default function TaxSummaryPage() {
   return (
     <div className="stack">
       <div className="head">
-        <h1>Tax summary</h1>
+        <h1>{t('taxSummary.list.taxSummary')}</h1>
         <button type="button" className="btn no-print" onClick={() => window.print()}>
-          Print
+          {t('common.print')}
         </button>
       </div>
       <Alerts error={error} notice="" />
       <div className="card stack">
         <div className="row no-print">
-          <Field label="From" grow={false} width={200}>
-            <DateInput label="From" value={from} onChange={setFrom} />
+          <Field label={t('common.from')} grow={false} width={200}>
+            <DateInput label={t('common.from')} value={from} onChange={setFrom} />
           </Field>
-          <Field label="To" grow={false} width={200}>
-            <DateInput label="To" value={to} onChange={setTo} />
+          <Field label={t('common.to')} grow={false} width={200}>
+            <DateInput label={t('common.to')} value={to} onChange={setTo} />
           </Field>
         </div>
         <p className="muted" style={{ margin: 0 }}>
-          Posted documents dated <DateText value={from} /> to <DateText value={to} />. Cancelled documents and
-          void receipts are left out. Check these figures with your accountant before you file.
+          {t('taxSummary.list.postedDocumentsDated')} <DateText value={from} /> {t('taxSummary.list.to')}{' '}
+          <DateText value={to} />
+          {t('taxSummary.list.cancelledDocumentsAndVoidReceipts')}
         </p>
       </div>
       {r && (
         <>
           <div className="card">
-            <h2 className="h">VAT</h2>
-            <table className="tbl" style={{ maxWidth: 520 }} aria-label="VAT">
+            <h2 className="h">{t('taxSummary.list.vat')}</h2>
+            <table className="tbl" style={{ maxWidth: 520 }} aria-label={t('taxSummary.list.vat')}>
               <tbody>
-                <Row label="VAT on sales" v={r.vat.salesVat} />
-                <Row label="less VAT on customer returns" v={r.vat.salesReturnsVat} />
-                <Row label="Output VAT" v={r.vat.output} strong />
-                <Row label="VAT on purchases" v={r.vat.purchasesVat} />
-                <Row label="less VAT on returns to vendors" v={r.vat.purchaseReturnsVat} />
-                <Row label="Input VAT" v={r.vat.input} strong />
+                <Row label={t('taxSummary.list.vatOnSales')} v={r.vat.salesVat} />
+                <Row label={t('taxSummary.list.lessVatOnCustomerReturns')} v={r.vat.salesReturnsVat} />
+                <Row label={t('taxSummary.list.outputVat')} v={r.vat.output} strong />
+                <Row label={t('taxSummary.list.vatOnPurchases')} v={r.vat.purchasesVat} />
+                <Row label={t('taxSummary.list.lessVatOnReturnsTo')} v={r.vat.purchaseReturnsVat} />
+                <Row label={t('taxSummary.list.inputVat')} v={r.vat.input} strong />
                 <Row
                   label={
-                    negative ? 'Input VAT is higher (carry forward / refund)' : 'VAT to pay (output − input)'
+                    negative
+                      ? t('taxSummary.list.inputVatIsHigherCarry')
+                      : t('taxSummary.list.vatToPayOutputInput')
                   }
                   v={negative ? net.slice(1) : net}
                   strong
@@ -108,29 +112,37 @@ export default function TaxSummaryPage() {
             </table>
           </div>
           <div className="card stack">
-            <h2 className="h">Withholding</h2>
-            <table className="tbl" style={{ maxWidth: 520 }} aria-label="Withholding totals">
+            <h2 className="h">{t('common.withholding')}</h2>
+            <table
+              className="tbl"
+              style={{ maxWidth: 520 }}
+              aria-label={t('taxSummary.list.withholdingTotals')}
+            >
               <tbody>
-                <Row label="Withheld by customers (to claim)" v={r.withholding.claimable} strong />
-                <Row label="Withheld from vendors (to pay over)" v={r.withholding.owed} strong />
+                <Row
+                  label={t('taxSummary.list.withheldByCustomersToClaim')}
+                  v={r.withholding.claimable}
+                  strong
+                />
+                <Row label={t('taxSummary.list.withheldFromVendorsToPay')} v={r.withholding.owed} strong />
               </tbody>
             </table>
             {r.withholding.receipts.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>
-                No withholding receipts in this period.
+                {t('taxSummary.list.noWithholdingReceiptsInThis')}
               </p>
             ) : (
               <div className="tbl-wrap">
-                <table className="tbl" aria-label="Withholding receipts">
+                <table className="tbl" aria-label={t('taxSummary.list.withholdingReceipts')}>
                   <thead>
                     <tr>
-                      <th>Date</th>
-                      <th>Receipt</th>
-                      <th>Who</th>
-                      <th>Document</th>
-                      <th className="num">Before VAT (ETB)</th>
-                      <th className="num">Rate %</th>
-                      <th className="num">Withheld (ETB)</th>
+                      <th>{t('common.date')}</th>
+                      <th>{t('taxSummary.list.receipt')}</th>
+                      <th>{t('taxSummary.list.who')}</th>
+                      <th>{t('common.document')}</th>
+                      <th className="num">{t('taxSummary.list.beforeVatEtb')}</th>
+                      <th className="num">{t('taxSummary.list.rate')}</th>
+                      <th className="num">{t('taxSummary.list.withheldEtb')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -147,7 +159,9 @@ export default function TaxSummaryPage() {
                         <td>
                           {w.partyName}{' '}
                           <span className="muted">
-                            {w.direction === 'in' ? '(customer withheld)' : '(we withheld)'}
+                            {w.direction === 'in'
+                              ? t('taxSummary.list.customerWithheld')
+                              : t('taxSummary.list.weWithheld')}
                           </span>
                         </td>
                         <td>
@@ -178,7 +192,13 @@ function Row({ label, v, strong = false }: { label: string; v: string; strong?: 
   return (
     <tr>
       <td>{strong ? <strong>{label}</strong> : label}</td>
-      <td className="num">{strong ? <strong>ETB {fmtMoney(v)}</strong> : `ETB ${fmtMoney(v)}`}</td>
+      <td className="num">
+        {strong ? (
+          <strong>{t('common.etb', { v: fmtMoney(v) })}</strong>
+        ) : (
+          t('common.etb', { v: fmtMoney(v) })
+        )}
+      </td>
     </tr>
   );
 }

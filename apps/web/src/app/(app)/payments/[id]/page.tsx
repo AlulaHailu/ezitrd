@@ -22,6 +22,7 @@ import {
 import { useSession } from '@/lib/session';
 import { Alerts, errorText, Field, fmtDec, fmtMoney, useAction } from '@/lib/ui';
 import { DateInput, DateText } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 
 interface Payment {
   id: string;
@@ -64,7 +65,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   if (!can('payments.view')) return <NoAccess />;
   if (isNew) return can('payments.record') ? <NewPayment /> : <NoAccess />;
   if (loadError) return <Alerts error={loadError} notice="" />;
-  if (!doc) return <div className="muted">Loading…</div>;
+  if (!doc) return <div className="muted">{t('common.loading')}</div>;
   return <PaymentView p={doc} onChanged={setDoc} />;
 }
 
@@ -102,18 +103,18 @@ function AllocationTable({
   onChange(id: string, v: string): void;
   kind: 'customer' | 'vendor';
 }) {
-  if (docs.length === 0) return <p className="muted">Nothing is owed on any posted document.</p>;
+  if (docs.length === 0) return <p className="muted">{t('payments.doc.nothingIsOwedOnAny')}</p>;
   return (
     <div className="tbl-wrap">
       <table className="tbl">
         <thead>
           <tr>
-            <th>{kind === 'customer' ? 'Sale' : 'Purchase'}</th>
-            <th>Date</th>
-            <th>Due</th>
-            <th className="num">Total (ETB)</th>
-            <th className="num">Owed (ETB)</th>
-            <th className="num">Pay now (ETB)</th>
+            <th>{kind === 'customer' ? t('common.sale') : t('common.purchase')}</th>
+            <th>{t('common.date')}</th>
+            <th>{t('payments.doc.due')}</th>
+            <th className="num">{t('common.totalEtb')}</th>
+            <th className="num">{t('common.owedEtb')}</th>
+            <th className="num">{t('payments.doc.payNowEtb')}</th>
           </tr>
         </thead>
         <tbody>
@@ -133,7 +134,7 @@ function AllocationTable({
               <td style={{ width: 150 }}>
                 <input
                   className="in"
-                  aria-label={`Pay now, ${d.number}`}
+                  aria-label={t('payments.doc.payNow', { number: d.number })}
                   inputMode="decimal"
                   value={amounts[d.id] ?? ''}
                   onChange={(e) => onChange(d.id, e.target.value)}
@@ -218,7 +219,7 @@ function NewPayment() {
           allocations: allocationsOf(amounts),
         },
       });
-      carryMessage('notice', `Payment ${r.payment.number} recorded.`);
+      carryMessage('notice', t('payments.doc.paymentRecorded', { number: r.payment.number }));
       router.replace(`/payments/${r.payment.id}`);
     });
   }
@@ -226,11 +227,16 @@ function NewPayment() {
   const parties = direction === 'in' ? customers.rows : vendors.rows;
   return (
     <form className="stack" onSubmit={submit}>
-      <DocHead quiet={act.busy} back="/payments" backLabel="Payments" title="Record payment" />
+      <DocHead
+        quiet={act.busy}
+        back="/payments"
+        backLabel={t('common.payments')}
+        title={t('common.recordPayment')}
+      />
       <Alerts error={act.error || customers.error || vendors.error} notice={act.notice} />
       <div className="card stack">
         <div className="row">
-          <Field label="Direction" grow={false} width={240}>
+          <Field label={t('payments.doc.direction')} grow={false} width={240}>
             <select
               className="in"
               value={direction}
@@ -239,13 +245,13 @@ function NewPayment() {
                 setPartyId('');
               }}
             >
-              <option value="in">Money in from a customer</option>
-              <option value="out">Money out to a vendor</option>
+              <option value="in">{t('payments.doc.moneyInFromACustomer')}</option>
+              <option value="out">{t('payments.doc.moneyOutToAVendor')}</option>
             </select>
           </Field>
-          <Field label={direction === 'in' ? 'Customer' : 'Vendor'}>
+          <Field label={direction === 'in' ? t('common.customer') : t('common.vendor')}>
             <select className="in" required value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-              <option value="">Choose…</option>
+              <option value="">{t('payments.doc.choose')}</option>
               {parties.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -253,12 +259,12 @@ function NewPayment() {
               ))}
             </select>
           </Field>
-          <Field label="Date" grow={false} width={160}>
-            <DateInput label="Date" required value={date} onChange={setDate} />
+          <Field label={t('common.date')} grow={false} width={160}>
+            <DateInput label={t('common.date')} required value={date} onChange={setDate} />
           </Field>
         </div>
         <div className="row">
-          <Field label="Amount (ETB)" grow={false} width={180}>
+          <Field label={t('common.amountEtb')} grow={false} width={180}>
             <input
               className="in"
               inputMode="decimal"
@@ -267,10 +273,10 @@ function NewPayment() {
               onChange={(e) => setAmount(e.target.value)}
             />
           </Field>
-          <Field label="Method" grow={false} width={180}>
+          <Field label={t('common.method')} grow={false} width={180}>
             <MethodSelect value={method} onChange={setMethod} />
           </Field>
-          <Field label="Reference (optional)" grow={false} width={220}>
+          <Field label={t('payments.doc.referenceOptional')} grow={false} width={220}>
             <input
               className="in"
               value={reference}
@@ -279,13 +285,13 @@ function NewPayment() {
             />
           </Field>
         </div>
-        <Field label="Note">
+        <Field label={t('common.note')}>
           <textarea className="in" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
       {partyId && (
         <div className="card stack">
-          <h2 className="h">Pay these documents (oldest first)</h2>
+          <h2 className="h">{t('payments.doc.payTheseDocumentsOldestFirst')}</h2>
           <AllocationTable
             docs={docs}
             amounts={amounts}
@@ -296,10 +302,11 @@ function NewPayment() {
             }}
           />
           <p style={{ margin: 0 }}>
-            Allocated ETB <strong>{fmtMoney(allocated)}</strong>
+            {t('payments.doc.allocatedEtb')} <strong>{fmtMoney(allocated)}</strong>
             {onAccount && (
               <>
-                {' · '}stays on account ETB <strong>{fmtMoney(onAccount)}</strong>
+                {' '}
+                {t('payments.doc.staysOnAccountEtb')} <strong>{fmtMoney(onAccount)}</strong>
               </>
             )}
           </p>
@@ -307,7 +314,7 @@ function NewPayment() {
       )}
       <div className="row">
         <button className="btn primary" disabled={act.busy || !partyId}>
-          Record payment
+          {t('common.recordPayment')}
         </button>
       </div>
     </form>
@@ -341,7 +348,7 @@ function PaymentView({ p, onChanged }: { p: Payment; onChanged(p: Payment): void
         body: { allocations: allocationsOf(amounts) },
       });
       onChanged(r.payment);
-    }, 'Allocated.');
+    }, t('payments.doc.allocated'));
   }
 
   return (
@@ -349,15 +356,15 @@ function PaymentView({ p, onChanged }: { p: Payment; onChanged(p: Payment): void
       <DocHead
         quiet={act.busy}
         back="/payments"
-        backLabel="Payments"
-        title={`Payment ${p.number}`}
+        backLabel={t('common.payments')}
+        title={t('payments.doc.payment', { number: p.number })}
         status={p.status}
       >
         {p.status === 'posted' && can('payments.record') && (
           <CancelPosted
             url={`/api/payments/${p.id}/void`}
-            label="Void payment"
-            explain="The payment stops counting. Every document it paid owes that money again. The number is kept."
+            label={t('payments.doc.voidPayment')}
+            explain={t('payments.doc.thePaymentStopsCountingEvery')}
             onDone={(b) => onChanged((b as { payment: Payment }).payment)}
           />
         )}
@@ -365,25 +372,32 @@ function PaymentView({ p, onChanged }: { p: Payment; onChanged(p: Payment): void
       <Alerts error={act.error} notice={act.notice} />
       {p.voided && (
         <div className="error" role="note">
-          Voided <DateText value={p.voided.at} time />
-          {p.voided.by && ` by ${p.voided.by}`}: {p.voided.reason}.
+          {t('payments.doc.voided')} <DateText value={p.voided.at} time />
+          {p.voided.by && t('payments.doc.by', { by: p.voided.by })}: {p.voided.reason}.
         </div>
       )}
       <div className="card">
         <p style={{ margin: 0 }}>
-          {p.direction === 'in' ? 'Money in from ' : 'Money out to '}
-          {p.party.name} · <DateText value={p.date} /> · {PAYMENT_METHOD_LABEL[p.method] ?? p.method}
-          {p.reference && (p.withholding ? ` · receipt ${p.reference}` : ` · ref ${p.reference}`)} · ETB{' '}
-          <strong>{fmtMoney(p.amount)}</strong>
+          {p.direction === 'in' ? t('payments.doc.moneyInFrom') : t('payments.doc.moneyOutTo')}
+          {p.party.name} · <DateText value={p.date} /> · {PAYMENT_METHOD_LABEL()[p.method] ?? p.method}
+          {p.reference &&
+            (p.withholding
+              ? t('payments.doc.receipt', { reference: p.reference })
+              : t('payments.doc.ref', { reference: p.reference }))}
+          {' · '}
+          {t('money.currency')} <strong>{fmtMoney(p.amount)}</strong>
           {p.withholding &&
-            ` · ${fmtDec(p.withholding.ratePct)}% of ETB ${fmtMoney(p.withholding.base)} before VAT`}
+            t('payments.doc.ofEtbBeforeVat', {
+              ratePct: fmtDec(p.withholding.ratePct),
+              base: fmtMoney(p.withholding.base),
+            })}
         </p>
         {p.note && <p className="muted">{p.note}</p>}
       </div>
       <div className="card stack">
-        <h2 className="h">Allocated to</h2>
+        <h2 className="h">{t('payments.doc.allocatedTo')}</h2>
         {p.allocations.length === 0 ? (
-          <p className="muted">Nothing yet.</p>
+          <p className="muted">{t('payments.doc.nothingYet')}</p>
         ) : (
           <ul style={{ margin: 0 }}>
             {p.allocations.map((a) => (
@@ -391,20 +405,20 @@ function PaymentView({ p, onChanged }: { p: Payment; onChanged(p: Payment): void
                 <a className="link" href={`/${a.doc.type === 'sale' ? 'sales' : 'purchases'}/${a.doc.id}`}>
                   {a.doc.number}
                 </a>{' '}
-                · ETB {fmtMoney(a.amount)}
+                {t('payments.doc.etb2', { amount: fmtMoney(a.amount) })}
               </li>
             ))}
           </ul>
         )}
         {p.status === 'posted' && (
           <p style={{ margin: 0 }}>
-            On account (not allocated): ETB <strong>{fmtMoney(p.unallocated)}</strong>
+            {t('payments.doc.onAccountNotAllocatedEtb')} <strong>{fmtMoney(p.unallocated)}</strong>
           </p>
         )}
       </div>
       {canAllocate && (
         <div className="card stack">
-          <h2 className="h">Allocate what is on account</h2>
+          <h2 className="h">{t('payments.doc.allocateWhatIsOnAccount')}</h2>
           <AllocationTable
             docs={docs}
             amounts={amounts}
@@ -419,7 +433,7 @@ function PaymentView({ p, onChanged }: { p: Payment; onChanged(p: Payment): void
                 disabled={act.busy || allocationsOf(amounts).length === 0}
                 onClick={() => void allocate()}
               >
-                Allocate ETB {fmtMoney(totalOf(amounts))}
+                {t('payments.doc.allocateEtb', { v: fmtMoney(totalOf(amounts)) })}
               </button>
             </div>
           )}

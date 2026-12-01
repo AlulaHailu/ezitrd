@@ -6,6 +6,7 @@
 // seconds, or on the next page. The form is still not sent while a field is invalid.
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { t } from '@/lib/i18n';
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 const HIDE_AFTER_MS = 7000;
@@ -32,31 +33,33 @@ function decimalsOf(step: string): number | null {
 export function messageFor(el: Field): string {
   const v = el.validity;
   const label = labelOf(el);
-  const it = label || 'This field';
+  const it = label || t('formCheck.thisField');
   if (v.valueMissing) {
-    if (el instanceof HTMLInputElement && el.type === 'checkbox') return 'Tick this box to continue.';
-    if (el instanceof HTMLSelectElement) return label ? `Choose ${label.toLowerCase()}.` : 'Choose one.';
+    if (el instanceof HTMLInputElement && el.type === 'checkbox') return t('formCheck.tickThisBoxToContinue');
+    if (el instanceof HTMLSelectElement)
+      return label ? t('formCheck.choose', { label: label.toLowerCase() }) : t('formCheck.chooseOne');
     return `${it} is required.`;
   }
   if (v.typeMismatch) {
-    if (el.type === 'email') return 'Enter an email address like name@example.com.';
-    if (el.type === 'url') return 'Enter a web address like https://example.com.';
-    return `${it} is not in the right form.`;
+    if (el.type === 'email') return t('formCheck.enterAnEmailAddressLike');
+    if (el.type === 'url') return t('formCheck.enterAWebAddressLike');
+    return t('formCheck.isNotInTheRight', { it });
   }
-  if (v.badInput) return el.type === 'number' ? 'Enter a number.' : `${it} is not complete.`;
+  if (v.badInput)
+    return el.type === 'number' ? t('formCheck.enterANumber') : t('formCheck.isNotComplete', { it });
   const input = el as HTMLInputElement;
   if (v.rangeUnderflow) return `${it} must be ${input.min} or more.`;
   if (v.rangeOverflow) return `${it} must be ${input.max} or less.`;
   if (v.stepMismatch) {
     const dp = decimalsOf(input.step);
-    if (dp === 0) return `${it} must be a whole number.`;
+    if (dp === 0) return t('formCheck.mustBeAWholeNumber', { it });
     if (dp !== null) return `${it}: use at most ${dp} decimal place${dp === 1 ? '' : 's'}.`;
-    return `${it} is not an allowed value.`;
+    return t('formCheck.isNotAnAllowedValue', { it });
   }
   if (v.tooShort) return `${it}: use at least ${input.minLength} characters (now ${input.value.length}).`;
   if (v.tooLong) return `${it}: use at most ${input.maxLength} characters.`;
-  if (v.patternMismatch) return el.title || `${it} is not in the right form.`;
-  return el.validationMessage || `${it} is not valid.`;
+  if (v.patternMismatch) return el.title || t('formCheck.isNotInTheRight', { it });
+  return el.validationMessage || t('formCheck.isNotValid', { it });
 }
 
 export function FormCheck() {

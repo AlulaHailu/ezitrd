@@ -13,6 +13,8 @@ import {
   signOutIdle,
 } from '@/lib/idle';
 
+import { t } from '@/lib/i18n';
+
 const WARN_MS = 60_000;
 const INPUT_EVENTS = ['pointerdown', 'keydown', 'scroll', 'wheel', 'touchstart'] as const;
 
@@ -65,12 +67,10 @@ export function IdleGuard() {
   if (secondsLeft === null) return null;
   return (
     <div className="idle-warn" role="alertdialog" aria-live="assertive" aria-labelledby="idle-warn-text">
-      <p id="idle-warn-text">
-        You will be signed out in {secondsLeft} second{secondsLeft === 1 ? '' : 's'}.
-      </p>
+      <p id="idle-warn-text">{t('idleGuard.youWillBeSignedOut', { count: secondsLeft })}</p>
       {/* The click itself is the activity: the input listener sends the heartbeat. */}
       <button className="btn primary" autoFocus>
-        Stay signed in
+        {t('idleGuard.staySignedIn')}
       </button>
     </div>
   );

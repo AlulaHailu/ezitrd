@@ -5,6 +5,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { Alerts, errorText, useAction } from '@/lib/ui';
+import { t } from '@/lib/i18n';
 
 interface Rule {
   kind: string;
@@ -14,13 +15,13 @@ interface Rule {
   daysBeforeDue?: number;
 }
 
-const LABELS: Record<string, { name: string; help: string }> = {
-  cash_collection: { name: 'Cash to collect', help: 'Customer invoices due soon or overdue' },
-  payable_due: { name: 'Payments due to vendors', help: 'Purchases to pay soon or overdue' },
-  min_stock: { name: 'Low stock', help: 'Items at or below the minimum set for a store' },
-  out_of_stock: { name: 'Out of stock', help: 'Nothing left of an item in a store' },
-  po_overdue: { name: 'Deliveries overdue', help: 'Sent orders past their expected delivery date' },
-};
+const LABELS = (): Record<string, { name: string; help: string }> => ({
+  cash_collection: { name: 'Cash to collect', help: t('settings.reminders.customerInvoicesDueSoonOr') },
+  payable_due: { name: 'Payments due to vendors', help: t('settings.reminders.purchasesToPaySoonOr') },
+  min_stock: { name: 'Low stock', help: t('settings.reminders.itemsAtOrBelowThe') },
+  out_of_stock: { name: 'Out of stock', help: t('settings.reminders.nothingLeftOfAnItem') },
+  po_overdue: { name: 'Deliveries overdue', help: t('settings.reminders.sentOrdersPastTheirExpected') },
+});
 
 export function RemindersSection() {
   const act = useAction();
@@ -42,32 +43,31 @@ export function RemindersSection() {
     await act.run(async () => {
       const r = await api<{ rules: Rule[] }>('/api/settings/reminders', { method: 'PATCH', body: { rules } });
       setRules(r.rules);
-    }, 'Reminder settings saved.');
+    }, t('settings.reminders.reminderSettingsSaved'));
   }
 
   return (
     <form className="card stack" onSubmit={save}>
-      <h2 className="h">Reminders</h2>
+      <h2 className="h">{t('common.reminders')}</h2>
       <Alerts error={act.error} notice={act.notice} />
       <p className="muted" style={{ margin: 0 }}>
-        The daily email goes to each user once a day from 07:00 with the reminders their role may see. SMS
-        reminders are coming in release 1.1.
+        {t('settings.reminders.theDailyEmailGoesTo')}
       </p>
       {rules && (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr>
-                <th>Reminder</th>
-                <th>On</th>
-                <th>In the app</th>
-                <th>Daily email</th>
-                <th>Start before due date</th>
+                <th>{t('settings.reminders.reminder')}</th>
+                <th>{t('settings.reminders.on')}</th>
+                <th>{t('settings.reminders.inTheApp')}</th>
+                <th>{t('settings.reminders.dailyEmail')}</th>
+                <th>{t('settings.reminders.startBeforeDueDate')}</th>
               </tr>
             </thead>
             <tbody>
               {rules.map((r) => {
-                const l = LABELS[r.kind] ?? { name: r.kind, help: '' };
+                const l = LABELS()[r.kind] ?? { name: r.kind, help: '' };
                 return (
                   <tr key={r.kind} className={r.isActive ? '' : 'dim'}>
                     <td>
@@ -77,7 +77,7 @@ export function RemindersSection() {
                     <td>
                       <input
                         type="checkbox"
-                        aria-label={`${l.name}: on`}
+                        aria-label={t('settings.reminders.on2', { name: l.name })}
                         checked={r.isActive}
                         onChange={(e) => change(r.kind, { isActive: e.target.checked })}
                       />
@@ -85,7 +85,7 @@ export function RemindersSection() {
                     <td>
                       <input
                         type="checkbox"
-                        aria-label={`${l.name}: in the app`}
+                        aria-label={t('settings.reminders.inTheApp2', { name: l.name })}
                         checked={r.inApp}
                         disabled={!r.isActive}
                         onChange={(e) => change(r.kind, { inApp: e.target.checked })}
@@ -94,7 +94,7 @@ export function RemindersSection() {
                     <td>
                       <input
                         type="checkbox"
-                        aria-label={`${l.name}: daily email`}
+                        aria-label={t('settings.reminders.dailyEmail2', { name: l.name })}
                         checked={r.email}
                         disabled={!r.isActive}
                         onChange={(e) => change(r.kind, { email: e.target.checked })}
@@ -109,7 +109,7 @@ export function RemindersSection() {
                             type="number"
                             min={0}
                             max={60}
-                            aria-label={`${l.name}: days before due date`}
+                            aria-label={t('settings.reminders.daysBeforeDueDate', { name: l.name })}
                             value={r.daysBeforeDue}
                             disabled={!r.isActive}
                             onChange={(e) =>
@@ -118,7 +118,7 @@ export function RemindersSection() {
                               })
                             }
                           />
-                          days
+                          {t('settings.reminders.days')}
                         </span>
                       ) : (
                         <span className="muted">—</span>
@@ -133,7 +133,7 @@ export function RemindersSection() {
       )}
       <div>
         <button className="btn primary" disabled={act.busy || !rules}>
-          Save
+          {t('common.save')}
         </button>
       </div>
     </form>
