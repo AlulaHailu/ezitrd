@@ -52,7 +52,7 @@ Owner asked on 2026-12-01: "plan for the system to work in Amharic too". This ch
 8. **Font:** add Noto Sans Ethiopic (already self-hosted, OFL licence) to the app's font list. Thanks to `unicode-range`, the 198 KB file loads only when Amharic letters are on the screen. This also fixes Amharic item names in the English app today. Ethiopic letters are taller and denser, so in Amharic we check the text size (14 px may need 15 px) and the line height in the browser and only then decide.
 9. **Wording:** one **glossary** of the ≈100 core business words (purchase ግዢ, sale ሽያጭ, store, batch, receivable, payable, credit note, withholding, posted, draft, …) is approved **before** the bulk translation, so a word means the same thing on every screen. Start from the words the landing site already uses. Plain everyday Amharic of the Addis trade, polite form (እርስዎ), no made-up technical words. Where traders use the English word, we keep it.
 10. **Nothing English left over:** an ESLint rule rejects plain English text in `.tsx` (there is a small list of allowed exceptions such as "EziTrd", "ETB", document numbers). It works like `no-alert` (D-144).
-11. **Who may switch on Amharic for customers (OWNER):** Claude writes the first Amharic draft. A native speaker who knows trade or accounting must review it before customers see it (see Q22). Until then the Amharic choice stays hidden behind a setting (`AMHARIC_UI=on`), and the beta stays in English.
+11. **Who may switch on Amharic for customers (OWNER).** **Answered 2026-12-01: the owner is the native reviewer; Amharic is on (`AMHARIC_UI` default on) and he changes texts as he sees them.** Original rule: Claude writes the first Amharic draft. A native speaker who knows trade or accounting must review it before customers see it (see Q22). Until then the Amharic choice stays hidden behind a setting (`AMHARIC_UI=on`), and the beta stays in English.
 
 ## 4. Steps
 
@@ -64,7 +64,7 @@ Test first where there is logic, as in earlier phases. **Steps 1–3 change noth
 | 1 ✅ | **Plumbing (built session 29).** Migration: `app_user.language`, `tenant.default_language` (filled from signup). `t()` helper + dictionary types, language in sign-in / refresh / `/api/me`, `PATCH /api/me/language`, user-menu switch and EN / አማ on sign-in pages (hidden while `AMHARIC_UI` is off), `<html lang>`, font, Amharic dates and money in `lib/dates.tsx` / `lib/ui.tsx`. | Unit: `t()` filling values and plurals, a missing key fails the build, Amharic month names, Pagume. API: language saved and audited, user A cannot change user B, cookie / `Accept-Language` fallback. Tenancy suite covers the new route. | 1 session |
 | 2 ✅ | **Move all screen text into `en.ts`**, file by file (mechanical, about 62 files), then switch on the ESLint rule. | Existing browser tests unchanged = English unchanged. | 1½–2 sessions |
 | 3 | **Server text:** error helpers take keys (≈170 places), zod messages, the 5 user email templates (subject + body), export README in both languages. | API tests: same `code` and English text as today; the same error in `am` gives Amharic text; signup in Amharic → Amharic email (Mailpit / test mailer). | 1 session |
-| 4 | **Amharic dictionary** `am.ts`: Claude's draft, following the glossary → native review → fixes. | Build fails on a missing key; script lists texts that are the same as English, for checking. | ½–1 session + reviewer time |
+| 4 ✅ | **Amharic dictionary** `am.ts`: Claude's draft, following the glossary → native review → fixes. | Build fails on a missing key; script lists texts that are the same as English, for checking. | ½–1 session + reviewer time |
 | 5 | **Amharic browser check:** every screen in Amharic at desktop and phone width, screenshots; fix wrapping, cut-off buttons, table widths. New `e2e/amharic.e2e.ts`: sign in, switch, main flow (purchase → sale → payment → dashboard) in Amharic, no English left in menus/headings, emails arrive in Amharic. Then turn `AMHARIC_UI` on. | Browser tests. | 1 session |
 | 6 | **Printed pages and user guide:** sale / PO print in Amharic or both languages (waits on Q15 and the accountant: legal wording on an invoice is not ours to invent), `docs/user-guide.am.md`. | Browser screenshot of the print pages. | ½–1 session + review |
 
@@ -87,6 +87,14 @@ Total ESTIMATED: **5–7 Claude sessions**, plus the reviewer's time (the glossa
 - `fmtDate()` / `fmtDateTime()` follow the screen language by default.
 - Left for later steps: "ETB" inside texts becomes "ብር" in the Amharic texts (step 4, nothing to change in code); load only the user's dictionary in the browser once `am.ts` is full (step 4/5); the generated keys are readable but some are long (`salesReturns.doc.returnPostedTheCustomerIs`): they can be renamed any time, TypeScript finds every use.
 - `app/layout.tsx` page title and description (browser tab, "EziTrd") stay English.
+
+### Step 4 as built (session 32)
+- Glossary (step 0, draft): `docs/plans/amharic-glossary.md`; words marked **check** for the owner.
+- `am.ts` is a full `Dictionary` again (all ≈970 keys in Amharic; `amWritten` and the English fallback removed), so TypeScript lists any key without an Amharic text.
+- Tests (`packages/shared/test/i18n.test.ts`): every Amharic text has Ethiopic letters (6 deliberate exceptions: SKU, TIN, PCS, an example CSV path); every `{value}` of the English text is kept; plural functions show their number.
+- Found by looking at the Amharic screens: three label lists were made once when the code loaded, or were plain strings the ESLint rule cannot see (dashboard periods, payment-method dropdown, reminder names in Settings). Now in the dictionaries.
+- `e2e/language.e2e.ts` signs in on the Amharic sign-in page (`signInAs(..., 'am')`), checks the menu has no English names and every main screen's heading is Amharic, and saves screenshots to `test-results/language/`.
+- **Still English in Amharic until step 3:** messages from the server (errors, "Too many attempts"), reminder titles in the notification list and the daily email, emails. Role names ("Admin") are data. Date fields (`mm/dd/yyyy`) follow the browser's language.
 
 ## 5. Risks (blunt)
 

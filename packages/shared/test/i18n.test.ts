@@ -2,7 +2,7 @@
 // (TypeScript refuses a missing or extra key, see the Dictionary type), these tests pin the behaviour of t().
 import { describe, expect, it } from 'vitest';
 import { formatEthiopian, ETHIOPIAN_MONTHS_AM } from '../src/ethiopic';
-import { am, amWritten } from '../src/i18n/am';
+import { am } from '../src/i18n/am';
 import { en } from '../src/i18n/en';
 import { fillParams, isLanguage, languageFrom, t, type MessageKey } from '../src/i18n';
 
@@ -39,13 +39,39 @@ describe('t()', () => {
   });
 
   it('every Amharic text is written in Ethiopic letters or is a deliberate exception', () => {
-    // Texts that are the same in both languages on purpose (brand names, codes).
-    const sameOnPurpose = new Set<MessageKey>([]);
-    // Until step 4 only the texts written so far (amWritten); the rest still shows in English (D-151).
-    for (const key of Object.keys(amWritten) as MessageKey[]) {
+    // Texts that are the same in both languages on purpose (codes and field names traders use as they are).
+    const sameOnPurpose = new Set<MessageKey>([
+      'customers.list.tin',
+      'vendors.list.tin',
+      'items.doc.sku',
+      'items.list.sku',
+      'stores.list.pcs',
+      'import.list.electronicsGtMobileGtScreen', // an example category path, as typed in the CSV file
+    ]);
+    for (const key of Object.keys(en) as MessageKey[]) {
       const value = am[key];
       if (typeof value !== 'string' || sameOnPurpose.has(key)) continue;
       expect(/[ሀ-᎟]/.test(value), `${key}: "${value}" has no Amharic letters`).toBe(true);
+    }
+  });
+
+  it('every Amharic text keeps the {named} values of the English one, so no figure goes missing', () => {
+    const names = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const key of Object.keys(en) as MessageKey[]) {
+      const e = en[key];
+      const a = am[key];
+      if (typeof e !== 'string' || typeof a !== 'string') continue;
+      expect(names(a), key).toEqual(names(e));
+    }
+  });
+
+  it('plural texts in Amharic show the number they are given', () => {
+    for (const key of Object.keys(en) as MessageKey[]) {
+      const a = am[key];
+      if (typeof a !== 'function') continue;
+      const text = a({ n: 7, count: 7, overdue: '1,000.00' });
+      expect(text, key).toMatch(/7/);
+      expect(/[ሀ-᎟]/.test(text), key).toBe(true);
     }
   });
 });

@@ -43,7 +43,7 @@ const schema = z.object({
    *  mail. Refused on a real domain, so it can never switch the production check off on the server. */
   ALLOW_LOCAL_SETTINGS: z.enum(['true', 'false']).default('false'),
   /** D-149: offer Amharic on the screens. Off until a native speaker has reviewed the Amharic texts (Q22). */
-  AMHARIC_UI: z.enum(['on', 'off']).default('off'),
+  AMHARIC_UI: z.enum(['on', 'off']).default('on'), // owner reviews the Amharic himself (Q22, 2026-12-01)
 });
 
 type Env = z.infer<typeof schema>;

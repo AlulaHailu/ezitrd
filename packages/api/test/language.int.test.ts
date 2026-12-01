@@ -1,6 +1,6 @@
 // D-149 step 1: the language each user sees the screens in (docs/plans/amharic.md).
 // Per user, starting from the company default (from the signup language). Amharic can be chosen only while
-// AMHARIC_UI is on (it stays hidden until a native speaker has reviewed the texts, Q22).
+// AMHARIC_UI is on (the default since 2026-12-01, Q22; it can still be switched off).
 import { sql } from '@ezitrd/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHandler, type Handler } from '../src/http/handle';
@@ -20,11 +20,13 @@ import {
 
 let env: TestEnv;
 let withAm: Handler; // same database, AMHARIC_UI=on
+let noAm: Handler; // same database, AMHARIC_UI=off
 let t: TestTenant;
 
 beforeAll(async () => {
   env = await startTestApp();
   withAm = createHandler({ ...env.deps, config: { ...env.config, amharicUi: true } });
+  noAm = createHandler({ ...env.deps, config: { ...env.config, amharicUi: false } });
   t = await newTenant(env);
 });
 afterAll(async () => env?.close());
@@ -36,24 +38,24 @@ const setLang = (app: Handler, host: string, token: string, body: unknown) =>
 
 describe('language per user (D-149)', () => {
   it('starts in English; /api/me, sign-in and the public sign-in info say so', async () => {
-    const m = await me(env.app, t.host, t.admin.token);
+    const m = await me(noAm, t.host, t.admin.token);
     expect(m.language).toBe('en');
-    expect(m.languages).toEqual(['en']); // AMHARIC_UI is off by default
-    const signIn = await call(env.app, {
+    expect(m.languages).toEqual(['en']); // AMHARIC_UI=off
+    const signIn = await call(noAm, {
       method: 'POST',
       url: '/api/auth/login',
       host: t.host,
       body: { email: 'owner@example.com', password: PASSWORD },
     });
     expect(signIn.json()).toMatchObject({ language: 'en', languages: ['en'] });
-    const pub = (await call(env.app, { url: '/api/public/branding', host: t.host })).json();
+    const pub = (await call(noAm, { url: '/api/public/branding', host: t.host })).json();
     expect(pub.languages).toEqual(['en']);
     const pubAm = (await call(withAm, { url: '/api/public/branding', host: t.host })).json();
     expect(pubAm.languages).toEqual(['en', 'am']);
   });
 
   it('refuses Amharic while AMHARIC_UI is off, and unknown languages always', async () => {
-    const off = await setLang(env.app, t.host, t.admin.token, { language: 'am' });
+    const off = await setLang(noAm, t.host, t.admin.token, { language: 'am' });
     expect(off.statusCode).toBe(400);
     expect(off.json().error.code).toBe('LANGUAGE_NOT_AVAILABLE');
     expect((await setLang(withAm, t.host, t.admin.token, { language: 'fr' })).statusCode).toBe(400);
@@ -88,9 +90,9 @@ describe('language per user (D-149)', () => {
       );
     expect(again.rows).toHaveLength(1);
     // While Amharic is hidden the stored choice is kept, but the screens are English.
-    expect((await me(env.app, t.host, viewer.token)).language).toBe('en');
+    expect((await me(noAm, t.host, viewer.token)).language).toBe('en');
     // Back to English works even while Amharic is hidden.
-    expect((await setLang(env.app, t.host, viewer.token, { language: 'en' })).statusCode).toBe(200);
+    expect((await setLang(noAm, t.host, viewer.token, { language: 'en' })).statusCode).toBe(200);
   });
 
   it('a company that signed up in Amharic: first Admin and invited users start in Amharic', async () => {

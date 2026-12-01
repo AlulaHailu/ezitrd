@@ -2,7 +2,7 @@
 import type { Language } from '@ezitrd/shared';
 import type { Config } from '../config';
 
-/** Amharic is offered only while AMHARIC_UI is on (until a native speaker has reviewed the texts, Q22). */
+/** Amharic is offered while AMHARIC_UI is on (default since 2026-12-01: the owner reviews the texts, Q22). */
 export function offeredLanguages(config: Config): Language[] {
   return config.amharicUi ? ['en', 'am'] : ['en'];
 }

@@ -16,11 +16,23 @@ interface Rule {
 }
 
 const LABELS = (): Record<string, { name: string; help: string }> => ({
-  cash_collection: { name: 'Cash to collect', help: t('settings.reminders.customerInvoicesDueSoonOr') },
-  payable_due: { name: 'Payments due to vendors', help: t('settings.reminders.purchasesToPaySoonOr') },
-  min_stock: { name: 'Low stock', help: t('settings.reminders.itemsAtOrBelowThe') },
-  out_of_stock: { name: 'Out of stock', help: t('settings.reminders.nothingLeftOfAnItem') },
-  po_overdue: { name: 'Deliveries overdue', help: t('settings.reminders.sentOrdersPastTheirExpected') },
+  cash_collection: {
+    name: t('settings.reminders.kindCashCollection'),
+    help: t('settings.reminders.customerInvoicesDueSoonOr'),
+  },
+  payable_due: {
+    name: t('settings.reminders.kindPayableDue'),
+    help: t('settings.reminders.purchasesToPaySoonOr'),
+  },
+  min_stock: { name: t('settings.reminders.kindMinStock'), help: t('settings.reminders.itemsAtOrBelowThe') },
+  out_of_stock: {
+    name: t('settings.reminders.kindOutOfStock'),
+    help: t('settings.reminders.nothingLeftOfAnItem'),
+  },
+  po_overdue: {
+    name: t('settings.reminders.kindPoOverdue'),
+    help: t('settings.reminders.sentOrdersPastTheirExpected'),
+  },
 });
 
 export function RemindersSection() {

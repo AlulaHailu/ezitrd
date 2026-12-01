@@ -77,12 +77,34 @@ interface Dashboard {
   stockValue?: string;
 }
 
-const PERIODS = [
-  { days: 7, label: '7 days', long: 'last 7 days', unit: 'day' },
-  { days: 30, label: '30 days', long: 'last 30 days', unit: 'day' },
-  { days: 91, label: '13 weeks', long: 'last 13 weeks', unit: 'week' },
-  { days: 364, label: '52 weeks', long: 'last 52 weeks', unit: '4 weeks' },
-] as const;
+// A function, so the names follow the screen language (D-151). `unit` = one bar of the chart.
+const PERIODS = () =>
+  [
+    {
+      days: 7,
+      label: t('dashboard.list.days7'),
+      long: t('dashboard.list.last7Days'),
+      unit: t('dashboard.list.perDay'),
+    },
+    {
+      days: 30,
+      label: t('dashboard.list.days30'),
+      long: t('dashboard.list.last30Days'),
+      unit: t('dashboard.list.perDay'),
+    },
+    {
+      days: 91,
+      label: t('dashboard.list.weeks13'),
+      long: t('dashboard.list.last13Weeks'),
+      unit: t('dashboard.list.perWeek'),
+    },
+    {
+      days: 364,
+      label: t('dashboard.list.weeks52'),
+      long: t('dashboard.list.last52Weeks'),
+      unit: t('dashboard.list.per4Weeks'),
+    },
+  ] as const;
 
 /** Whole part and decimals of a money string, so the decimals can be shown lighter ("528,976" + ".82"). */
 function splitMoney(s: string): [string, string] {
@@ -297,7 +319,8 @@ export default function DashboardPage() {
   const s = d?.sales;
   // Labels follow the figures on screen (the reply's period), not the button just pressed, so a slow reply never
   // shows 30-day figures under a 52-week label.
-  const period = PERIODS.find((p) => p.days === (s?.days ?? days)) ?? PERIODS[1];
+  const periods = PERIODS();
+  const period = periods.find((p) => p.days === (s?.days ?? days)) ?? periods[1];
   const first = session?.user.fullName.split(' ')[0] ?? '';
 
   return (
@@ -310,7 +333,7 @@ export default function DashboardPage() {
         </div>
         {d?.sales && (
           <div className="seg" role="group" aria-label={t('dashboard.list.period')}>
-            {PERIODS.map((p) => (
+            {periods.map((p) => (
               <button key={p.days} aria-pressed={p.days === days} onClick={() => setDays(p.days)}>
                 {p.label}
               </button>

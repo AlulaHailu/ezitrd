@@ -53,7 +53,7 @@ missing setting, when: `BASE_DOMAIN` is localhost; `PUBLIC_WEB_URL_TEMPLATE` is 
 `.local` address; `COOKIE_SECURE=false`; `JWT_SECRET` is shorter than 48 characters. Check the first start's log.
 `ALLOW_LOCAL_SETTINGS=true` (browser tests, local load check) is refused on any real domain.
 
-**Amharic (D-149).** `AMHARIC_UI=off` (default) on the server until the Amharic texts have been reviewed (Q22); `on` shows the EN / አማ switch.
+**Amharic (D-149).** `AMHARIC_UI=on` (default since 2026-12-01, owner) shows the EN / አማ switch; `off` hides it.
 
 **Commands run from the owner's PC against the live database** (`db:migrate`, `tenant:create`, `ops:check`) must
 use the production settings, not the dev `.env`: keep them in a separate file (e.g. `C:\ezitrd-prod\.env`, never in

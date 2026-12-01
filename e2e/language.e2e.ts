@@ -1,8 +1,20 @@
-// D-149 step 1: the screen language. Tenant 1's Admin picks አማ on the sign-in page, signs in, and the choice is
-// saved to the account (survives a reload); EN switches back. The texts themselves are moved to the dictionary in
-// step 2, so this checks the plumbing: <html lang>, the switch, the cookie, the account, the Ethiopic font.
+// D-149: the screen language. Tenant 1's Admin picks አማ on the sign-in page, signs in, and the choice is
+// saved to the account (survives a reload); EN switches back. Checks the plumbing (<html lang>, the switch, the
+// cookie, the account, the Ethiopic font) and, since step 4, that the screens really show the Amharic texts.
 import { expect, test } from '@playwright/test';
+import { t as text } from '../packages/shared/src/i18n';
 import { signInAs, tenant, url } from './support/helpers';
+
+// Screens looked at in Amharic (screenshots in test-results/language/ for the owner's review).
+const SCREENS = [
+  '/dashboard',
+  '/items',
+  '/sales/new',
+  '/purchases/new',
+  '/stock',
+  '/receivables',
+  '/settings',
+];
 
 test('language switch: sign-in page -> account -> back to English', async ({ browser }) => {
   const context = await browser.newContext();
@@ -20,7 +32,11 @@ test('language switch: sign-in page -> account -> back to English', async ({ bro
   await expect(page.getByRole('group', { name: 'ቋንቋ' })).toBeVisible();
   expect((await context.cookies()).find((c) => c.name === 'ezitrd_lang')?.value).toBe('am');
 
-  await signInAs(page, t.subdomain, t.email, t.password);
+  await expect(
+    page.getByRole('heading', { name: text('am', 'login.list.signInToYourWorkspace') }),
+  ).toBeVisible();
+
+  await signInAs(page, t.subdomain, t.email, t.password, 'am');
   const header = page.getByRole('group', { name: 'ቋንቋ' });
   await expect(header.getByRole('button', { name: 'አማ' })).toHaveAttribute('aria-pressed', 'true');
   await expect(html).toHaveAttribute('lang', 'am');
@@ -31,6 +47,23 @@ test('language switch: sign-in page -> account -> back to English', async ({ bro
     )
     .toBeGreaterThan(0);
   await page.screenshot({ path: 'test-results/language/header-am.png' });
+
+  // The menu is in Amharic and none of its English names are left.
+  const menu = page.getByRole('navigation', { name: text('am', 'layout.main') });
+  await expect(menu.getByRole('link', { name: text('am', 'layout.dashboard') })).toBeVisible();
+  await expect(menu.getByRole('link', { name: text('am', 'common.sales'), exact: true })).toBeVisible();
+  for (const key of ['layout.dashboard', 'common.sales', 'common.purchases', 'layout.settings'] as const) {
+    await expect(menu.getByRole('link', { name: text('en', key), exact: true })).toHaveCount(0);
+  }
+  for (const path of SCREENS) {
+    await page.goto(url(t.subdomain, path));
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('h1').first()).toContainText(/[ሀ-᎟]/);
+    await page.screenshot({
+      path: `test-results/language/am${path.replaceAll('/', '-')}.png`,
+      fullPage: true,
+    });
+  }
 
   // Saved on the account: a reload (new session payload from the server) keeps Amharic.
   await page.reload();

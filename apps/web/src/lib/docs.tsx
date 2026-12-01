@@ -616,7 +616,8 @@ export const PAYMENT_METHOD_LABEL = (): Record<string, string> => ({
   withholding: t('docs.withholdingReceipt'),
 });
 /** Methods a user can pick on the payment forms (withholding receipts have their own form on the document, D-123). */
-const PICKABLE_METHODS = Object.entries(PAYMENT_METHOD_LABEL()).filter(([k]) => k !== 'withholding');
+// A function, not a list made once: the names must follow the screen language (D-151).
+const pickableMethods = () => Object.entries(PAYMENT_METHOD_LABEL()).filter(([k]) => k !== 'withholding');
 
 export function MethodSelect({
   value,
@@ -629,7 +630,7 @@ export function MethodSelect({
 }) {
   return (
     <select className="in" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      {PICKABLE_METHODS.map(([k, v]) => (
+      {pickableMethods().map(([k, v]) => (
         <option key={k} value={k}>
           {v}
         </option>

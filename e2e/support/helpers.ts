@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { WEB_PORT, type E2eState } from '../global-setup';
+import { t as text, type Language } from '../../packages/shared/src/i18n';
 
 export function state(): E2eState {
   return JSON.parse(readFileSync(join(import.meta.dirname, '..', '.state.json'), 'utf8')) as E2eState;
@@ -20,22 +21,29 @@ export async function signIn(page: Page, i: 0 | 1 = 0) {
   await signInAs(page, t.subdomain, t.email, t.password);
 }
 
-export async function signInAs(page: Page, subdomain: string, email: string, password: string) {
+/** `lang`: the language the sign-in page shows (the ezitrd_lang cookie of this browser context). */
+export async function signInAs(
+  page: Page,
+  subdomain: string,
+  email: string,
+  password: string,
+  lang: Language = 'en',
+) {
   await page.goto(url(subdomain, '/login'));
   // Typing before React has taken over the page can be lost; wait until the page has settled.
   await page.waitForLoadState('networkidle');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel(text(lang, 'common.email')).fill(email);
+  await page.getByLabel(text(lang, 'login.list.password')).fill(password);
+  await page.getByRole('button', { name: text(lang, 'login.list.signIn'), exact: true }).click();
   // The whole suite signs in more than 10 times a minute, the real login limit (per IP). Wait it out once
   // instead of weakening the limit for tests.
   const limited = page.getByText('Too many attempts. Wait a moment and try again.');
-  const signedIn = page.getByRole('button', { name: 'Sign out' });
+  const signedIn = page.getByRole('button', { name: text(lang, 'layout.signOut') });
   await expect(signedIn.or(limited)).toBeVisible();
   if (await limited.isVisible()) {
     test.info().setTimeout(test.info().timeout + 75_000);
     await page.waitForTimeout(61_000);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: text(lang, 'login.list.signIn'), exact: true }).click();
   }
   await expect(signedIn).toBeVisible();
 }
