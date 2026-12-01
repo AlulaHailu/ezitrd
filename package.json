@@ -7,6 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "start": "npm --prefix apps/web run start",
     "db:bootstrap": "pnpm --filter @ezitrd/db run bootstrap",
     "db:migrate": "pnpm --filter @ezitrd/db run migrate",
     "db:lint": "pnpm --filter @ezitrd/db run lint-rls",
