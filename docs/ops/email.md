@@ -9,6 +9,24 @@ request, optional `MAIL_REPLY_TO`, and `pnpm mail:check` (settings, DNS records,
 **Not built:** bounce handling (a refused address shows in the server log as `after-commit task failed`;
 bounces that come back later go to the sending service's dashboard), HTML emails.
 
+## 0. What is set up (2026-12-01)
+
+- **Service: Brevo free** (owner's account). Domain `ezitrd.com` **authenticated** (no branded subdomain: our
+  emails are plain text and `*.ezitrd.com` is for tenants). Sender `EziTrd <no-reply@ezitrd.com>` verified.
+  The older sender `Ezi Trade <owner's Gmail>` is still in the account; do not use it (a Gmail From fails DMARC).
+- **DNS at AletCloud** (added by Claude through the AletCloud tools; AletCloud refuses TTL below 7200):
+  TXT `@` `brevo-code:…`, CNAME `brevo1._domainkey` → `b1.ezitrd-com.dkim.brevo.com`, CNAME `brevo2._domainkey`
+  → `b2.ezitrd-com.dkim.brevo.com`, TXT `_dmarc` `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com` (DMARC
+  reports go to Brevo's dashboard). **No SPF record**: Brevo did not ask for one; DMARC passes through DKIM. When a
+  mailbox host for `support@` is added, give it the one SPF record (and MX).
+- **SMTP:** `smtp-relay.brevo.com:587`, login `c613a1001@smtp-brevo.com`, SMTP key named `EZITRD` (owner keeps
+  it; it is in the owner's `.env` on a line `EZITRD=`, which the app does not read, so dev mail still goes to
+  Mailpit). On the server, put the key in `SMTP_PASSWORD`.
+- **First test (2026-12-01):** `mail:check` from the owner's PC on a phone hotspot: login OK, test email accepted,
+  Brevo log "Delivered" to Gmail. Inbox/Spam and SPF/DKIM/DMARC in "Show original": owner to look (table in §4).
+  On the hotspot, TLS sometimes took > 10 s (the D-148 timeout) and the hotspot's DNS timed out on TXT lookups;
+  the same records answer correctly through Google/Cloudflare DNS-over-HTTPS. Re-run `mail:check` on the server.
+
 ## 1. Choose a sending service (owner: account, money)
 
 Volume estimate for the beta: the digest is the biggest part, at most one per user per day. With 5 businesses × 5 users,
