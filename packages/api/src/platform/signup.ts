@@ -1,4 +1,4 @@
-// Self-signup and manual plan activation (D-17, D-147). PLATFORM connection (BYPASSRLS): these run before any
+// Self-signup and manual plan activation (D-17, D-147). PLATFORM connection (all tenants, D-150): these run before any
 // tenant exists, so there is no tenant context to work in. Called only from platform/apex.ts (the ezitrd.com API)
 // and the billing:activate CLI.
 //

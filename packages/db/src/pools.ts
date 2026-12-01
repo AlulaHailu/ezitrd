@@ -1,6 +1,6 @@
 // Database connections. Two kinds are used at runtime:
 //   AppDb       ezitrd_app (NOBYPASSRLS). The API request path. Use ONLY through withTenant().
-//   PlatformDb  ezitrd_platform (BYPASSRLS). Tenant creation, platform jobs. ONLY code under
+//   PlatformDb  ezitrd_platform (all tenants via the platform_access policy, D-150). Tenant creation, platform jobs. ONLY code under
 //               packages/api/src/platform may use it (enforced by `pnpm lint:tenancy`).
 // The migrator connection is used only by the migration runner (migrate.ts), never at runtime.
 //

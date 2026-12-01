@@ -3,5 +3,5 @@ import { createAppDb, type AppDb } from '@ezitrd/db';
 import type { Config } from './config';
 
 export function openAppDb(config: Config): AppDb {
-  return createAppDb({ database: config.database, max: 10 });
+  return createAppDb({ database: config.database, max: config.appPoolMax });
 }

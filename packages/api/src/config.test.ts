@@ -77,3 +77,11 @@ describe('production settings check', () => {
     ).not.toThrow();
   });
 });
+
+describe('app pool size', () => {
+  it('defaults to 10 and follows PG_APP_POOL_MAX (small managed database plans)', () => {
+    expect(prod({ PG_APP_POOL_MAX: undefined }).appPoolMax).toBe(10);
+    expect(prod({ PG_APP_POOL_MAX: '4' }).appPoolMax).toBe(4);
+    expect(() => prod({ PG_APP_POOL_MAX: '0' })).toThrow();
+  });
+});

@@ -4,9 +4,12 @@ One Next.js process serves screens and API (D-127). PostgreSQL 16. Status: **wri
 Two targets; the owner chose A on the **Pro app** (512 MiB, D-136, 2026-11-26). B stays the fallback if A cannot meet a blocker below.
 
 ## Blockers to clear before the first beta business
-1. **Database roles on Alet managed PostgreSQL.** We need `ezitrd_app` (NOBYPASSRLS), `ezitrd_platform` (BYPASSRLS),
-   `ezitrd_migrator`, and a superuser once for `db:bootstrap` and for backups. Ask Alet (question 7 in
-   `docs/reports/hosting-aletcloud.md`) or test with the account. If refused: target B.
+1. ~~**Database roles on Alet managed PostgreSQL.**~~ **Cleared 2026-12-01 (D-150), proven on Alet:** bootstrap, all migrations, tenant isolation and a backup ran as Alet's admin login; the backup restored locally. Tested 2026-12-01 on a free Solo instance: the admin login has
+   CREATEROLE but no BYPASSRLS and cannot create databases, so the old `ezitrd_platform` (BYPASSRLS) was refused.
+   **Fixed by D-150:** no role needs BYPASSRLS any more (policy `platform_access`, migration 0022), and
+   `db:bootstrap` uses the existing database. On Alet set `PG_SUPERUSER` / `PG_SUPERUSER_PASSWORD` to the admin
+   login Alet shows, `PG_DATABASE` to its database name. Backups run as `ezitrd_migrator`. Note: Alet's password may
+   contain `:` or `@`; we build connections from parts, so put it in `.env` as is (never in a URL unencoded).
 2. ~~**Uploaded logos.**~~ **Done (D-135, 2026-11-26):** logos are stored in the database (table `tenant_file`),
    so a deploy that wipes the app's files loses nothing, and the database backup covers them.
 3. **Subdomains.** Each business is `<name>.ezitrd.com`. A needs Alet's app platform to accept a wildcard custom
@@ -23,7 +26,7 @@ Put these in the host's secret settings (A) or `/srv/ezitrd/.env`, mode 600 (B).
 | `PGHOST`, `PGPORT`, `PG_DATABASE` | the database |
 | `PGSSLMODE` | `require` if the database is reached over a network (managed DB). `require` also checks the server certificate; if Alet's certificate cannot be checked, `no-verify` (encrypted, not verified) is the fallback: note it as a known gap |
 | `EZITRD_APP_PASSWORD`, `EZITRD_PLATFORM_PASSWORD`, `EZITRD_MIGRATOR_PASSWORD` | long random strings (different from dev) |
-| `PG_SUPERUSER`, `PG_SUPERUSER_PASSWORD` | only where `db:bootstrap` / `db:backup` run; not needed by the app process |
+| `PG_SUPERUSER`, `PG_SUPERUSER_PASSWORD` | only where `db:bootstrap` / `db:restore-drill` run (on Alet: the admin login Alet gives, D-150); not needed by the app process |
 | `JWT_SECRET` | 64 random characters (`openssl rand -base64 48`) |
 | `BASE_DOMAIN` | `ezitrd.com` |
 | `PUBLIC_WEB_URL_TEMPLATE` | `https://{subdomain}.ezitrd.com` |

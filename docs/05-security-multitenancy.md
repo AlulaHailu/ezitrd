@@ -17,9 +17,18 @@ One shared database, one schema. Every tenant row carries `tenant_id`. Four inde
 ### Three database roles
 | Role | Used by | Attributes | Notes |
 |---|---|---|---|
-| `ezitrd_migrator` | deployment tooling only | owns schema | can `SET ROLE ezitrd_platform` (needed to own `resolve_tenant`); protect the credential |
+| `ezitrd_migrator` | deployment tooling, backups | owns schema, NOBYPASSRLS | member of `ezitrd_platform` (needed to own `resolve_tenant`), so it also sees every tenant through `platform_access`; backups run as this role (`pg_dump --enable-row-security`); protect the credential |
 | `ezitrd_app` | API request path | NOBYPASSRLS, no CREATE | no access to platform tables; read-only on `plan`, `subscription*`; column-limited UPDATE on `tenant`; cannot UPDATE/DELETE history |
-| `ezitrd_platform` | signup, platform console, trial/expiry/billing jobs, reminder generation | BYPASSRLS | tiny pool, separate code module, every call audited; cannot UPDATE/DELETE `batch`, `stock_movement`, `audit_log` |
+| `ezitrd_platform` | signup, platform console, trial/expiry/billing jobs, reminder generation | NOBYPASSRLS; all tenants through the `platform_access` policy (D-150) | tiny pool, separate code module, every call audited; cannot UPDATE/DELETE `batch`, `stock_movement`, `audit_log` |
+
+**No role has BYPASSRLS (D-150, 2026-12-01).** Managed PostgreSQL (AletCloud) gives an admin login with CREATEROLE but without BYPASSRLS, and PostgreSQL 16 lets only a BYPASSRLS role create one. Instead every tenant table (and `tenant`) has two policies, OR-ed by PostgreSQL:
+
+| Policy | For | Rule |
+|---|---|---|
+| `tenant_isolation` | everyone | `tenant_id = current_tenant_id()` (USING + WITH CHECK). The only policy the app role gets. |
+| `platform_access` | `ezitrd_platform` and its members only | `USING (true) WITH CHECK (true)`: all rows, the same reach BYPASSRLS gave. |
+
+`apply_tenant_rls(table)` creates both. `assert_rls_coverage()` (after every migration and in CI) refuses: a tenant table missing either policy, any other policy, a `platform_access` widened to other roles or narrowed, and `ezitrd_app` being a member of `ezitrd_platform` or `ezitrd_migrator` (it would inherit the all-tenant policy) or having SUPERUSER/BYPASSRLS. Tests: `packages/db/test/rls.tenancy.test.ts`, block "D-150".
 
 Reminder/analytics background jobs that iterate tenants should **not** use `ezitrd_platform` for tenant data: list tenant ids with the platform pool, then process each tenant with `withTenant(app pool, tenantId, …)`.
 

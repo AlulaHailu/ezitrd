@@ -1,4 +1,4 @@
-// Tenant creation on the PLATFORM connection (BYPASSRLS). Phase 1 uses it from the tenant:create CLI;
+// Tenant creation on the PLATFORM connection (all tenants, D-150). Phase 1 uses it from the tenant:create CLI;
 // Phase 6 self-signup will call the same function after email confirmation.
 // Everything happens in ONE transaction: tenant row, provision_tenant_defaults, first Admin, invite, audit.
 import { createPlatformDb, sql, withPlatform, type PlatformDb, type PlatformTx } from '@ezitrd/db';

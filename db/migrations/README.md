@@ -26,6 +26,7 @@ PostgreSQL 16 (15 is the minimum: the reconciliation view uses `security_invoker
 | `0019_insight.sql` | migrator | Phase 5: `notification.resolved_at/updated_at` (reminder episodes, dedupe unique among open rows only), `notification_read` (read per user), `notification_digest` (one digest per user per day), app DELETE on `idempotency_key` (24 h purge) (D-137, D-138, D-140) |
 | `0020_self_signup.sql` | migrator | Self-signup (D-147): `pending_signup` loses `password_hash`, gains phone, language, `plan_code`/`billing_period` (NULL = trial), `email_confirmed_at`, `created_tenant_id`, stricter address rule; `plan.price_yearly` and the starter/business plans |
 | `0021_language.sql` | migrator | Amharic UI step 1 (D-149): `app_user.language` (per user) and `tenant.default_language` (new users start with it; from the signup language), both `en`/`am`. Backfill of Amharic signups runs as `ezitrd_platform` (as in 0017). |
+| `0022_platform_access_policy.sql` | migrator | No BYPASSRLS (D-150): policy `platform_access` (`TO ezitrd_platform`, all rows) on every tenant table and `tenant`; `apply_tenant_rls()` creates it with `tenant_isolation`; `assert_rls_coverage()` checks both policies, no others, and that `ezitrd_app` is not a member of the platform/migrator roles. The attribute itself is removed by 0000 (`pnpm db:bootstrap`). |
 | `../seed/reserved_subdomains.sql` | platform | subdomains tenants cannot claim |
 | `../tests/rls_smoke.sql` | superuser | database-level isolation smoke test (fresh DB only) |
 
@@ -41,7 +42,7 @@ Bookkeeping is `ezitrd_meta.schema_migrations (filename, checksum)`. It lives ou
 ## Rules
 - Forward-only. Never edit an applied migration; add a new one.
 - Run each file in a single transaction (`psql --single-transaction`, or your runner's default). `0000` is the exception because roles/extensions are cluster-level.
-- Every new tenant table: `tenant_id uuid NOT NULL REFERENCES tenant(id)`, `PRIMARY KEY (tenant_id, id)`, composite FKs `(tenant_id, x_id)`, then `SELECT apply_tenant_rls('public.<table>');` (from 0009), then explicit GRANTs. The runner runs `assert_rls_coverage()` after every migration and fails if a table was missed.
+- Every new tenant table: `tenant_id uuid NOT NULL REFERENCES tenant(id)`, `PRIMARY KEY (tenant_id, id)`, composite FKs `(tenant_id, x_id)`, then `SELECT apply_tenant_rls('public.<table>');` (from 0009; since 0022 it adds both `tenant_isolation` and `platform_access`), then explicit GRANTs. The runner runs `assert_rls_coverage()` after every migration and fails if a table was missed.
 - No default privileges on purpose: a forgotten GRANT fails loudly.
 - Money `numeric(18,2)`, quantity `numeric(18,3)`, unit cost `numeric(18,4)`. No floats.
 

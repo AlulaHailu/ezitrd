@@ -1,6 +1,7 @@
 // Plain-SQL migration runner. Deliberately small so it can be read in one sitting.
 //
-//   bootstrap(db)  as SUPERUSER: create the database if missing, run 0000 (roles + extensions),
+//   bootstrap(db)  as SUPERUSER (or a managed database's admin login, D-150): create the database if missing,
+//                  run 0000 (roles + extensions),
 //                  set the three role passwords from env, create the ezitrd_meta bookkeeping schema.
 //   migrate(db)    as ezitrd_migrator: apply every not-yet-applied db/migrations/NNNN_*.sql (except 0000)
 //                  in filename order, each in ONE transaction; re-run seeds; then assert_rls_coverage().
@@ -54,14 +55,19 @@ async function withClient<T>(config: pg.ClientConfig, fn: (c: pg.Client) => Prom
 export async function bootstrap(database: string, log: Log = quiet): Promise<void> {
   assertDbName(database);
 
-  // 1. Create the database (CREATE DATABASE cannot run inside a transaction or take parameters).
-  await withClient(connectionConfig('superuser', 'postgres'), async (c) => {
-    const { rowCount } = await c.query('SELECT 1 FROM pg_database WHERE datname = $1', [database]);
-    if (rowCount === 0) {
+  // 1. Create the database if it does not exist (CREATE DATABASE cannot run inside a transaction or take
+  //    parameters). Try the database itself first: a managed database (AletCloud, D-150) already exists, and its
+  //    admin login may neither create databases nor connect to `postgres`.
+  const exists = await withClient(connectionConfig('superuser', database), async () => true).catch((e: unknown) => {
+    if ((e as { code?: string }).code === '3D000') return false; // invalid_catalog_name: no such database
+    throw e;
+  });
+  if (!exists) {
+    await withClient(connectionConfig('superuser', 'postgres'), async (c) => {
       await c.query(`CREATE DATABASE ${database}`);
       log(`created database ${database}`);
-    }
-  });
+    });
+  }
 
   // 2. Roles, extensions, schema grants (0000). Roles are cluster-wide; grants are per database,
   //    so 0000 runs for every database. It is idempotent.

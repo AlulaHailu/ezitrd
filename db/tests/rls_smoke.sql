@@ -6,7 +6,7 @@
 -- it is the minimum proof that the database layer itself does what the design claims.
 
 \set ON_ERROR_STOP on
-\echo '--- setup (as ezitrd_platform, BYPASSRLS) ---'
+\echo '--- setup (as ezitrd_platform, all tenants via platform_access (D-150)) ---'
 SET ROLE ezitrd_platform;
 
 INSERT INTO tenant (id, subdomain, company_name) VALUES
@@ -148,7 +148,7 @@ BEGIN
   END;
 END $$;
 
--- even the platform role (BYPASSRLS) cannot rewrite history: privilege revoked, trigger as a second wall
+-- even the platform role (sees all tenants) cannot rewrite history: privilege revoked, trigger as a second wall
 RESET ROLE;
 SET ROLE ezitrd_platform;
 DO $$

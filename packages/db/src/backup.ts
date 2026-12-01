@@ -8,9 +8,13 @@
 //                                no stock mismatch, and the app role still sees nothing without a tenant
 //                                (fail-closed). Drops the throwaway database unless --keep.
 //
-// Both run as the PostgreSQL superuser (PG_SUPERUSER): tables use FORCE ROW LEVEL SECURITY, so the owner sees no
-// rows; only a superuser dumps everything. Never run against production from a laptop over the internet: run on
-// the server (or the backup machine) and copy the file off-site (docs/ops/backup-restore.md).
+// The backup runs as ezitrd_migrator (D-150): it owns every object and, as a member of ezitrd_platform, sees every
+// tenant's rows through the platform_access policy. pg_dump gets --enable-row-security, because without it pg_dump
+// refuses tables with row-level security unless it runs as a superuser or a BYPASSRLS role, and a managed database
+// (AletCloud) offers neither. The restore drill creates a database, so it runs as the PostgreSQL superuser
+// (PG_SUPERUSER) on a machine where we have one (the owner's PC or the backup machine), never on the managed host.
+// Never run against production from a laptop over the open internet without TLS (PGSSLMODE=require); copy the file
+// off-site (docs/ops/backup-restore.md).
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -36,13 +40,21 @@ const pgBin = (name: string) => {
   return dir ? join(dir, name) : name;
 };
 
-function superEnv(database: string) {
-  const c = connectionConfig('superuser', database);
-  return {
-    conn: c,
-    env: { ...process.env, PGHOST: c.host, PGPORT: String(c.port), PGUSER: c.user, PGPASSWORD: c.password },
-  };
+/** pg (Node) understands PGSSLMODE=no-verify (encrypted, certificate not checked); libpq (pg_dump, pg_restore) does
+ *  not, and its `require` means exactly that. Exported for the unit test. */
+export function libpqSslMode(mode: string | undefined): string | undefined {
+  return mode === 'no-verify' ? 'require' : mode;
 }
+
+function roleEnv(role: 'superuser' | 'migrator', database: string) {
+  const c = connectionConfig(role, database);
+  const env: NodeJS.ProcessEnv = { ...process.env, PGHOST: c.host, PGPORT: String(c.port), PGUSER: c.user, PGPASSWORD: c.password };
+  const ssl = libpqSslMode(process.env.PGSSLMODE);
+  if (ssl === undefined) delete env.PGSSLMODE;
+  else env.PGSSLMODE = ssl;
+  return { conn: c, env };
+}
+const superEnv = (database: string) => roleEnv('superuser', database);
 
 async function withClient<T>(c: pg.ClientConfig, fn: (cl: pg.Client) => Promise<T>): Promise<T> {
   const cl = new pg.Client(c);
@@ -83,14 +95,14 @@ export async function backup(database: string, log: (m: string) => void): Promis
   await mkdir(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, 'Z');
   const file = join(dir, `${database}_${stamp}.dump`);
-  const { conn, env } = superEnv(database);
+  const { conn, env } = roleEnv('migrator', database);
 
   // Counts first, then the dump. pg_dump takes one consistent snapshot; rows written between the two steps make
   // the drill report a difference, so run backups when nobody is posting (night) or read the report with that in
   // mind.
   const snap = await withClient(conn, snapshot);
   const serverVersion = await withClient(conn, async (cl) => (await cl.query('SHOW server_version')).rows[0].server_version as string);
-  await run(pgBin('pg_dump'), ['--format=custom', '--compress=6', '--file', file, '--dbname', database], { env });
+  await run(pgBin('pg_dump'), ['--format=custom', '--compress=6', '--enable-row-security', '--file', file, '--dbname', database], { env });
   const manifest: Manifest = {
     database,
     createdAt: new Date().toISOString(),

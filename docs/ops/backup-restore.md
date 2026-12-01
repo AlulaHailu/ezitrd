@@ -26,10 +26,12 @@ legal). Example with rclone to an S3 bucket: `rclone copy backups/ alet-s3:ezitr
 `pnpm ops:check` warns when the newest file in `BACKUP_DIR` is older than 26 h (set `BACKUP_DIR` in its environment).
 
 ## Managed PostgreSQL (Alet DB Pro)
-Alet makes a daily logical export in the same data centre, no point-in-time restore. Whether we get a superuser (or a
-BYPASSRLS role) there is **not known** (question 7 in `docs/reports/hosting-aletcloud.md`). If not, our own
-`db:backup` cannot see tenant rows; then we rely on Alet's export plus a dump as `ezitrd_platform` (BYPASSRLS) if
-Alet allows that role at all. Settle this before the first beta business.
+Alet keeps its own automatic backups (Pro plan: 7 days, same data centre, no point-in-time restore). **Tested
+2026-12-01:** Alet gives no superuser and no BYPASSRLS (admin login with CREATEROLE, owner of the one database it
+creates). Since D-150 that is enough: `pnpm db:backup` runs as `ezitrd_migrator` with `pg_dump --enable-row-security`
+and sees every tenant through the `platform_access` policy. Set `PGSSLMODE=require` when dumping over the network.
+The restore drill needs `CREATE DATABASE`, which Alet does not allow: run it on the owner's PC (local PostgreSQL)
+with the dump copied there.
 
 ## Restore for real (after a loss)
 1. Stop the app (no writes while restoring).
@@ -44,4 +46,5 @@ starts. Repeat monthly during the beta.
 
 | Date | Where | Dump | Result |
 |---|---|---|---|
+| 2026-12-01 | Alet free Solo PG 16.15 (`ezitrd-roletest`) → owner's PC (PG 18) | test data, 2 tenants, 62 tables, 376 rows; dump as `ezitrd_migrator` over TLS | passed (checksum, row counts, last migration 0022, coverage, stock, fail-closed). Not the real-size drill the rule asks for. |
 | 2026-11-26 | Owner's PC, PostgreSQL 18.4, dev database (`ezitrd_dev`) | 59 tables, 627 rows | **Passed**: checksum, restore 9.1 s, row counts match, last migration `0017_purchase_return_tax.sql`, RLS coverage, 0 stock mismatches, app role without tenant sees 0 users. Proves the scripts, not the server. |

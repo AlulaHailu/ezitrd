@@ -292,8 +292,107 @@ describe('§8.10 privilege limits', () => {
     expect(rows).toEqual([
       { rolname: 'ezitrd_app', rolsuper: false, rolbypassrls: false },
       { rolname: 'ezitrd_migrator', rolsuper: false, rolbypassrls: false },
-      { rolname: 'ezitrd_platform', rolsuper: false, rolbypassrls: true },
+      // D-150: no BYPASSRLS anywhere. Managed PostgreSQL (AletCloud) cannot create such a role; the platform role
+      // reaches every tenant through the platform_access policy instead.
+      { rolname: 'ezitrd_platform', rolsuper: false, rolbypassrls: false },
     ]);
+  });
+});
+
+describe('D-150 platform access by policy, not BYPASSRLS', () => {
+  let m: pg.Client;
+  beforeAll(async () => {
+    m = await connectAs('migrator', database);
+  });
+  afterAll(async () => {
+    await m?.end();
+  });
+
+  it('the platform role sees both tenants on every tenant table that holds rows for both, and the tenant table', async () => {
+    const missing: string[] = [];
+    for (const t of [...tenantTables, 'tenant']) {
+      const col = t === 'tenant' ? 'id' : 'tenant_id';
+      // Ground truth on a superuser connection (superusers skip RLS).
+      const su = await connectAs('superuser', database);
+      let truth: number;
+      try {
+        truth = (await su.query(
+          `SELECT count(DISTINCT ${col})::int AS n FROM public.${t} WHERE ${col} IN ($1, $2)`, [a.id, b.id])).rows[0].n;
+      } finally {
+        await su.end();
+      }
+      const { rows } = await sql<{ n: number }>`
+        SELECT count(DISTINCT ${sql.ref(col)})::int AS n FROM ${sql.table(t)}
+        WHERE ${sql.ref(col)} IN (${a.id}, ${b.id})`.execute(platform);
+      if (rows[0]!.n !== truth) missing.push(`${t}: platform sees ${rows[0]!.n} of ${truth} tenants`);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('ezitrd_app has no privileges of the platform or migrator role (it would inherit the all-tenant policy)', async () => {
+    const { rows } = await m.query(`
+      SELECT pg_has_role('ezitrd_app', 'ezitrd_platform', 'MEMBER') AS platform,
+             pg_has_role('ezitrd_app', 'ezitrd_migrator', 'MEMBER') AS migrator`);
+    expect(rows[0]).toEqual({ platform: false, migrator: false });
+  });
+
+  it('every policy is tenant_isolation (for everyone) or platform_access (for ezitrd_platform only)', async () => {
+    const { rows } = await m.query(`
+      SELECT tablename, policyname, roles::text AS roles, permissive, qual, with_check
+      FROM pg_policies WHERE schemaname = 'public'
+        AND NOT (policyname = 'tenant_isolation' AND roles = '{public}')
+        AND NOT (policyname = 'platform_access' AND roles = '{ezitrd_platform}' AND permissive = 'PERMISSIVE'
+                 AND qual = 'true' AND with_check = 'true')`);
+    expect(rows).toEqual([]);
+  });
+
+  // Each case breaks the rule inside a transaction that is rolled back; assert_rls_coverage() must refuse it.
+  it.each([
+    ['a tenant table with only the tenant policy',
+      `CREATE TABLE public.half_rls (tenant_id uuid NOT NULL, id uuid PRIMARY KEY);
+       ALTER TABLE public.half_rls ENABLE ROW LEVEL SECURITY; ALTER TABLE public.half_rls FORCE ROW LEVEL SECURITY;
+       CREATE POLICY tenant_isolation ON public.half_rls USING (tenant_id = current_tenant_id())`],
+    ['the tenant table without platform_access', 'DROP POLICY platform_access ON tenant'],
+    ['platform_access widened to everyone',
+      `DROP POLICY platform_access ON item;
+       CREATE POLICY platform_access ON item USING (true) WITH CHECK (true)`],
+    ['an extra policy', `CREATE POLICY sneaky ON item FOR SELECT USING (true)`],
+  ])('assert_rls_coverage() refuses %s', async (_label, ddl) => {
+    await m.query('BEGIN');
+    try {
+      await m.query(ddl);
+      const err = await m.query('SELECT assert_rls_coverage()').then(() => null, (e: Error) => e.message);
+      expect(err).toMatch(/RLS coverage failure/);
+    } finally {
+      await m.query('ROLLBACK');
+    }
+  });
+
+  it('assert_rls_coverage() refuses when ezitrd_app is made a member of the platform role', async () => {
+    const su = await connectAs('superuser', database);
+    try {
+      await su.query('BEGIN');
+      await su.query('GRANT ezitrd_platform TO ezitrd_app');
+      const err = await su.query('SELECT assert_rls_coverage()').then(() => null, (e: Error) => e.message);
+      expect(err).toMatch(/RLS coverage failure/);
+    } finally {
+      await su.query('ROLLBACK');
+      await su.end();
+    }
+  });
+
+  it('apply_tenant_rls() gives a new table both policies, so coverage passes', async () => {
+    await m.query('BEGIN');
+    try {
+      await m.query('CREATE TABLE public.new_tenant_thing (tenant_id uuid NOT NULL, id uuid PRIMARY KEY)');
+      await m.query(`SELECT apply_tenant_rls('public.new_tenant_thing')`);
+      await m.query('SELECT assert_rls_coverage()');
+      const { rows } = await m.query(
+        `SELECT policyname FROM pg_policies WHERE tablename = 'new_tenant_thing' ORDER BY 1`);
+      expect(rows.map((r) => r.policyname)).toEqual(['platform_access', 'tenant_isolation']);
+    } finally {
+      await m.query('ROLLBACK');
+    }
   });
 });
 

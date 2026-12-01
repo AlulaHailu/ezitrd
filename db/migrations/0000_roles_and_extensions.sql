@@ -5,8 +5,12 @@
 -- Three database roles, three jobs:
 --   ezitrd_migrator  owns the schema; runs migrations. Never used by the running app.
 --   ezitrd_app       used by the API for ALL tenant requests. NOBYPASSRLS, not an owner => RLS always applies.
---   ezitrd_platform  BYPASSRLS. Used ONLY by: signup/provisioning, platform console, trial-expiry and other
+--   ezitrd_platform  sees every tenant through the platform_access policy (0022, D-150), NOT through BYPASSRLS.
+--                    Used ONLY by: signup/provisioning, platform console, trial-expiry and other
 --                    cross-tenant jobs. Keep its pool tiny and its code path separate and reviewed.
+--
+-- Runs as a superuser locally, or as the admin login of a managed database (CREATEROLE, owner of the database,
+-- no BYPASSRLS; AletCloud). Nothing here needs more than that. Re-run by every `pnpm db:bootstrap`.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;   -- gen_random_uuid() on older builds, digest helpers
 CREATE EXTENSION IF NOT EXISTS citext;     -- case-insensitive email
@@ -20,7 +24,13 @@ BEGIN
     CREATE ROLE ezitrd_app LOGIN PASSWORD 'CHANGE_ME_APP' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ezitrd_platform') THEN
-    CREATE ROLE ezitrd_platform LOGIN PASSWORD 'CHANGE_ME_PLATFORM' NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE;
+    CREATE ROLE ezitrd_platform LOGIN PASSWORD 'CHANGE_ME_PLATFORM' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+  END IF;
+  -- D-150: databases bootstrapped before 2026-12-01 created this role with BYPASSRLS. Take it away (only a
+  -- superuser can, which is what those databases were bootstrapped with). Migration 0022 must be applied too,
+  -- or the platform role sees no tenant rows: run `pnpm db:migrate` right after.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ezitrd_platform' AND rolbypassrls) THEN
+    ALTER ROLE ezitrd_platform NOBYPASSRLS;
   END IF;
 END
 $$;

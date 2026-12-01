@@ -5,6 +5,9 @@ import { z } from 'zod';
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PG_DATABASE: z.string().default('ezitrd_dev'),
+  /** Most connections the app pool opens. Keep app + platform (2) + migrations/backup under the database plan's
+   *  limit (Alet Solo 10, Pro 25). */
+  PG_APP_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
   BASE_DOMAIN: z.string().min(1).default('localhost'),
   /** D-129: how many proxies in front of us append to X-Forwarded-For (0 = none: the header is ignored). */
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
@@ -83,6 +86,7 @@ function productionProblems(e: Env): string[] {
 export type Config = {
   env: 'development' | 'test' | 'production';
   database: string;
+  appPoolMax: number;
   baseDomain: string;
   trustedProxyHops: number;
   trustForwardedHost: boolean;
@@ -126,6 +130,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
   return {
     env: e.NODE_ENV,
     database: e.PG_DATABASE,
+    appPoolMax: e.PG_APP_POOL_MAX,
     baseDomain: e.BASE_DOMAIN.toLowerCase(),
     trustedProxyHops: e.TRUSTED_PROXY_HOPS,
     trustForwardedHost: e.TRUST_FORWARDED_HOST === 'true',
