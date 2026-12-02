@@ -7,6 +7,10 @@ import { useAdminSession } from '@/lib/admin-session';
 
 const MENU = [
   { href: '/admin', label: 'Overview', roles: ['owner', 'support'] },
+  { href: '/admin/businesses', label: 'Businesses', roles: ['owner', 'support'] },
+  { href: '/admin/signups', label: 'Signups', roles: ['owner', 'support'] },
+  { href: '/admin/system', label: 'System', roles: ['owner', 'support'] },
+  { href: '/admin/audit', label: 'Audit log', roles: ['owner'] },
   { href: '/admin/staff', label: 'Staff', roles: ['owner'] },
 ];
 
@@ -28,7 +32,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
           EziTrd<small>Admin</small>
         </div>
         {MENU.filter((m) => m.roles.includes(admin.role)).map((m) => (
-          <a key={m.href} href={m.href} className={path === m.href ? 'active' : ''}>
+          <a key={m.href} href={m.href} className={path === m.href || (m.href !== '/admin' && path.startsWith(`${m.href}/`)) ? 'active' : ''}>
             {m.label}
           </a>
         ))}

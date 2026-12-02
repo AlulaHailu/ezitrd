@@ -234,6 +234,21 @@ Memory: the console adds a few pages and queries; no new dependency except a sma
   payment date (Addis Ababa) >= `vat_from`. **Backfill checked by hand** on a rolled-back scratch case (one row, second
   run adds none), not by an automated test (the migration runs on an empty database in tests). Not built: the settings
   screen/API for VAT, holidays, rest day (step 5; for now set in the database), the console screens (steps 3-5).
+- **Step 3 built (2026-12-02), test first.** `packages/api/src/platform/admin/read.ts` (platform pool only; trade tables
+  only in `count(*)` / `SELECT 1` and a test reads the file to enforce it): `overview` (MRR = sum of current paid
+  periods' monthly value, a year's net / 12 rounded; collected = paid, not voided, by Addis month; paying, trials,
+  grace/read-only, new businesses 7 days; 12-month income; 30-day signup funnel), `attentionItems`, `businessList`
+  (views, plan, search with `%`/`_` as letters, ends within 7 days, no activity 14 days; newest 200), `businessDetail`,
+  `signupLists`, `auditLog`. Routes in `handler.ts`: `GET /api/admin/overview|businesses|businesses/:id|signups|system|audit`.
+  Web: Overview, Businesses (+ business page: Summary, Subscription & payments, Users, History), Signups, System, Audit log.
+  Tests: `admin-read.int.test.ts` (13: figures as before/after differences of a hand-computed fixture, void, funnel,
+  attention rules and order, filters, role rules, token separation, no-business-data), `e2e/admin.e2e.ts` (5).
+- Decided while building (Claude): **support** sees no money anywhere (MRR, collected, income chart, monthly value,
+  payments tab are absent; the server returns null) and cannot open the audit log (403); owner sees all. "New
+  signups (7 days)" became **new businesses (7 days)** (signup rows are purged). Needs-attention list adds `ops:check`
+  warnings (shown first) and ends with "read-only but someone signed in within 7 days". Not recorded yet, so not shown:
+  last run of each scheduled job and the last mail result (System page says so). Not built: CSV downloads (step 5),
+  saved "tabs" are fixed views (not user-saved), the console's actions (step 4).
 
 ## 6. Owner's answers (2026-12-02)
 

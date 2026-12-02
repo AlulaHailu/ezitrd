@@ -9,7 +9,7 @@
 import { execSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { ADMIN_ENV, WEB_PORT } from './global-setup';
-import { signIn, state, url } from './support/helpers';
+import { signIn, state, tenant, url } from './support/helpers';
 import { ageAdminSessions, closeSql } from './support/sql';
 import { base32Decode, totpAt } from '../packages/api/src/platform/admin/totp';
 
@@ -125,6 +125,70 @@ test('support: signs in with a recovery code, has no Staff menu, the server refu
   await page.getByLabel(/6-digit code/).fill(support.recovery[0]!);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('.error[role="alert"]')).toHaveText('The code is not correct.');
+});
+
+test('read screens: overview, businesses, one business, signups, system, audit; support sees no money', async ({
+  page,
+}) => {
+  const alpha = tenant(0);
+  // The owner signs in with a recovery code (authenticator codes of this half-minute were used above).
+  await passwordStep(page, OWNER, PW);
+  await page.getByLabel(/6-digit code/).fill(owner.recovery[0]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByText('Monthly recurring income')).toBeVisible();
+  await expect(page.getByText('Collected this month')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Signup funnel, last 30 days' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Income per month/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Show as table' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Collected' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/admin/overview-read.png', fullPage: true });
+
+  await page.getByRole('link', { name: 'Businesses' }).click();
+  await expect(page.getByRole('heading', { name: 'Businesses' })).toBeVisible();
+  await expect(page.getByRole('link', { name: alpha.name })).toBeVisible();
+  await page.getByLabel('Search').fill('zzz-nothing-like-this');
+  await expect(page.getByText('No business matches.')).toBeVisible();
+  await page.getByLabel('Search').fill(alpha.name);
+  await page.screenshot({ path: 'test-results/admin/businesses.png' });
+  await page.getByRole('link', { name: alpha.name }).click();
+  await expect(page.getByRole('heading', { name: alpha.name })).toBeVisible();
+  await expect(page.getByText('Documents posted this month')).toBeVisible();
+  await page.getByRole('tab', { name: 'Users' }).click();
+  await expect(page.getByRole('cell', { name: alpha.email, exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Subscription & payments' }).click();
+  await expect(page.getByRole('heading', { name: 'Payments' })).toBeVisible();
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.screenshot({ path: 'test-results/admin/business-page.png' });
+
+  await page.getByRole('link', { name: 'Signups' }).click();
+  await expect(page.getByRole('heading', { name: 'Signups' })).toBeVisible();
+  await page.getByRole('tab', { name: /Not confirmed/ }).click();
+  await page.getByRole('tab', { name: 'Blocked' }).click();
+  await page.getByRole('link', { name: 'System' }).click();
+  await expect(page.getByRole('heading', { name: 'Checks' })).toBeVisible();
+  await expect(page.getByText(/Database size/i).first()).toBeVisible();
+  await page.getByRole('link', { name: 'Audit log' }).click();
+  await expect(page.getByRole('cell', { name: 'login_password_ok' }).first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/admin/audit.png' });
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  // Support: no money on screen, no audit log menu, and the server refuses the audit log
+  await passwordStep(page, SUPPORT, PW);
+  await page.getByLabel(/6-digit code/).fill(support.recovery[1]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByText('Monthly recurring income')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Income per month/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Audit log' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Businesses' }).click();
+  await expect(page.getByRole('link', { name: alpha.name })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Monthly value' })).toHaveCount(0);
+  await page.getByRole('link', { name: alpha.name }).click();
+  await expect(page.getByRole('tab', { name: 'Subscription & payments' })).toHaveCount(0);
+  await page.goto(url('/admin/audit'));
+  await expect(page.locator('.error[role="alert"]')).toContainText('do not have permission');
 });
 
 test('a business sign-in is not a console sign-in', async ({ page }) => {

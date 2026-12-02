@@ -20,8 +20,18 @@ import { HttpError } from '../../http/errors';
 import { applySecurityHeaders } from '../../http/headers';
 import { RateLimiter } from '../../http/rate-limit';
 import type { Mailer } from '../../services/mail';
+import { evaluate, gatherFacts } from '../ops-check';
 import { openPlatformDb } from '../tenants';
 import { writePlatformAudit, type StaffRole } from './accounts';
+import {
+  auditLog,
+  BUSINESS_VIEWS,
+  businessDetail,
+  businessList,
+  overview,
+  signupLists,
+  type AttentionItem,
+} from './read';
 import { base32Encode, newTotpSecret, otpauthUri, verifyTotp } from './totp';
 import {
   ACCESS_TTL_SEC,
@@ -658,10 +668,109 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
           { headers: { 'x-session-idle-remaining': String(a.idleRemainingSec) } },
         );
       }
-      default:
+      default: {
+        const out = await readRoute(request, ip, key, url);
+        if (out) return out;
         throw NOT_FOUND;
+      }
     }
   }
+
+  // Read screens (step 3). Money (payments, MRR, income) is for the owner role only; the audit log too.
+  const listQuery = z.object({
+    view: z.enum(BUSINESS_VIEWS).optional(),
+    plan: z.string().max(40).optional(),
+    q: z.string().max(100).optional(),
+    endsSoon: z.enum(['1', 'true']).optional(),
+    idle14: z.enum(['1', 'true']).optional(),
+  });
+  const auditQuery = z.object({
+    staff: z.string().max(100).optional(),
+    tenantId: z.string().uuid().optional(),
+    action: z.string().max(60).optional(),
+    before: z.string().datetime({ offset: true }).optional(),
+  });
+  const badQuery = () => new HttpError(400, 'VALIDATION', 'Some filters are not valid');
+
+  async function readRoute(request: Request, ip: string | null, key: string, url: URL): Promise<Out | null> {
+    const detail = /^GET \/api\/admin\/businesses\/([^/]+)$/.exec(key);
+    const known = [
+      'GET /api/admin/overview',
+      'GET /api/admin/businesses',
+      'GET /api/admin/signups',
+      'GET /api/admin/system',
+      'GET /api/admin/audit',
+    ];
+    if (!detail && !known.includes(key)) return null;
+    const a = await authenticate(request, ip);
+    const headers = { 'x-session-idle-remaining': String(a.idleRemainingSec) };
+    const money = a.admin.role === 'owner';
+    const now = new Date(clock());
+    const q = Object.fromEntries(url.searchParams);
+
+    if (detail) {
+      if (!z.string().uuid().safeParse(detail[1]).success) throw NOT_FOUND;
+      const d = await businessDetail(db(), now, detail[1]!, { money });
+      if (!d) throw NOT_FOUND;
+      return ok(d, { headers });
+    }
+    switch (key) {
+      case 'GET /api/admin/overview': {
+        const o = await overview(db(), now, { money });
+        const attention: AttentionItem[] = [...o.attention];
+        for (const f of evaluate(await systemFacts()))
+          if (f.level === 'warn')
+            attention.push({
+              kind: 'system',
+              tenantId: null,
+              signupId: null,
+              title: f.text,
+              detail: 'System check',
+              urgency: -1000,
+              action: 'system',
+            });
+        attention.sort((x, y) => x.urgency - y.urgency);
+        return ok({ ...o, attention }, { headers });
+      }
+      case 'GET /api/admin/businesses': {
+        const p = listQuery.safeParse(q);
+        if (!p.success) throw badQuery();
+        return ok(
+          await businessList(
+            db(),
+            now,
+            { ...p.data, endsSoon: p.data.endsSoon !== undefined, idle14: p.data.idle14 !== undefined },
+            { money },
+          ),
+          { headers },
+        );
+      }
+      case 'GET /api/admin/signups':
+        return ok(await signupLists(db(), now), { headers });
+      case 'GET /api/admin/system': {
+        const facts = await systemFacts();
+        return ok(
+          {
+            facts,
+            findings: evaluate(facts),
+            uptimeSec: Math.round(process.uptime()),
+            node: process.version,
+            checkedAt: now.toISOString(),
+          },
+          { headers },
+        );
+      }
+      default: {
+        requireRole(a, 'owner');
+        const p = auditQuery.safeParse(q);
+        if (!p.success) throw badQuery();
+        return ok(await auditLog(db(), p.data), { headers });
+      }
+    }
+  }
+
+  const systemFacts = () =>
+    gatherFacts(db(), { dbLimitMb: config.ops.dbLimitMb, backupDir: process.env.BACKUP_DIR ?? null });
 
   return async function admin(request, ip) {
     if (!config.platformAdmin) return json(404, errorBody(NOT_FOUND)); // console off
