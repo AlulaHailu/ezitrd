@@ -32,7 +32,9 @@ export type AttentionKind =
   | 'period_ending'
   | 'grace'
   | 'readonly_interest'
-  | 'system';
+  | 'system'
+  | 'follow_up'
+  | 'vat_watch';
 
 export interface AttentionItem {
   kind: AttentionKind;
@@ -46,7 +48,10 @@ export interface AttentionItem {
 }
 
 const daysBetween = (fromIso: string, toIso: string) =>
-  Math.round((Date.parse(`${toIso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${fromIso.slice(0, 10)}T00:00:00Z`)) / DAY_MS);
+  Math.round(
+    (Date.parse(`${toIso.slice(0, 10)}T00:00:00Z`) - Date.parse(`${fromIso.slice(0, 10)}T00:00:00Z`)) /
+      DAY_MS,
+  );
 
 export async function attentionItems(db: PlatformDb, now: Date): Promise<AttentionItem[]> {
   const today = addisDate(now);
@@ -78,7 +83,8 @@ export async function attentionItems(db: PlatformDb, now: Date): Promise<Attenti
       tenantId: t.id,
       signupId: null,
       title: `${t.company_name}: trial ${days < 0 ? 'ended' : 'ends'} ${addisDate(new Date(t.ends))}`,
-      detail: days < 0 ? 'The trial is over and the business has not been closed or paid' : `${days} day(s) left`,
+      detail:
+        days < 0 ? 'The trial is over and the business has not been closed or paid' : `${days} day(s) left`,
       urgency: days,
       action: 'extend_trial',
     });
@@ -100,7 +106,9 @@ export async function attentionItems(db: PlatformDb, now: Date): Promise<Attenti
     });
 
   const grace = await sql<{ id: string; company_name: string; grace_ends_at: string | null }>`
-    SELECT id, company_name, grace_ends_at::text AS grace_ends_at FROM tenant WHERE status = 'grace'`.execute(db);
+    SELECT id, company_name, grace_ends_at::text AS grace_ends_at FROM tenant WHERE status = 'grace'`.execute(
+    db,
+  );
   for (const t of grace.rows)
     out.push({
       kind: 'grace',
@@ -128,7 +136,31 @@ export async function attentionItems(db: PlatformDb, now: Date): Promise<Attenti
       action: 'open',
     });
 
-  return out.sort((a, b) => a.urgency - b.urgency || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title));
+  // Follow-up dates from notes (step 4): shown from the day they fall due until marked done.
+  const fu = await sql<{
+    id: string;
+    business_id: string;
+    company_name: string;
+    follow_up: string;
+    body: string;
+  }>`
+    SELECT n.id, n.business_id, t.company_name, n.follow_up::text, n.body
+    FROM tenant_note n JOIN tenant t ON t.id = n.business_id
+    WHERE n.follow_up IS NOT NULL AND n.done_at IS NULL AND n.follow_up <= ${today}::date`.execute(db);
+  for (const f of fu.rows)
+    out.push({
+      kind: 'follow_up',
+      tenantId: f.business_id,
+      signupId: null,
+      title: `${f.company_name}: follow-up ${f.follow_up}`,
+      detail: f.body.length > 120 ? `${f.body.slice(0, 117)}...` : f.body,
+      urgency: daysBetween(today, f.follow_up),
+      action: 'open',
+    });
+
+  return out.sort(
+    (a, b) => a.urgency - b.urgency || a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -166,7 +198,10 @@ function lastMonths(today: string, n: number): string[] {
   return out;
 }
 
-export async function incomeByMonth(db: PlatformDb, today: string): Promise<{ month: string; amount: string }[]> {
+export async function incomeByMonth(
+  db: PlatformDb,
+  today: string,
+): Promise<{ month: string; amount: string }[]> {
   const months = lastMonths(today, 12);
   const r = await sql<{ month: string; amount: string }>`
     SELECT to_char(coalesce(paid_at, created_at) AT TIME ZONE 'Africa/Addis_Ababa', 'YYYY-MM') AS month,
@@ -195,7 +230,9 @@ export async function overview(db: PlatformDb, now: Date, access: Access): Promi
            (SELECT count(*) FROM tenant WHERE status = 'trial' AND trial_ends_at IS NOT NULL
                AND trial_ends_at <= ${iso(new Date(now.getTime() + 7 * DAY_MS))}::timestamptz)::text AS ending,
            (SELECT count(*) FROM tenant WHERE status IN ('grace', 'read_only'))::text AS overdue,
-           (SELECT count(*) FROM tenant WHERE created_at >= ${iso(new Date(now.getTime() - 7 * DAY_MS))}::timestamptz)::text AS fresh`.execute(db);
+           (SELECT count(*) FROM tenant WHERE created_at >= ${iso(new Date(now.getTime() - 7 * DAY_MS))}::timestamptz)::text AS fresh`.execute(
+    db,
+  );
   const r = t.rows[0]!;
 
   let income: Overview['income'] = null;
@@ -587,7 +624,11 @@ export interface SignupRow {
 export async function signupLists(
   db: PlatformDb,
   now: Date,
-): Promise<{ waiting: SignupRow[]; unconfirmed: SignupRow[]; blocked: { outcome: string; count: number }[] }> {
+): Promise<{
+  waiting: SignupRow[];
+  unconfirmed: SignupRow[];
+  blocked: { outcome: string; count: number }[];
+}> {
   const rows = async (cond: ReturnType<typeof sql>) => {
     const r = await sql<{
       id: string;

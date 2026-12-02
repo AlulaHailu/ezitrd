@@ -34,8 +34,8 @@ export default function SystemPage() {
             ))}
           </ul>
           <p className="muted" style={{ fontSize: 12 }}>
-            Checked {fmtWhen(data.checkedAt)}. The app has been running {Math.round(data.uptimeSec / 60)} minutes
-            (Node {data.node}). Scheduled-job runs and mail results are not recorded yet.
+            Checked {fmtWhen(data.checkedAt)}. The app has been running {Math.round(data.uptimeSec / 60)}{' '}
+            minutes (Node {data.node}). Scheduled-job runs and mail results are not recorded yet.
           </p>
         </div>
       )}

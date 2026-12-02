@@ -30,6 +30,7 @@ PostgreSQL 16 (15 is the minimum: the reconciliation view uses `security_invoker
 | `0023_tenant_lookups.sql` | migrator | One address for every business (D-152): SECURITY DEFINER lookups (`resolve_tenant_by_id`, `login_tenants`, `session_tenant`, `auth_token_tenant`) that return tenant ids only, closed tenants never |
 | `0024_platform_admin.sql` | migrator | Platform admin console step 1 (D-153): `platform_admin` gains role, setup link, authenticator state, lockout; new `platform_session`, `platform_recovery_code`, `platform_audit` (append-only). All platform-only (no `tenant_id`; the audit column is `target_tenant_id`), no privilege for `ezitrd_app`, allow-listed in `assert_rls_coverage()` |
 | `0025_platform_billing.sql` | migrator | Platform admin console step 2 (D-153): `subscription_payment` gains net / VAT / total, period, reference, `recorded_by`, void columns (no DELETE for the platform role); new platform-only `platform_setting` (one row: VAT registration, rate 15 % seeded, threshold, rest day, grace days) and `platform_holiday`; `tenant.grace_ends_at`; backfills payment rows from past `tenant.activate` audit entries; `assert_rls_coverage()` allow-list |
+| `0026_platform_notes.sql` | migrator | Platform admin console step 4 (D-153): platform-only `tenant_note` (business, text, follow-up date, done); `assert_rls_coverage()` allow-list |
 | `../seed/reserved_subdomains.sql` | platform | subdomains tenants cannot claim |
 | `../tests/rls_smoke.sql` | superuser | database-level isolation smoke test (fresh DB only) |
 

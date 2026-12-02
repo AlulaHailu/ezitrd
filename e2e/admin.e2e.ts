@@ -198,3 +198,159 @@ test('a business sign-in is not a console sign-in', async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/login/);
   await expect(page.getByRole('heading', { name: 'Staff sign-in' })).toBeVisible();
 });
+
+test('actions: record payment, extend trial, notes, read-only needs the typed name, reopen; support cannot', async ({
+  page,
+}) => {
+  const name = 'Console Action PLC';
+  execSync(
+    `pnpm tenant:create --company "${name}" --admin-email console-action@example.com --admin-name "Console Admin"`,
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        PG_DATABASE: state().database,
+        PUBLIC_WEB_URL: `http://localhost:${WEB_PORT}`,
+        MAIL_TRANSPORT: 'console',
+      },
+      encoding: 'utf8',
+    },
+  );
+  await passwordStep(page, OWNER, PW);
+  await page.getByLabel(/6-digit code/).fill(owner.recovery[2]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await page.getByRole('link', { name: 'Businesses' }).click();
+  await page.getByLabel('Search').fill(name);
+  await page.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+
+  // note
+  await page.getByRole('tab', { name: 'Notes' }).click();
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await page.getByLabel(/^Note/).fill('Called, pays Friday');
+  await page.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.getByRole('cell', { name: 'Called, pays Friday' })).toBeVisible();
+
+  // record payment -> active, payment row
+  await page.getByRole('button', { name: 'Record payment', exact: true }).click();
+  await page.getByLabel('Bank or mobile-money reference').fill('CBE-E2E-1');
+  await page.screenshot({ path: 'test-results/admin/action-dialog.png' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Record payment' }).click();
+  await expect(page.getByRole('status')).toContainText('Record payment: done.');
+  await expect(page.getByRole('heading', { name })).toContainText('Active');
+  await page.getByRole('tab', { name: 'Subscription & payments' }).click();
+  await expect(page.getByRole('cell', { name: 'CBE-E2E-1' })).toBeVisible();
+
+  // a trial cannot be extended once paying: the refusal is shown inside the dialog
+  await page.getByRole('button', { name: 'Extend trial' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Extend trial' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('trial');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // read-only: reason + exact name
+  await page.getByRole('button', { name: /More/ }).click();
+  await page.getByRole('menuitem', { name: 'Set read-only' }).click();
+  await page.getByLabel(/^Reason/).fill('Asked to pause');
+  await page.getByLabel(/Type the business name/).fill('wrong name');
+  await page.getByRole('dialog').getByRole('button', { name: 'Set read-only' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('exactly');
+  await page.getByLabel(/Type the business name/).fill(name);
+  await page.getByRole('dialog').getByRole('button', { name: 'Set read-only' }).click();
+  await expect(page.getByRole('heading', { name })).toContainText('Read-only');
+
+  // reopen: a paid period covers today -> active again
+  await page.getByRole('button', { name: /More/ }).click();
+  await page.getByRole('menuitem', { name: 'Reopen' }).click();
+  await page.getByLabel(/^Reason/).fill('Paid');
+  await page.getByRole('dialog').getByRole('button', { name: 'Reopen' }).click();
+  await expect(page.getByRole('heading', { name })).toContainText('Active');
+  await page.screenshot({ path: 'test-results/admin/business-actions.png' });
+
+  // the business sees it in its own history; support has no money buttons but can add notes
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await passwordStep(page, SUPPORT, PW);
+  await page.getByLabel(/6-digit code/).fill(support.recovery[2]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: 'Businesses' }).click();
+  await page.getByLabel('Search').fill(name);
+  await page.getByRole('link', { name }).click();
+  await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /More/ })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Notes' }).click();
+  await expect(page.getByRole('cell', { name: 'Called, pays Friday' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Users' }).click();
+  await page.getByRole('button', { name: 'Resend invite' }).click();
+  await expect(page.getByRole('status')).toContainText('Invite sent.');
+});
+
+test('income, plans, settings, staff: payment listed and downloadable, price edit, holiday, invite link; support has none of it', async ({
+  page,
+}) => {
+  await passwordStep(page, OWNER, PW);
+  await page.getByLabel(/6-digit code/).fill(owner.recovery[3]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+
+  // Income: the payment recorded in the previous test, the "not VAT-registered" note, a CSV download
+  await page.getByRole('link', { name: 'Income' }).click();
+  await expect(page.getByRole('heading', { name: 'Income' })).toBeVisible();
+  await expect(page.getByText('not VAT-registered')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'CBE-E2E-1' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/admin/income.png', fullPage: true });
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Download CSV/ }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^ezitrd-payments-\d{4}-\d{2}\.csv$/);
+
+  // Plans: a price edit is shown after saving
+  await page.getByRole('link', { name: 'Plans' }).click();
+  await page
+    .getByRole('row', { name: /Starter/ })
+    .getByRole('button', { name: 'Edit' })
+    .click();
+  await page.getByLabel(/Monthly price/).fill('1000');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('row', { name: /Starter/ })).toContainText('1,000');
+  await page
+    .getByRole('row', { name: /Starter/ })
+    .getByRole('button', { name: 'Edit' })
+    .click();
+  await page.getByLabel(/Monthly price/).fill('990');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('row', { name: /Starter/ })).toContainText('990');
+
+  // Settings: VAT on without a number is refused in plain words; a holiday is added and removed
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByLabel('EziTrd is VAT-registered').selectOption('yes');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.locator('.error[role=alert]')).toContainText('VAT number');
+  await page.getByLabel('EziTrd is VAT-registered').selectOption('no');
+  await page.getByLabel('Holiday date').fill('2027-09-11');
+  await page.getByLabel('Holiday name').fill('Enkutatash');
+  await page.getByRole('button', { name: 'Add holiday' }).click();
+  await expect(page.getByRole('cell', { name: 'Enkutatash' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/admin/settings.png', fullPage: true });
+  await page
+    .getByRole('row', { name: /Enkutatash/ })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await expect(page.getByRole('cell', { name: 'Enkutatash' })).toHaveCount(0);
+
+  // Staff: an invitation shows its one-time link
+  await page.getByRole('link', { name: 'Staff' }).click();
+  await page.getByRole('button', { name: 'Add a staff member' }).click();
+  await page.getByLabel(/^Name/).fill('Helper Person');
+  await page.getByLabel(/^Email/).fill('helper@ezitrd.test');
+  await page.getByRole('dialog').getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText(/\/admin\/setup\?token=/)).toBeVisible();
+  await expect(page.getByRole('row', { name: /helper@ezitrd.test/ })).toContainText('not set up');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  // support: none of these pages in the menu, the server refuses the data
+  await passwordStep(page, SUPPORT, PW);
+  await page.getByLabel(/6-digit code/).fill(support.recovery[3]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  for (const n of ['Income', 'Plans', 'Settings', 'Staff'])
+    await expect(page.getByRole('link', { name: n, exact: true })).toHaveCount(0);
+});

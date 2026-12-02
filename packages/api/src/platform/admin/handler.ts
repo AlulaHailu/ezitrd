@@ -22,7 +22,39 @@ import { RateLimiter } from '../../http/rate-limit';
 import type { Mailer } from '../../services/mail';
 import { evaluate, gatherFacts } from '../ops-check';
 import { openPlatformDb } from '../tenants';
+import { activatePlan, SignupError } from '../signup';
+import {
+  addNote,
+  changePlan,
+  changeStatus,
+  discardSignup,
+  extendTrial,
+  finishNote,
+  listNotes,
+  recordBusinessPayment,
+  resendInvite,
+  resendSignup,
+  sendResetEmail,
+  unlockUser,
+  voidBusinessPayment,
+  type Actor,
+  type Outbox,
+} from './actions';
 import { writePlatformAudit, type StaffRole } from './accounts';
+import {
+  addHoliday,
+  getSettings,
+  incomeReport,
+  inviteStaff,
+  listPlans,
+  MoneyError,
+  paymentsCsv,
+  removeHoliday,
+  saveSettings,
+  savePlan,
+  saveTaxDefault,
+  setStaffActive,
+} from './money';
 import {
   auditLog,
   BUSINESS_VIEWS,
@@ -669,10 +701,285 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
         );
       }
       default: {
+        const done = await actionRoute(request, ip, key, body);
+        if (done) return done;
+        const moneyOut = await moneyRoute(request, ip, key, url, body);
+        if (moneyOut) return moneyOut;
         const out = await readRoute(request, ip, key, url);
         if (out) return out;
         throw NOT_FOUND;
       }
+    }
+  }
+
+  // Actions (step 4). Owner: money, trial, plan, status, signups. Owner + support: notes, user help (links go to the
+  // user's own address; the console never sets or sees a password).
+  const uuid = z.string().uuid();
+  const planBody = z.object({
+    plan: z.string().min(1).max(40),
+    period: z.enum(['month', 'year']),
+    from: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    amount: z.string().max(20).optional(),
+    reference: z.string().max(100).nullish(),
+    note: z.string().max(500).nullish(),
+  });
+  const statusBody = z.object({
+    to: z.enum(['read_only', 'closed', 'reopen']),
+    reason: z.string().max(500).optional(),
+    confirmName: z.string().max(200).optional(),
+  });
+  const noteBody = z.object({
+    body: z.string().max(2000),
+    followUp: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullish(),
+  });
+  const reasonBody = z.object({ reason: z.string().max(500).optional() });
+
+  async function sendAfterCommit(outbox: Outbox): Promise<boolean> {
+    let all = true;
+    for (const m of outbox.mails) {
+      try {
+        await deps.mailer.send(m);
+      } catch (e) {
+        all = false;
+        log?.error({ err: e }, 'after-commit task failed');
+      }
+    }
+    return all;
+  }
+  const parse = <T extends z.ZodTypeAny>(schema: T, body: unknown): z.infer<T> => {
+    const p = schema.safeParse(body ?? {});
+    if (!p.success) throw new HttpError(422, 'VALIDATION', p.error.issues[0]?.message ?? 'Check the values');
+    return p.data;
+  };
+
+  async function actionRoute(
+    request: Request,
+    ip: string | null,
+    key: string,
+    body: unknown,
+  ): Promise<Out | null> {
+    const m =
+      /^(GET|POST) \/api\/admin\/(businesses|signups|payments|notes)\/([^/]+)(?:\/([a-z-]+))?(?:\/([^/]+)\/([a-z-]+))?$/.exec(
+        key,
+      );
+    if (!m) return null;
+    const [, method, area, id, verb, userId, userVerb] = m;
+    const known =
+      (area === 'businesses' && method === 'GET' && verb === 'notes' && !userId) ||
+      (method === 'POST' &&
+        ((area === 'businesses' &&
+          ((['payment', 'extend-trial', 'change-plan', 'status', 'notes'].includes(verb ?? '') && !userId) ||
+            (verb === 'users' && ['resend-invite', 'reset-email', 'unlock'].includes(userVerb ?? '')))) ||
+          (area === 'signups' && ['discard', 'resend', 'activate'].includes(verb ?? '') && !userId) ||
+          (area === 'payments' && verb === 'void' && !userId) ||
+          (area === 'notes' && verb === 'done' && !userId)));
+    if (!known) return null;
+    const a = await authenticate(request, ip);
+    const headers = { 'x-session-idle-remaining': String(a.idleRemainingSec) };
+    if (!uuid.safeParse(id).success) throw NOT_FOUND;
+    const who: Actor = { adminId: a.admin.id, email: a.admin.email, ip };
+    const outbox: Outbox = { mails: [] };
+    const reply = async (data: unknown): Promise<Out> => {
+      const emailSent = outbox.mails.length ? await sendAfterCommit(outbox) : undefined;
+      return ok({ ...(data as object), ...(emailSent === undefined ? {} : { emailSent }) }, { headers });
+    };
+
+    // support and owner
+    if (area === 'businesses' && verb === 'notes') {
+      if (method === 'GET') return ok({ notes: await listNotes(db(), id!) }, { headers });
+      const b = parse(noteBody, body);
+      return reply(await addNote(db(), who, id!, b.body, b.followUp ?? null));
+    }
+    if (area === 'notes') return reply((await finishNote(db(), who, id!), { done: true }));
+    if (verb === 'users') {
+      if (!uuid.safeParse(userId).success) throw NOT_FOUND;
+      if (userVerb === 'resend-invite') await resendInvite(db(), config, who, id!, userId!, outbox);
+      else if (userVerb === 'reset-email') await sendResetEmail(db(), config, who, id!, userId!, outbox);
+      else await unlockUser(db(), who, id!, userId!);
+      return reply({ done: true });
+    }
+
+    requireRole(a, 'owner');
+    try {
+      switch (verb) {
+        case 'payment': {
+          const b = parse(planBody, body);
+          return reply(
+            await recordBusinessPayment(db(), who, id!, {
+              ...b,
+              reference: b.reference ?? null,
+              note: b.note ?? null,
+            }),
+          );
+        }
+        case 'extend-trial':
+          return reply(
+            await extendTrial(db(), who, id!, Number((body as { days?: unknown } | undefined)?.days)),
+          );
+        case 'change-plan':
+          return reply(
+            await changePlan(db(), who, id!, parse(z.object({ plan: z.string().min(1).max(40) }), body).plan),
+          );
+        case 'status':
+          return reply(await changeStatus(db(), who, id!, parse(statusBody, body)));
+        case 'void':
+          await voidBusinessPayment(db(), who, id!, parse(reasonBody, body).reason ?? '');
+          return reply({ done: true });
+        case 'discard':
+          await discardSignup(db(), who, id!, parse(reasonBody, body).reason ?? '');
+          return reply({ done: true });
+        case 'resend':
+          await resendSignup(db(), config, who, id!, outbox);
+          return reply({ done: true });
+        default: {
+          // 'activate': a confirmed paid signup whose payment arrived: the business is created active + invite
+          const b = parse(
+            planBody.omit({ plan: true }).extend({ plan: z.enum(['starter', 'business']) }),
+            body,
+          );
+          const s = await db()
+            .selectFrom('pending_signup')
+            .select('subdomain')
+            .where('id', '=', id!)
+            .executeTakeFirst();
+          if (!s) throw NOT_FOUND;
+          const r = await activatePlan(
+            db(),
+            config,
+            {
+              workspace: s.subdomain,
+              plan: b.plan,
+              period: b.period,
+              from: b.from,
+              reference: b.reference ?? undefined,
+              note: b.note ?? undefined,
+              actor: who,
+            },
+            outbox,
+          );
+          return reply({ tenantId: r.tenantId, created: r.created, periodEnd: r.periodEnd });
+        }
+      }
+    } catch (e) {
+      if (e instanceof SignupError) throw new HttpError(e.status, 'SIGNUP', e.message);
+      throw e;
+    }
+  }
+
+  // Income, Plans, Settings, Staff (step 5). Owner only: support never sees money, prices or staff.
+  const settingsBody = z.object({
+    vatRegistered: z.boolean(),
+    vatNumber: z.string().max(40).nullish(),
+    vatFrom: z.string().max(10).nullish(),
+    vatRatePct: z.string().max(10),
+    vatThreshold: z.string().max(20).nullish(),
+    restDay: z.number(),
+    graceWorkingDays: z.number(),
+  });
+  const holidayBody = z.object({ day: z.string().max(10), name: z.string().max(100).optional() });
+  const planPriceBody = z.object({
+    priceMonthly: z.string().max(20),
+    priceYearly: z.string().max(20).nullable(),
+    active: z.boolean(),
+  });
+  const staffBody = z.object({
+    email: z.string().trim().min(3).max(254),
+    fullName: z.string().trim().max(120),
+    role: z.enum(['owner', 'support']),
+  });
+
+  async function moneyRoute(
+    request: Request,
+    ip: string | null,
+    key: string,
+    url: URL,
+    body: unknown,
+  ): Promise<Out | null> {
+    const plan = /^POST \/api\/admin\/plans\/([a-z0-9_-]{1,40})$/.exec(key);
+    const tax = /^POST \/api\/admin\/tax-defaults\/([a-z]{1,20})$/.exec(key);
+    const active = /^POST \/api\/admin\/staff\/([^/]+)\/active$/.exec(key);
+    const known = [
+      'GET /api/admin/income',
+      'GET /api/admin/income/csv',
+      'GET /api/admin/settings',
+      'POST /api/admin/settings',
+      'POST /api/admin/settings/holidays',
+      'POST /api/admin/settings/holidays/remove',
+      'GET /api/admin/plans',
+      'POST /api/admin/staff',
+    ];
+    if (!plan && !tax && !active && !known.includes(key)) return null;
+    const a = await authenticate(request, ip);
+    requireRole(a, 'owner');
+    const headers = { 'x-session-idle-remaining': String(a.idleRemainingSec) };
+    const who = { adminId: a.admin.id, email: a.admin.email, ip };
+    const now = new Date(clock());
+    try {
+      if (key === 'GET /api/admin/income')
+        return ok(await incomeReport(db(), now, url.searchParams.get('month') ?? undefined), { headers });
+      if (key === 'GET /api/admin/income/csv')
+        return ok(await paymentsCsv(db(), now, url.searchParams.get('month') ?? undefined), { headers });
+      if (key === 'GET /api/admin/settings') return ok(await getSettings(db()), { headers });
+      if (key === 'POST /api/admin/settings')
+        return ok(await saveSettings(db(), who, parse(settingsBody, body)), { headers });
+      if (key === 'POST /api/admin/settings/holidays') {
+        const b = parse(holidayBody, body);
+        await addHoliday(db(), who, b.day, b.name ?? '');
+        return ok(await getSettings(db()), { headers });
+      }
+      if (key === 'POST /api/admin/settings/holidays/remove') {
+        await removeHoliday(db(), who, parse(holidayBody, body).day);
+        return ok(await getSettings(db()), { headers });
+      }
+      if (key === 'GET /api/admin/plans') return ok(await listPlans(db()), { headers });
+      if (plan) {
+        await savePlan(db(), who, plan[1]!, parse(planPriceBody, body));
+        return ok(await listPlans(db()), { headers });
+      }
+      if (tax) {
+        await saveTaxDefault(
+          db(),
+          who,
+          tax[1]!,
+          parse(z.object({ ratePct: z.string().max(10) }), body).ratePct,
+        );
+        return ok(await listPlans(db()), { headers });
+      }
+      if (active) {
+        if (!uuid.safeParse(active[1]).success) throw NOT_FOUND;
+        await setStaffActive(db(), who, active[1]!, parse(z.object({ active: z.boolean() }), body).active);
+        return ok({ done: true }, { headers });
+      }
+      // POST /api/admin/staff: invite
+      const b = parse(staffBody, body);
+      const made = await inviteStaff(db(), config, who, b);
+      let emailSent = true;
+      try {
+        await deps.mailer.send({
+          to: made.email,
+          subject: 'Your EziTrd console account',
+          text: `Hello ${b.fullName || made.email},
+
+An EziTrd console account was made for you (${b.role}). Set your password and authenticator with this one-time link (72 hours):
+${made.setupLink}
+
+If you did not expect this, ignore this email.
+`,
+        });
+      } catch (e) {
+        emailSent = false;
+        log?.error({ err: e }, 'after-commit task failed');
+      }
+      return ok({ adminId: made.adminId, setupLink: made.setupLink, emailSent }, { headers });
+    } catch (e) {
+      if (e instanceof MoneyError) throw new HttpError(e.status, 'MONEY', e.message);
+      throw e;
     }
   }
 
@@ -718,6 +1025,20 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
       case 'GET /api/admin/overview': {
         const o = await overview(db(), now, { money });
         const attention: AttentionItem[] = [...o.attention];
+        if (money) {
+          const w = (await incomeReport(db(), now)).vatWatch;
+          const reg = (await getSettings(db())).vatRegistered;
+          if (w.warn && !reg)
+            attention.push({
+              kind: 'vat_watch',
+              tenantId: null,
+              signupId: null,
+              title: `Income is at ${w.percent}% of the VAT registration threshold`,
+              detail: `Last 12 months ${w.collected12m} of ${w.threshold} ETB: ask the accountant`,
+              urgency: -500,
+              action: 'open',
+            });
+        }
         for (const f of evaluate(await systemFacts()))
           if (f.level === 'warn')
             attention.push({

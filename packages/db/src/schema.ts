@@ -799,6 +799,16 @@ export interface TenantFile {
   tenant_id: string;
 }
 
+export interface TenantNote {
+  body: string;
+  business_id: string;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  done_at: Timestamp | null;
+  follow_up: string | null;
+  id: Generated<string>;
+}
+
 export interface TenantSetting {
   key: string;
   tenant_id: string;
@@ -954,6 +964,7 @@ export interface DB {
   tax_rate: TaxRate;
   tenant: Tenant;
   tenant_file: TenantFile;
+  tenant_note: TenantNote;
   tenant_setting: TenantSetting;
   transfer: Transfer;
   transfer_line: TransferLine;

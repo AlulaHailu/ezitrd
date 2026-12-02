@@ -381,7 +381,7 @@ describe('no business data', () => {
     for (const m of src.matchAll(/(?:selectFrom|innerJoin|leftJoin)\('([a-z_]+)/g)) tables.add(m[1]!);
     const platform = new Set([
       'tenant', 'plan', 'subscription', 'subscription_payment', 'pending_signup', 'signup_attempt',
-      'app_user', 'role', 'platform_audit', 'platform_admin', 'platform_setting', 'platform_holiday',
+      'app_user', 'role', 'platform_audit', 'platform_admin', 'platform_setting', 'platform_holiday', 'tenant_note',
     ]);
     const countOnly = new Set(['sale', 'purchase', 'store', 'item']);
     for (const t of tables) {

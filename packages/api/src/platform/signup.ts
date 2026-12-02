@@ -298,6 +298,8 @@ export interface Activation {
   /** Bank / mobile-money reference of the payment (shown in the console). */
   reference?: string;
   note?: string;
+  /** Set when the console confirms it (D-153): who, and from where. */
+  actor?: { adminId: string; email: string; ip: string | null };
 }
 
 /** billing:activate. The owner has confirmed a payment (manual activation; Chapa later). */
@@ -364,7 +366,10 @@ export async function activatePlan(
       from: a.from,
       reference: a.reference,
       note: a.note,
-      via: 'billing:activate',
+      via: a.actor ? 'console' : 'billing:activate',
+      adminId: a.actor?.adminId ?? null,
+      adminEmail: a.actor?.email ?? null,
+      ip: a.actor?.ip ?? null,
     });
     return { tenantId: tenant.id, created, periodEnd: paid.periodEnd };
   });

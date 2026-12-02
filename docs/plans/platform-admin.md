@@ -250,6 +250,40 @@ Memory: the console adds a few pages and queries; no new dependency except a sma
   last run of each scheduled job and the last mail result (System page says so). Not built: CSV downloads (step 5),
   saved "tabs" are fixed views (not user-saved), the console's actions (step 4).
 
+- **Step 4 built (2026-12-02), test first.** Migration 0026 (`tenant_note`, platform-only; column `business_id`, not
+  `tenant_id`, so the coverage lint does not expect tenant RLS on it). `packages/api/src/platform/admin/actions.ts`; each
+  action is one platform transaction with the business's `audit_log` row and the console's `platform_audit` row; emails
+  go out after the commit (the reply says `emailSent: false` if they failed). Routes: owner: `POST businesses/:id/payment`
+  `extend-trial` `change-plan` `status` (`to`: read_only / closed / reopen), `POST payments/:id/void`,
+  `POST signups/:id/discard|resend|activate`; owner and support: `GET|POST businesses/:id/notes`, `POST notes/:id/done`,
+  `POST businesses/:id/users/:userId/resend-invite|reset-email|unlock`. Web: business page buttons (Record payment, Extend
+  trial, More: change plan / set read-only / close / reopen), Void on a payment, per-user actions, Notes tab, signup
+  actions; one in-app dialog (`lib/admin-dialog.tsx`), no browser pop-ups. Tests: `admin-actions.int.test.ts` (15),
+  `e2e/admin.e2e.ts` 6th test.
+- Decided while building (Claude): read-only and close need a reason **and** the business name typed exactly; reopen needs
+  a reason and returns to active (a paid period covers today), else trial (trial still running), else read-only (a closed
+  business only; a read-only one with nothing paid is refused, 409). Extend trial: 1-90 days from the later of now and the
+  current end; only for a trial with an end date, or a read-only business that never paid. Change plan only sets the
+  plan the next payment uses; paid periods are untouched. Resend invite only before a password is chosen, reset email only
+  after. User actions are refused on a closed business. `signups/:id/activate` reuses `activatePlan`, so the payment row
+  carries who confirmed it. **Follow-up dates do not yet show on the Overview "Needs attention" list** (the table and
+  "Mark done" exist; the list rule is step 5).
+- **Step 5 built (2026-12-02), test first.** No migration. `packages/api/src/platform/admin/money.ts` (owner only, platform
+  pool): `incomeReport` (12 months net / VAT / total, recurring income at each month end = a year's net / 12, by plan and
+  period, the month's payments with voided rows listed but not counted, overdue = grace / read-only businesses that paid
+  before + what they would owe, VAT-threshold watch), `paymentsCsv` (BOM, quoted, formula-defused, totals line = page
+  totals), `getSettings` / `saveSettings` / `addHoliday` / `removeHoliday` (VAT, rest day, grace, holidays),
+  `listPlans` / `savePlan` / `saveTaxDefault` (D-126 defaults), `inviteStaff` / `setStaffActive`. Routes in `handler.ts`
+  (`moneyRoute`): `GET income|income/csv|settings|plans`, `POST settings`, `settings/holidays[/remove]`, `plans/:code`,
+  `tax-defaults/:kind`, `staff`, `staff/:id/active`. Overview "Needs attention" now also lists due **follow-up dates** (both
+  roles, until marked done) and the **VAT-threshold warning** from 80 % (owner only, only while not registered).
+  Web: Income, Plans, Settings pages, Staff gets Add / Deactivate / Reactivate. Tests: `admin-money.int.test.ts` (13),
+  `e2e/admin.e2e.ts` 7th test (screenshots `test-results/admin/income.png`, `settings.png`).
+- Decided while building (Claude): a price change touches only later payments; deactivating a staff member ends their
+  sessions at once, never yourself and never the last active owner; the invite link is emailed and shown once to the
+  owner (the mail may fail); plan limits stay out (Q4 open); the tax-default name is rebuilt from the rate ("VAT 15%").
+  Not built: the VAT-registered banner on Overview, a recovery step for a lost authenticator, last job runs on System.
+
 ## 6. Owner's answers (2026-12-02)
 
 1. **Support access:** as recommended: only when the business's Admin turns it on for 24 h, read-only, shown to them,

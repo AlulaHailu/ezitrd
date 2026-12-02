@@ -1,6 +1,8 @@
 'use client';
 // Signups (D-153 step 3): paid signups waiting for payment, signups not yet confirmed, blocked attempts (totals).
 import { useState } from 'react';
+import { FormDialog } from '@/lib/admin-dialog';
+import { useAdminSession } from '@/lib/admin-session';
 import { ErrorNote, fmtWhen, useAdminData } from '@/lib/admin-ui';
 
 interface Row {
@@ -21,7 +23,10 @@ interface Data {
 const TABS = ['Waiting for payment', 'Not confirmed', 'Blocked'] as const;
 
 export default function SignupsPage() {
-  const { data, error } = useAdminData<Data>('/api/admin/signups');
+  const { data, error, reload } = useAdminData<Data>('/api/admin/signups');
+  const owner = useAdminSession().session?.admin.role === 'owner';
+  const [dlg, setDlg] = useState<{ kind: 'activate' | 'discard' | 'resend'; row: Row } | null>(null);
+  const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<(typeof TABS)[number]>('Waiting for payment');
   const rows = tab === 'Waiting for payment' ? data?.waiting : data?.unconfirmed;
   return (
@@ -37,11 +42,80 @@ export default function SignupsPage() {
             onClick={() => setTab(t)}
           >
             {t}
-            {data && t !== 'Blocked' ? ` (${(t === 'Waiting for payment' ? data.waiting : data.unconfirmed).length})` : ''}
+            {data && t !== 'Blocked'
+              ? ` (${(t === 'Waiting for payment' ? data.waiting : data.unconfirmed).length})`
+              : ''}
           </button>
         ))}
       </div>
       <ErrorNote error={error} />
+      {notice && (
+        <p className="adm-ok" role="status">
+          {notice}
+        </p>
+      )}
+      {dlg && (
+        <FormDialog
+          title={
+            dlg.kind === 'activate'
+              ? `Record payment and open ${dlg.row.companyName}`
+              : dlg.kind === 'resend'
+                ? 'Resend confirmation email'
+                : 'Discard signup'
+          }
+          intro={
+            dlg.kind === 'activate'
+              ? 'The business is created and active, a payment is recorded and the first Admin gets an invite email.'
+              : dlg.kind === 'resend'
+                ? `A new link goes to ${dlg.row.email}; the old one stops working.`
+                : `${dlg.row.companyName} (${dlg.row.email}) is removed. Nothing else is deleted.`
+          }
+          submitLabel={
+            dlg.kind === 'activate' ? 'Record payment' : dlg.kind === 'resend' ? 'Send' : 'Discard'
+          }
+          danger={dlg.kind === 'discard'}
+          fields={
+            dlg.kind === 'activate'
+              ? [
+                  {
+                    name: 'plan',
+                    label: 'Plan',
+                    type: 'select',
+                    value: dlg.row.planCode ?? 'starter',
+                    options: [
+                      { value: 'starter', label: 'Starter' },
+                      { value: 'business', label: 'Business' },
+                    ],
+                  },
+                  {
+                    name: 'period',
+                    label: 'Period',
+                    type: 'select',
+                    value: dlg.row.billingPeriod ?? 'month',
+                    options: [
+                      { value: 'month', label: 'One month' },
+                      { value: 'year', label: 'One year' },
+                    ],
+                  },
+                  { name: 'amount', label: 'Amount (ETB, before VAT)', hint: 'Empty = the plan price.' },
+                  { name: 'reference', label: 'Bank or mobile-money reference' },
+                ]
+              : dlg.kind === 'discard'
+                ? [{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]
+                : []
+          }
+          action={{
+            path: `/api/admin/signups/${dlg.row.id}/${dlg.kind}`,
+            body: (v) => Object.fromEntries(Object.entries(v).filter(([, x]) => x.trim() !== '')),
+          }}
+          onClose={() => setDlg(null)}
+          onDone={(r) => {
+            setNotice(`Done.${r.emailSent === false ? ' The email could not be sent.' : ''}`);
+            setDlg(null);
+            reload();
+          }}
+        />
+      )}
       {data && tab !== 'Blocked' && (
         <table className="adm-table">
           <thead>
@@ -52,6 +126,7 @@ export default function SignupsPage() {
               <th>Plan</th>
               <th>Started</th>
               <th>Held until</th>
+              {owner && <th />}
             </tr>
           </thead>
           <tbody>
@@ -63,11 +138,28 @@ export default function SignupsPage() {
                 <td>{r.planCode ? `${r.planCode} / ${r.billingPeriod ?? ''}` : '30-day trial'}</td>
                 <td>{fmtWhen(r.createdAt)}</td>
                 <td>{fmtWhen(r.expiresAt)}</td>
+                {owner && (
+                  <td className="adm-row-actions">
+                    {tab === 'Waiting for payment' && (
+                      <button className="link" onClick={() => setDlg({ kind: 'activate', row: r })}>
+                        Record payment
+                      </button>
+                    )}
+                    {tab === 'Not confirmed' && (
+                      <button className="link" onClick={() => setDlg({ kind: 'resend', row: r })}>
+                        Resend email
+                      </button>
+                    )}
+                    <button className="link" onClick={() => setDlg({ kind: 'discard', row: r })}>
+                      Discard
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
             {rows?.length === 0 && (
               <tr>
-                <td colSpan={6} className="muted">
+                <td colSpan={7} className="muted">
                   None.
                 </td>
               </tr>

@@ -75,12 +75,12 @@ export default function BusinessesPage() {
           <option value="business">Business</option>
         </select>
         <label>
-          <input type="checkbox" checked={endsSoon} onChange={(e) => setEndsSoon(e.target.checked)} /> Ends within 7
-          days
+          <input type="checkbox" checked={endsSoon} onChange={(e) => setEndsSoon(e.target.checked)} /> Ends
+          within 7 days
         </label>
         <label>
-          <input type="checkbox" checked={idle14} onChange={(e) => setIdle14(e.target.checked)} /> No activity for 14
-          days
+          <input type="checkbox" checked={idle14} onChange={(e) => setIdle14(e.target.checked)} /> No activity
+          for 14 days
         </label>
       </div>
       <ErrorNote error={error} />
