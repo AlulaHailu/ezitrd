@@ -27,10 +27,14 @@ describe('routing', () => {
     expect(res.json()).toEqual(NOT_FOUND);
   });
 
-  it('unknown host -> the same 404, before any route runs', async () => {
-    const res = await call(env.app, { url: '/api/public/branding', host: 'nobody.ezitrd.test' });
-    expect(res.statusCode).toBe(404);
-    expect(res.json()).toEqual(NOT_FOUND);
+  it('any host gets the same answers: the host chooses nothing (D-152)', async () => {
+    for (const host of ['ezitrd.test', 'nobody.ezitrd.test', t.host]) {
+      const pub = await call(env.app, { url: '/api/public/branding', host });
+      expect(pub.statusCode).toBe(200);
+      expect(Object.keys(pub.json())).toEqual(['languages']);
+      const me = await call(env.app, { url: '/api/me', host, token: t.admin.token });
+      expect(me.json().tenant.subdomain).toBe(t.subdomain);
+    }
   });
 
   it('path parameters arrive decoded and are still validated (bad uuid -> 400)', async () => {

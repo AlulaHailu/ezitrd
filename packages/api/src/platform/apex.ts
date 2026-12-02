@@ -1,8 +1,8 @@
-// The API on the landing site host (ezitrd.com / www, no tenant): self-signup, its confirmation, and "find my
-// workspace" (D-147). Everything else on the apex answers 404, exactly like an unknown tenant. Uses its own tiny
+// Self-signup and its confirmation (D-147): no tenant exists yet. handle.ts sends the paths in APEX_PATHS here
+// (D-152: one address for every business, so they are picked by path, not by host). Uses its own tiny
 // PLATFORM pool (docs/05 §1), opened on the first request. Emails go out only after the transaction commits.
 import type { Logger } from 'pino';
-import { findWorkspaceSchema, signupConfirmSchema, signupSchema } from '@ezitrd/shared';
+import { signupConfirmSchema, signupSchema } from '@ezitrd/shared';
 import type { PlatformDb } from '@ezitrd/db';
 import type { Config } from '../config';
 import type { Mailer } from '../services/mail';
@@ -11,7 +11,7 @@ import { applySecurityHeaders } from '../http/headers';
 import { RateLimiter } from '../http/rate-limit';
 import { HttpError } from '../http/errors';
 import { openPlatformDb } from './tenants';
-import { confirmSignup, findWorkspaces, requestSignup, SignupError, type Outbox } from './signup';
+import { confirmSignup, requestSignup, SignupError, type Outbox } from './signup';
 
 export type ApexHandler = (request: Request, ip: string | null) => Promise<Response>;
 
@@ -27,8 +27,10 @@ export interface ApexDeps {
 const LIMITS: Record<string, { max: number; windowMs: number }> = {
   'POST /api/signup': { max: 10, windowMs: 3_600_000 },
   'POST /api/signup/confirm': { max: 30, windowMs: 3_600_000 },
-  'POST /api/auth/find-workspace': { max: 5, windowMs: 900_000 },
 };
+
+/** The paths this handler answers (any method; a wrong method is a 404 here too). */
+export const APEX_PATHS: ReadonlySet<string> = new Set(['/api/signup', '/api/signup/confirm']);
 
 function json(status: number, body: unknown, headers = new Headers()): Response {
   headers.set('content-type', 'application/json; charset=utf-8');
@@ -85,8 +87,7 @@ export function createApexHandler(deps: ApexDeps): ApexHandler {
         const p = signupSchema.safeParse(body);
         if (!p.success) {
           const issue = p.error.issues[0]!;
-          const field =
-            issue.path[0] === 'workspace' || issue.path[0] === 'email' ? String(issue.path[0]) : undefined;
+          const field = issue.path[0] === 'email' ? 'email' : undefined;
           return err(422, 'VALIDATION', issue.message, field);
         }
         await requestSignup(db(), deps.config, p.data, ip, outbox);
@@ -100,19 +101,13 @@ export function createApexHandler(deps: ApexDeps): ApexHandler {
           );
         return json(202, { ok: true });
       }
-      if (key === 'POST /api/signup/confirm') {
-        const p = signupConfirmSchema.safeParse(body);
-        if (!p.success)
-          return err(410, 'LINK_INVALID', 'This link is not valid. Check that you copied the whole link.');
-        const r = await confirmSignup(db(), deps.config, p.data.token, outbox);
-        await send(outbox);
-        return json(200, r);
-      }
-      // find-workspace: the same answer whatever happens below (anti-enumeration), so a bad email is also 200.
-      const p = findWorkspaceSchema.safeParse(body);
-      if (p.success) await findWorkspaces(db(), deps.config, p.data.email, outbox);
+      // POST /api/signup/confirm (the only other key in LIMITS)
+      const p = signupConfirmSchema.safeParse(body);
+      if (!p.success)
+        return err(410, 'LINK_INVALID', 'This link is not valid. Check that you copied the whole link.');
+      const r = await confirmSignup(db(), deps.config, p.data.token, outbox);
       await send(outbox);
-      return json(200, { ok: true });
+      return json(200, r);
     } catch (e) {
       if (e instanceof SignupError)
         return err(e.status, e.status === 429 ? 'RATE_LIMITED' : 'SIGNUP', e.message, e.field);

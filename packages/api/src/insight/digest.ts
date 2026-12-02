@@ -96,7 +96,7 @@ export async function sendDigests(
         subject: `${t.company_name}: ${n} reminder${n === 1 ? '' : 's'} for today`,
         text:
           `Hello ${u.full_name},\n\n${n} reminder${n === 1 ? '' : 's'} for ${t.company_name} today:\n\n` +
-          `${sections.join('\n')}\nOpen EziTrd to see them:\n${webUrl(config, t.subdomain, '/notifications')}\n\n` +
+          `${sections.join('\n')}\nOpen EziTrd to see them:\n${webUrl(config, '/notifications')}\n\n` +
           `You get this email once a day while there are open reminders. An Admin can change this in Settings -> Reminders.\n`,
       });
     }

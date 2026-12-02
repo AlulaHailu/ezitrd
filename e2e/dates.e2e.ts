@@ -8,7 +8,7 @@ import { signIn, tenant, url } from './support/helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-const go = (p: Page, path: string) => p.goto(url(tenant(0).subdomain, path));
+const go = (p: Page, path: string) => p.goto(url(path));
 const p2 = (n: number) => String(n).padStart(2, '0');
 const now = new Date();
 const todayIso = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;

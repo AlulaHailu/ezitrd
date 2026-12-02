@@ -2,13 +2,19 @@
 // Session context: who is signed in and what they may do. Permissions here only decide what the UI shows;
 // the API checks every request itself.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, onSession, refreshSession, setSession, type SessionPayload } from './api';
+import { api, onSession, refreshSession, setSession, type LoginAnswer, type SessionPayload } from './api';
 
 interface SessionState {
   session: SessionPayload | null;
   loading: boolean;
   can(permission: string): boolean;
-  signIn(email: string, password: string): Promise<void>;
+  /** Signed in -> null. The same email + password open several businesses (D-152) -> the ones to choose from;
+   *  call again with the chosen workspaceId. */
+  signIn(
+    email: string,
+    password: string,
+    workspaceId?: string,
+  ): Promise<{ id: string; name: string }[] | null>;
   signOut(): Promise<void>;
 }
 
@@ -35,8 +41,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     session,
     loading,
     can: (p) => !!session?.permissions.includes(p),
-    async signIn(email, password) {
-      setSession(await api<SessionPayload>('/api/auth/login', { method: 'POST', body: { email, password } }));
+    async signIn(email, password, workspaceId) {
+      const answer = await api<LoginAnswer>('/api/auth/login', {
+        method: 'POST',
+        body: { email, password, ...(workspaceId ? { workspaceId } : {}) },
+      });
+      if ('chooseWorkspace' in answer) return answer.chooseWorkspace;
+      setSession(answer);
+      return null;
     },
     async signOut() {
       await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);

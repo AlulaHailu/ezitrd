@@ -517,7 +517,7 @@ describe('daily email digest (D-138)', () => {
     expect(toSeller.subject).toMatch(/reminder/i);
     expect(toSeller.text).toContain('Kebede Hardware');
     expect(toSeller.text).not.toContain('Addis Supplies'); // payables need vendors.view
-    expect(toSeller.text).toContain(`http://${M.subdomain}.ezitrd.test/notifications`);
+    expect(toSeller.text).toContain(`http://ezitrd.test/notifications`); // one address for every business (D-152)
     expect((await digest(at(today, 9))).sent).toBe(0);
     expect((await digest(at(day(1), 5))).sent).toBe(3);
   });

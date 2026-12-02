@@ -10,7 +10,7 @@ export function runJobs(): string {
       ...process.env,
       PG_DATABASE: state().database,
       MAIL_TRANSPORT: 'console',
-      PUBLIC_WEB_URL_TEMPLATE: `http://{subdomain}.localhost:${WEB_PORT}`,
+      PUBLIC_WEB_URL: `http://localhost:${WEB_PORT}`,
     },
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -1,13 +1,12 @@
 // B6 load check: N simulated users per tenant use the app at the same time; prints response times and errors.
 // Measured, not promised: write the numbers into docs/ops/load-check.md with the server size and date.
 //
-// node scripts/load-check.mjs --url https://ezitrd.com --tenants loadtest --email a@b.c --password '...' \
+// node scripts/load-check.mjs --url https://ezitrd.com --email a@b.c --password '...' [--tenants "A PLC,B PLC"] \
 //      [--users 5] [--seconds 60] [--think-ms 1000] [--write] [--insight]
 //
-//   --url       where the server listens (scheme + host + port). The tenant goes in the Host header as
-//               <tenant>.<host>, so --url http://127.0.0.1:3000 works locally with BASE_DOMAIN=localhost
-//               (use --base-domain to name it when --url is an IP).
-//   --tenants   comma-separated subdomains; every tenant gets --users users, all signing in as --email.
+//   --url       the one address of the system (D-152: every business is on it; the sign-in picks the business).
+//   --tenants   comma-separated business names this email + password open; every business gets --users users.
+//               Left out: every business the email opens (the load seed gives each the same Admin email).
 //   --write     also posts a cash sale of 1 unit of an item that has stock every 5th step (changes stock and money:
 //               use a tenant made for the test, never a real business).
 //   --insight   also open the dashboard, the reminder count and the three reports (fast movers, ABC, slow stock)
@@ -15,14 +14,11 @@
 //
 // Each simulated user signs in once, then repeats: open the item list, stock on hand, sales list, receivables,
 // one item, /api/me; waits --think-ms between steps (a person reading the screen).
-import http from 'node:http';
-import https from 'node:https';
 import { parseArgs } from 'node:util';
 
 const { values: a } = parseArgs({
   options: {
     url: { type: 'string', default: 'http://127.0.0.1:3000' },
-    'base-domain': { type: 'string' },
     tenants: { type: 'string' },
     email: { type: 'string' },
     password: { type: 'string' },
@@ -33,12 +29,11 @@ const { values: a } = parseArgs({
     insight: { type: 'boolean', default: false },
   },
 });
-if (!a.tenants || !a.email || !a.password) {
-  console.error('usage: node scripts/load-check.mjs --url <url> --tenants a,b --email <e> --password <p> [--users 5] [--seconds 60] [--write]');
+if (!a.email || !a.password) {
+  console.error('usage: node scripts/load-check.mjs --url <url> --email <e> --password <p> [--tenants "A PLC,B PLC"] [--users 5] [--seconds 60] [--write] [--insight]');
   process.exit(1);
 }
-const base = new URL(a.url);
-const baseDomain = a['base-domain'] ?? (/^[\d.]+$/.test(base.hostname) ? 'localhost' : base.hostname);
+const base = a.url.replace(/\/+$/, '');
 const users = Number(a.users);
 const until = Date.now() + Number(a.seconds) * 1000;
 const think = Number(a['think-ms']);
@@ -51,39 +46,20 @@ const record = (name, ms) => (times.get(name) ?? times.set(name, []).get(name)).
 const fail = (key) => errors.set(key, (errors.get(key) ?? 0) + 1);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** One request with the tenant in the Host header (fetch ignores a Host header, so node:http / node:https). */
-function send(method, path, headers, body) {
-  const lib = base.protocol === 'https:' ? https : http;
-  return new Promise((resolve, reject) => {
-    const req = lib.request(
-      { hostname: base.hostname, port: base.port || undefined, path, method, headers, servername: headers.host.split(':')[0] },
-      (res) => {
-        let text = '';
-        res.setEncoding('utf8');
-        res.on('data', (c) => (text += c));
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, retryAfter: Number(res.headers['retry-after'] ?? 0), text }));
-      },
-    );
-    req.on('error', reject);
-    req.end(body);
-  });
-}
-
+/** One API call. `tenant` only labels the user in errors: the business comes from the token (D-152). */
 async function call(tenant, name, method, path, { token, body, idem, wait429 } = {}) {
-  const headers = { host: `${tenant}.${baseDomain}${base.port ? `:${base.port}` : ''}` };
+  const headers = {};
   if (token) headers.authorization = `Bearer ${token}`;
   const data = body ? JSON.stringify(body) : undefined;
-  if (data) {
-    headers['content-type'] = 'application/json';
-    headers['content-length'] = Buffer.byteLength(data);
-  }
+  if (data) headers['content-type'] = 'application/json';
   if (idem) headers['idempotency-key'] = crypto.randomUUID();
   const t0 = performance.now();
   let res;
   try {
-    res = await send(method, path, headers, data);
+    const r = await fetch(base + path, { method, headers, body: data });
+    res = { status: r.status, retryAfter: Number(r.headers.get('retry-after') ?? 0), text: await r.text() };
   } catch (e) {
-    fail(`${name} network: ${e.code ?? e.message}`);
+    fail(`${name} network: ${e.cause?.code ?? e.message}`);
     return null;
   }
   // A 429 the caller waits out (sign-in limit, 10 per minute per IP) is not an error and not a timed request.
@@ -98,13 +74,14 @@ async function call(tenant, name, method, path, { token, body, idem, wait429 } =
 
 const list = (j) => j?.rows ?? j?.items ?? j?.customers ?? j?.sales ?? [];
 
-async function signIn(tenant) {
+/** Signs in; `workspaceId` picks the business when the email opens several. Returns the token, or the choices. */
+async function signIn(tenant, workspaceId) {
   for (let i = 0; i < 20; i++) {
     const r = await call(tenant, 'sign in', 'POST', '/api/auth/login', {
-      body: { email: a.email, password: a.password },
+      body: { email: a.email, password: a.password, ...(workspaceId ? { workspaceId } : {}) },
       wait429: true,
     });
-    if (r?.status === 200) return r.json.accessToken;
+    if (r?.status === 200) return r.json.chooseWorkspace ? { choices: r.json.chooseWorkspace } : { token: r.json.accessToken };
     if (r?.status === 429) await sleep((r.retryAfter || 5) * 1000); // 10 sign-ins per minute per IP
     else throw new Error(`sign-in on ${tenant} failed: ${r?.status}`);
   }
@@ -113,8 +90,10 @@ async function signIn(tenant) {
 
 async function user(tenant, n) {
   await sleep(n * 200); // people do not all arrive in the same millisecond
-  const token = await signIn(tenant);
+  const { token } = await signIn(tenant.name, tenant.id);
+  if (!token) throw new Error(`sign-in on ${tenant.name}: no token`);
   const o = { token };
+  tenant = tenant.name;
   let step = 0;
   while (Date.now() < until) {
     step++;
@@ -166,8 +145,17 @@ async function user(tenant, n) {
 
 const pct = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 const started = Date.now();
-const tenants = a.tenants.split(',').map((s) => s.trim()).filter(Boolean);
-const results = await Promise.allSettled(tenants.flatMap((t) => Array.from({ length: users }, (_, i) => user(t, i))));
+// D-152: which businesses this email + password open (one -> signed in straight away, several -> a choice).
+const first = await signIn('(first sign-in)');
+let open = first.choices ?? [{ id: undefined, name: '(the only business of this email)' }];
+if (a.tenants) {
+  const wanted = a.tenants.split(',').map((s) => s.trim()).filter(Boolean);
+  const missing = wanted.filter((w) => !open.some((o) => o.name === w));
+  if (missing.length) throw new Error(`this email does not open: ${missing.join(', ')}`);
+  open = open.filter((o) => wanted.includes(o.name));
+}
+const tenants = open.map((o) => o.name);
+const results = await Promise.allSettled(open.flatMap((t) => Array.from({ length: users }, (_, i) => user(t, i))));
 for (const r of results) if (r.status === 'rejected') fail(`user stopped: ${r.reason.message}`);
 
 const secs = (Date.now() - started) / 1000;

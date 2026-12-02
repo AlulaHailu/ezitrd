@@ -3,13 +3,9 @@ window.EZITRD = {
   /* Endpoints the real application must provide. */
   signupUrl: "/api/signup",
   loginUrl: "/api/auth/login",
-  findWorkspaceUrl: "/api/auth/find-workspace",
   forgotUrl: "/api/auth/forgot-password",
-  /* The server writes the tenant address template on <html data-tenant-url="https://{subdomain}.ezitrd.com">
-     (apps/web/src/server/site.ts), so links work on ezitrd.com and on localhost alike. The reserved-address list
-     lives only in the database (seed reserved_subdomains.sql); the server answers "taken" for those (D-147). */
-  tenantUrl: document.documentElement.getAttribute("data-tenant-url") || "https://{subdomain}.ezitrd.com",
-  rootDomain: "",
+  /* D-152: one address for every business; the sign-in page (/login) finds the business from the email and
+     password, so the site no longer needs workspace addresses. */
 
   /* Language: "en" or "am". Amharic strings are added by assets/i18n-am.js. */
   lang: "en",
@@ -60,40 +56,6 @@ window.EZITRD = {
     return this.t("money", { n: Math.round(Math.abs(n)).toLocaleString("en-US") }).replace(/^/, n < 0 ? "-" : "");
   },
 
-  /* QUICKLOGIN: remember the last workspace on this device so returning people skip the address step. */
-  rememberWorkspace: function (slug) { try { localStorage.setItem("ezitrd:ws", slug); } catch (e) {} },
-  forgetWorkspace: function () { try { localStorage.removeItem("ezitrd:ws"); } catch (e) {} },
-  lastWorkspace: function () {
-    try { var v = (localStorage.getItem("ezitrd:ws") || "").toLowerCase(); return v && !this.checkWorkspace(v) ? v : ""; }
-    catch (e) { return ""; }
-  },
-  /* The tenant's own subdomain, so the session (a host-only cookie) lives there and never on ezitrd.com. */
-  loginPageFor: function (slug) {
-    return this.tenantUrl.replace("{subdomain}", slug) + "/login";
-  },
-  /* "https://abebe.ezitrd.com/login" or "abebe.ezitrd.com" typed into the box -> "abebe". */
-  cleanWorkspace: function (v) {
-    v = (v || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-    var root = "." + this.rootDomain;
-    var i = v.indexOf(root.replace(/:\d+$/, ""));
-    return i > 0 ? v.slice(0, i) : v;
-  },
-
-  /* Returns "" when valid, or a message the person can act on. Server must validate again. */
-  checkWorkspace: function (v) {
-    v = (v || "").trim().toLowerCase();
-    if (!v) return this.t("ws_empty");
-    if (v.length < 3) return this.t("ws_short");
-    if (v.length > 30) return this.t("ws_long");
-    if (!/^[a-z]/.test(v)) return this.t("ws_letter");
-    if (!/^[a-z0-9-]+$/.test(v)) return this.t("ws_chars");
-    if (/-$/.test(v)) return this.t("ws_hyphen_end");
-    if (/--/.test(v)) return this.t("ws_hyphen_double");
-    return "";
-  },
-  slugify: function (s) {
-    return (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/g, "");
-  },
   checkEmail: function (v) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((v || "").trim());
   },
@@ -106,9 +68,3 @@ window.EZITRD = {
     });
   }
 };
-/* Root domain from the template ("{subdomain}.ezitrd.com" -> "ezitrd.com"), and the ".ezitrd.com" shown after
-   each address box follows it (".localhost:3000" in development). */
-EZITRD.rootDomain = EZITRD.tenantUrl.replace(/^https?:\/\/\{subdomain\}\./, "");
-Array.prototype.forEach.call(document.querySelectorAll(".ws-input > span"), function (el) {
-  el.textContent = "." + EZITRD.rootDomain;
-});

@@ -2,26 +2,25 @@
 // No framework and no listener: Next.js calls it from app/api/[...path]/route.ts, tests call it directly.
 // For each request, in order:
 //   /health                                   -> { ok: true }
-//   apex host (ezitrd.com, www)               -> platform/apex.ts: signup, find workspace (D-147)
-//   tenant from the Host header (D-129)       -> unknown/closed: 404, before anything else runs
+//   signup paths (/api/signup, /api/signup/confirm) -> platform/apex.ts (D-147)
 //   route match (method + path)               -> no match: the same 404
 //   per-IP rate limit for the route           -> 429 with Retry-After
 //   body: JSON up to 256 KB                   -> bad JSON 400, too large 413, other content type 415
-//   runRoute() in route.ts: read-only check, token, ONE withTenant transaction, permission, zod, handler
+//   runRoute() in route.ts: tenant from the token (D-152; public routes find theirs from a secret), read-only
+//   check, ONE withTenant transaction, permission, zod, handler
 //   errors -> HttpError status / StockError mapping / 500; security headers + no-store on every answer
 import { sql } from '@ezitrd/db';
 import { StockError, type StockErrorCode } from '@ezitrd/stock-engine';
 import type { Logger } from 'pino';
 import { readBody, parseQuery, readUpload } from './body';
-import { clientIp, requestHost } from './client';
+import { clientIp } from './client';
 import { parseCookies } from './cookies';
 import { HttpError } from './errors';
 import { applySecurityHeaders } from './headers';
 import { parseWindow, RateLimiter } from './rate-limit';
 import { BadPath, createRouter } from './router';
 import { ReplyState, runRoute, type Deps, type RouteDef } from './route';
-import { isApexHost, resolveTenant, subdomainFromHost } from './tenant';
-import type { ApexHandler } from '../platform/apex';
+import { APEX_PATHS, type ApexHandler } from '../platform/apex';
 import { ALL_ROUTES } from '../routes/index';
 
 export type Handler = (request: Request) => Promise<Response>;
@@ -92,7 +91,7 @@ export interface HandlerOptions {
   /** pino logger; null = silent (tests). Never logs headers, cookies or bodies (docs/05 §7). */
   logger?: Logger | null;
   routes?: RouteDef[];
-  /** The landing-site API (signup, find workspace) for requests on the apex host (D-147). None = 404 there. */
+  /** Self-signup (D-147), for the paths in APEX_PATHS. None = 404 there. */
   apex?: ApexHandler;
 }
 
@@ -127,14 +126,10 @@ export function createHandler(deps: Deps, opts: HandlerOptions = {}): Handler {
     let res: Response;
     try {
       res = await (async () => {
-        const host = requestHost(request.headers, deps.config.trustForwardedHost);
-        const sub = subdomainFromHost(host, deps.config.baseDomain);
-        if (opts.apex && isApexHost(host, deps.config.baseDomain))
+        if (APEX_PATHS.has(path)) {
+          if (!opts.apex) return json(404, NOT_FOUND_BODY);
           return opts.apex(request, clientIp(request.headers, deps.config.trustedProxyHops));
-        const tenant = sub ? await resolveTenant(deps.db, sub) : null;
-        if (!tenant) return json(404, NOT_FOUND_BODY);
-        // docs/05 §7: tenant_id on every log line, including "request completed".
-        log = baseLog?.child({ tenant_id: tenant.id }) ?? null;
+        }
 
         let match;
         try {
@@ -171,12 +166,13 @@ export function createHandler(deps: Deps, opts: HandlerOptions = {}): Handler {
             body,
             ip,
           },
-          tenant,
           deps,
           reply,
           {
             readUpload,
             onAfterCommitError: (err) => log?.error({ err }, 'after-commit task failed'),
+            // docs/05 §7: tenant_id on every log line, including "request completed".
+            onTenant: (tenantId) => void (log = baseLog?.child({ tenant_id: tenantId }) ?? null),
           },
         );
         return toResponse(reply, out);

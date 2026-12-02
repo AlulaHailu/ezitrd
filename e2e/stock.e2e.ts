@@ -5,11 +5,11 @@
 // Expected landed costs (rate 100): OLED 6 x 8.50 = 5,100 ETB + 204 freight -> 884.0000 each;
 // charger 20 x 1.20 = 2,400 ETB + 96 freight -> 124.8000 each (300 freight shared 5,100 : 2,400).
 import { expect, test, type Page } from '@playwright/test';
-import { acceptDialogs, signIn, tenant, url } from './support/helpers';
+import { acceptDialogs, signIn, url } from './support/helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-const go = (p: Page, path: string, i: 0 | 1 = 0) => p.goto(url(tenant(i).subdomain, path));
+const go = (p: Page, path: string) => p.goto(url(path));
 const notice = (p: Page) => p.getByRole('status');
 const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 const row = (p: Page, text: string) => p.getByRole('row').filter({ hasText: text });
@@ -211,7 +211,7 @@ test('settings: stock backdating window', async () => {
 test('tenant B cannot open a tenant A purchase', async ({ browser }) => {
   const b = await browser.newPage();
   await signIn(b, 1);
-  await go(b, purchasePath, 1);
+  await go(b, purchasePath);
   await expect(b.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
   await expect(b.getByText('P3-OLED')).toHaveCount(0);
   await b.close();

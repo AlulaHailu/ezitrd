@@ -218,7 +218,7 @@ describe('idle timeout (15 minutes)', () => {
       method: 'POST',
       url: '/api/auth/login',
       host: t1.host,
-      body: { email: 'owner@example.com', password: 'correct horse battery' },
+      body: { email: 'owner@example.com', password: 'correct horse battery', workspaceId: t1.id },
     });
     expect(r.json().idleRemainingSec).toBe(15 * 60);
   });
@@ -230,7 +230,7 @@ describe('refresh cookie is a browser-session cookie', () => {
       method: 'POST',
       url: '/api/auth/login',
       host: t1.host,
-      body: { email: 'owner@example.com', password: 'correct horse battery' },
+      body: { email: 'owner@example.com', password: 'correct horse battery', workspaceId: t1.id },
     });
     const c = r.cookies.find((x) => x.name === 'ezitrd_rt')!;
     expect(c.maxAge).toBeUndefined();
@@ -239,7 +239,7 @@ describe('refresh cookie is a browser-session cookie', () => {
 });
 
 describe('cross-tenant', () => {
-  it("tenant 1's session id is never accepted on tenant 2's host, even in an otherwise valid token", async () => {
+  it("tenant 1's session id is never accepted inside a token of tenant 2, even an otherwise valid one", async () => {
     const a = await freshLogin(t1);
     const b = await freshLogin(t2);
     const bClaims = decodeJwt(b.token) as { sub: string; tid: string; rid: string; ver: number };

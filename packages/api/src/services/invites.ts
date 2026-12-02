@@ -31,7 +31,7 @@ export async function createInvite(
       expires_at: sql<Date>`now() + make_interval(hours => ${config.inviteTokenTtlHours})`,
     })
     .execute();
-  const link = webUrl(config, t.subdomain, `/accept-invite?token=${token}`);
+  const link = webUrl(config, `/accept-invite?token=${token}`);
   return {
     link,
     mail: {

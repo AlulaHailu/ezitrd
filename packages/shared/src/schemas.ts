@@ -12,7 +12,9 @@ export const newPassword = z.string().min(10, 'At least 10 characters').max(128,
 
 export const uuid = z.uuid();
 
-export const loginBody = z.object({ email, password: z.string().min(1).max(128) });
+/** D-152: the email is the username. `workspaceId` only when the same email + password opened several businesses
+ *  and the person chose one of them (the server checks the password in that business again). */
+export const loginBody = z.object({ email, password: z.string().min(1).max(128), workspaceId: uuid.optional() });
 export const forgotPasswordBody = z.object({ email });
 /** Used for both password reset and accepting an invite. */
 export const setPasswordBody = z.object({ token: z.string().min(20).max(200), password: newPassword });

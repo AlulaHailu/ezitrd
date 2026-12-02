@@ -1,4 +1,5 @@
-// Self-signup from the ezitrd.com landing page (D-17, D-147). The landing page checks the same rules in the browser
+// Self-signup from the ezitrd.com landing page (D-17, D-147). D-152: no address field; the server makes an internal
+// workspace code from the business name. The landing page checks the same rules in the browser
 // for convenience; the server checks them again (and the reserved list, which only the server has).
 import { z } from 'zod';
 import { email } from './schemas';
@@ -31,7 +32,6 @@ export const signupSchema = z.object({
     })
     .default(''),
   email,
-  workspace: workspaceName,
   acceptedTerms: z.literal(true, { message: 'Tick the box to continue.' }),
   language: z.enum(['en', 'am']).default('en'),
   /** 'trial' = 30 days free (no payment); a plan code = pay first, the workspace opens after payment. */
@@ -43,4 +43,3 @@ export const signupSchema = z.object({
 export type SignupInput = z.infer<typeof signupSchema>;
 
 export const signupConfirmSchema = z.object({ token: z.string().min(10).max(200) });
-export const findWorkspaceSchema = z.object({ email });

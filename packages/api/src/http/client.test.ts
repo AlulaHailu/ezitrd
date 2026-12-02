@@ -1,36 +1,9 @@
-// Host and client IP inside Next.js, which does not see the TCP peer address (D-129, docs/05 §2).
-//   Tenant: the Host header only. X-Forwarded-Host only when TRUST_FORWARDED_HOST is turned on.
+// Client IP inside Next.js, which does not see the TCP peer address (D-129 (b), docs/05 §2).
 //   Client IP: X-Forwarded-For, counting TRUSTED_PROXY_HOPS entries from the right; 0 hops = header ignored.
 import { describe, expect, it } from 'vitest';
-import { clientIp, requestHost } from './client';
+import { clientIp } from './client';
 
 const h = (o: Record<string, string>) => new Headers(o);
-
-describe('requestHost', () => {
-  it('uses the Host header', () => {
-    expect(requestHost(h({ host: 'abc.ezitrd.com' }), false)).toBe('abc.ezitrd.com');
-  });
-
-  it('ignores a spoofed X-Forwarded-Host by default', () => {
-    expect(requestHost(h({ host: 'abc.ezitrd.com', 'x-forwarded-host': 'victim.ezitrd.com' }), false)).toBe(
-      'abc.ezitrd.com',
-    );
-  });
-
-  it('uses X-Forwarded-Host only when turned on (front proxy rewrites Host), last entry wins', () => {
-    expect(
-      requestHost(h({ host: 'internal:3000', 'x-forwarded-host': 'spoof.ezitrd.com, abc.ezitrd.com' }), true),
-    ).toBe('abc.ezitrd.com');
-  });
-
-  it('turned on but missing -> falls back to Host', () => {
-    expect(requestHost(h({ host: 'abc.ezitrd.com' }), true)).toBe('abc.ezitrd.com');
-  });
-
-  it('no Host -> empty string (resolves to no tenant)', () => {
-    expect(requestHost(h({}), false)).toBe('');
-  });
-});
 
 describe('clientIp', () => {
   it('0 hops: X-Forwarded-For is ignored completely (nobody in front of us appends it)', () => {

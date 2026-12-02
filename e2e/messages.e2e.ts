@@ -2,7 +2,7 @@
 // the sign-in page, the in-app confirmation box (Go back, Escape, click outside: nothing changes), the in-app
 // "Page not found", and that the browser never opened a native dialog. Leaves tenant 0's tax setting as it was.
 import { expect, test } from '@playwright/test';
-import { signIn, tenant, url } from './support/helpers';
+import { signIn, url } from './support/helpers';
 
 test('form checks are in-app messages, not browser bubbles', async ({ page }) => {
   const native: string[] = [];
@@ -10,7 +10,7 @@ test('form checks are in-app messages, not browser bubbles', async ({ page }) =>
     native.push(d.message());
     void d.dismiss();
   });
-  await page.goto(url(tenant(0).subdomain, '/login'));
+  await page.goto(url('/login'));
   await page.waitForLoadState('networkidle');
   const email = page.getByLabel('Email');
   const message = page.locator('.form-check');
@@ -44,7 +44,7 @@ test('confirmation is an in-app box; Go back, Escape and clicking outside change
     void d.dismiss();
   });
   await signIn(page, 0);
-  await page.goto(url(tenant(0).subdomain, '/settings'));
+  await page.goto(url('/settings'));
   const turnOn = page.getByRole('button', { name: 'Turn tax on', exact: true });
   const box = page.getByRole('alertdialog', { name: 'Turn tax on?' });
 
@@ -71,7 +71,7 @@ test('confirmation is an in-app box; Go back, Escape and clicking outside change
 });
 
 test('unknown page: in-app "Page not found"', async ({ page }) => {
-  await page.goto(url(tenant(0).subdomain, '/no-such-page'));
+  await page.goto(url('/no-such-page'));
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to the dashboard' })).toBeVisible();
 });

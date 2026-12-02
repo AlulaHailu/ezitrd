@@ -5,11 +5,11 @@
 //          purchase 30,000 + VAT 4,500 = 34,500; 3% withheld = 900 -> still owed 33,600.
 //          VAT summary for this file's documents: output 3,750, input 4,500 -> input higher by 750.
 import { expect, test, type Page } from '@playwright/test';
-import { acceptDialogs, signIn, tenant, url } from './support/helpers';
+import { acceptDialogs, signIn, url } from './support/helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-const go = (p: Page, path: string) => p.goto(url(tenant(0).subdomain, path));
+const go = (p: Page, path: string) => p.goto(url(path));
 const notice = (p: Page) => p.getByRole('status');
 const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 const UUID_URL = /\/[0-9a-f-]{36}$/;

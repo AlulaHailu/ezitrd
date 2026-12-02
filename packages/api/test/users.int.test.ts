@@ -1,6 +1,15 @@
 import { sql } from '@ezitrd/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addUser, call, newTenant, startTestApp, type TestEnv, type TestTenant } from './helpers';
+import {
+  addUser,
+  call,
+  newTenant,
+  startTestApp,
+  tokenFromMail,
+  uniq,
+  type TestEnv,
+  type TestTenant,
+} from './helpers';
 
 let env: TestEnv;
 let t: TestTenant;
@@ -240,10 +249,10 @@ describe('tenant status', () => {
           method: 'POST',
           url: '/api/auth/login',
           host: ro.host,
-          body: { email: 'owner@example.com', password: 'correct horse battery' },
+          body: { email: 'owner@example.com', password: 'correct horse battery', workspaceId: ro.id },
         })
-      ).statusCode,
-    ).toBe(200);
+      ).json().workspace?.id,
+    ).toBe(ro.id);
     expect(
       (await call(env.app, { url: '/api/users', host: ro.host, token: ro.admin.token })).statusCode,
     ).toBe(200);
@@ -258,13 +267,35 @@ describe('tenant status', () => {
     expect(w.json().error.code).toBe('TENANT_READ_ONLY');
   });
 
-  it('a closed tenant looks exactly like an unknown one', async () => {
-    const cl = await newTenant(env);
+  it('a closed tenant looks exactly like an unknown one: sign-in, tokens, links (D-152)', async () => {
+    const email = `${uniq('closed')}@example.com`;
+    const cl = await newTenant(env, { adminEmail: email });
+    await call(env.app, { method: 'POST', url: '/api/auth/forgot-password', body: { email } });
+    const resetToken = tokenFromMail(env.mailer, email);
     await sql`UPDATE tenant SET status = 'closed' WHERE id = ${cl.id}`.execute(env.platform);
-    const closed = await call(env.app, { url: '/api/public/branding', host: cl.host });
-    const unknown = await call(env.app, { url: '/api/public/branding', host: 'never-existed.ezitrd.test' });
-    expect(closed.statusCode).toBe(404);
+    const signIn = (e: string) =>
+      call(env.app, {
+        method: 'POST',
+        url: '/api/auth/login',
+        body: { email: e, password: 'correct horse battery' },
+      });
+    const closed = await signIn(email);
+    const unknown = await signIn(`${uniq('never')}@example.com`);
+    expect(closed.statusCode).toBe(401);
     expect(closed.body).toBe(unknown.body);
+    expect((await call(env.app, { url: '/api/me', token: cl.admin.token })).statusCode).toBe(401);
+    const refresh = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/refresh',
+      cookie: cl.admin.cookie,
+    });
+    expect(refresh.statusCode).toBe(401);
+    const reset = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/reset-password',
+      body: { token: resetToken, password: 'brand new password' },
+    });
+    expect(reset.statusCode).toBe(400);
   });
 });
 
@@ -279,7 +310,7 @@ describe('preferences: calendar for dates (D-04, D-110)', () => {
       method: 'POST',
       url: '/api/auth/login',
       host: t.host,
-      body: { email: 'owner@example.com', password: 'correct horse battery' },
+      body: { email: 'owner@example.com', password: 'correct horse battery', workspaceId: t.id },
     });
     expect(res.json().calendar).toBe('gregorian');
     const get = await call(env.app, { url: '/api/settings/preferences', host: t.host, token: t.admin.token });

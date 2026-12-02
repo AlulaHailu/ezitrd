@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { IdleGuard } from '@/components/IdleGuard';
 import { api, setIdleHandler } from '@/lib/api';
-import { useBranding } from '@/lib/branding';
+import { useBranding, useLogo } from '@/lib/branding';
 import { LanguageSwitch, t } from '@/lib/i18n';
 import { safeNext, signOutIdle } from '@/lib/idle';
 import { useSession } from '@/lib/session';
@@ -75,6 +75,7 @@ const NAV = (): { section: string; entries: NavEntry[] }[] => [
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { session, loading, can, signOut } = useSession();
   const { branding } = useBranding();
+  const logo = useLogo(branding?.logoUrl);
   const router = useRouter();
   const path = usePathname();
 
@@ -120,9 +121,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <div className="app">
       <aside className="side no-print">
         <div className="brandrow">
-          <div className="logo">
-            {branding?.logoUrl ? <img src={branding.logoUrl} alt="" /> : name.charAt(0)}
-          </div>
+          <div className="logo">{logo ? <img src={logo} alt="" /> : name.charAt(0)}</div>
           <span>{name}</span>
         </div>
         <nav className="nav" aria-label={t('layout.main')}>

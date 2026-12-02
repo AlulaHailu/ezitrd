@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EziTrd Admin — mockup (sample data)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Design mockup for docs/plans/platform-admin.md. Not production code. All businesses and figures are invented. -->
+<style>
+:root{--brand:#0f6e56;--text:#17191c;--muted:#5b6470;--line:#e6e7ea;--bg:#f2f3f5;--link:#0c447c;--radius:16px;
+--shadow:0 1px 2px rgba(16,24,40,.04),0 2px 8px rgba(16,24,40,.05);--tint:#e7f1ee;
+--good:#1a7f37;--goodbg:#e6f4ea;--warn:#9a6700;--warnbg:#fff4d6;--bad:#b42318;--badbg:#fdecea;--info:#0c447c;--infobg:#e8f0fa;--grey:#5b6470;--greybg:#eef0f2}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--bg);font-size:14px}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+.app{display:flex;min-height:100vh}
+.side{flex:0 0 232px;background:#13201c;color:#cfd8d4;padding:18px 12px;display:flex;flex-direction:column;gap:2px}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 10px 18px;color:#fff;font-weight:700;font-size:16px}
+.logo .mark{width:30px;height:30px;border-radius:9px;background:var(--brand);display:grid;place-items:center;font-size:14px}
+.logo small{display:block;font-weight:500;font-size:11px;color:#8fb3a6;letter-spacing:.06em;text-transform:uppercase}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:10px;cursor:pointer;color:#cfd8d4}
+.nav:hover{background:#1d2e29}.nav.on{background:#244a3f;color:#fff;font-weight:600}
+.nav .n{background:#c2410c;color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;font-weight:600}
+.side .sep{height:1px;background:#24332e;margin:10px 6px}
+.side .who{margin-top:auto;padding:12px;border-radius:12px;background:#1a2a25;font-size:12px;color:#9fb5ad}
+.side .who b{color:#fff;display:block;font-size:13px}
+.main{flex:1;min-width:0}
+.top{display:flex;align-items:center;gap:14px;padding:14px 28px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--muted);background:#fafafb}
+.search kbd{margin-left:auto;font:11px Inter,sans-serif;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:#fff}
+.env{font-size:12px;color:var(--muted)}.env b{color:var(--good)}
+.page{padding:24px 28px 48px;display:none}.page.on{display:block}
+h1{margin:0;font-size:22px;font-weight:600}.sub{color:var(--muted);margin-top:4px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.card{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px}
+.card h2{margin:0 0 12px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.card h2 small{font-weight:400;color:var(--muted);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.tile .l{color:var(--muted);font-size:12px}.tile .v{font-size:22px;font-weight:650;margin:6px 0 4px;white-space:nowrap}
+.tile .d{font-size:12px;color:var(--muted)}.up{color:var(--good)}.down{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1.55fr 1fr;gap:18px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;font:inherit;font-weight:500;cursor:pointer;color:var(--text);white-space:nowrap}
+.btn:hover{background:#f6f7f8}.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}.btn.pri:hover{background:#0c5c48}
+.btn.sm{padding:4px 10px;font-size:12.5px}.btn.danger{color:var(--bad)}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;font-weight:500;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid #f0f1f3;vertical-align:middle}tr.click{cursor:pointer}tr.click:hover td{background:#fafbfb}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:550;white-space:nowrap}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.c-active{background:var(--goodbg);color:var(--good)}.c-trial{background:var(--infobg);color:var(--info)}
+.c-ro{background:var(--warnbg);color:var(--warn)}.c-closed{background:var(--greybg);color:var(--grey)}.c-over{background:var(--badbg);color:var(--bad)}
+.att{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #f0f1f3}.att:last-child{border-bottom:0}
+.att .ic{flex:0 0 30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:13px}
+.att .t{flex:1;min-width:0}.att .t b{font-weight:600}.att .t div{color:var(--muted);font-size:12.5px;margin-top:2px}
+.i-pay{background:var(--goodbg);color:var(--good)}.i-time{background:var(--warnbg);color:var(--warn)}.i-bad{background:var(--badbg);color:var(--bad)}.i-sys{background:var(--infobg);color:var(--info)}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+/* chart */
+.chart{position:relative;height:210px;display:flex;align-items:flex-end;gap:2px;padding:0 0 22px 44px;border-bottom:0}
+.chart .gl{position:absolute;left:44px;right:0;border-top:1px solid #eef0f2;font-size:11px;color:var(--muted)}
+.chart .gl span{position:absolute;left:-44px;top:-7px;width:38px;text-align:right}
+.bar{flex:1;position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center;cursor:default}
+.bar i{display:block;width:62%;max-width:30px;background:var(--brand);border-radius:4px 4px 0 0;opacity:.88}
+.bar:hover i{opacity:1}.bar.cur i{background:repeating-linear-gradient(45deg,var(--brand) 0 4px,#4f9c87 4px 7px)}
+.bar b{position:absolute;bottom:-20px;font-size:11px;font-weight:400;color:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:#17191c;color:#fff;font-size:12px;padding:6px 9px;border-radius:7px;white-space:nowrap;transform:translate(-50%,-110%);display:none;z-index:3}
+.funnel .row{display:grid;grid-template-columns:130px 1fr 44px;align-items:center;gap:10px;margin:9px 0;font-size:13px}
+.funnel .tr{height:10px;background:#eef0f2;border-radius:6px;overflow:hidden}.funnel .tr i{display:block;height:100%;background:var(--brand);border-radius:6px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tab{padding:9px 14px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab.on{color:var(--text);border-bottom-color:var(--brand);font-weight:600}.tab .n{color:var(--muted);font-weight:400;margin-left:4px}
+.filters{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+select,input[type=text]{font:inherit;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:#fff;color:var(--text)}
+.kv{display:grid;grid-template-columns:150px 1fr;row-gap:10px;column-gap:12px}.kv div:nth-child(odd){color:var(--muted)}
+.meter{height:8px;background:#eef0f2;border-radius:6px;overflow:hidden;margin-top:5px}.meter i{display:block;height:100%;background:var(--brand)}
+.biz-h{display:flex;gap:16px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.avatar{width:52px;height:52px;border-radius:14px;background:#1f5f8b;color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px}
+.note{border-left:3px solid var(--brand);padding:6px 12px;margin:10px 0;background:#fafbfb;border-radius:0 8px 8px 0}
+.note div{font-size:12px;color:var(--muted);margin-top:3px}
+.banner{background:#fff8e6;border:1px solid #f3dca0;color:#6b4e00;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:13px}
+.modal-bg{position:fixed;inset:0;background:rgba(15,20,25,.45);display:none;align-items:center;justify-content:center;z-index:20}
+.modal{background:#fff;border-radius:18px;width:460px;max-width:92vw;padding:22px 24px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+.modal h3{margin:0 0 4px;font-size:17px}.modal label{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 4px}
+.modal input,.modal select{width:100%}.modal .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.sum{background:var(--tint);border-radius:10px;padding:10px 12px;margin-top:14px;font-size:13px}
+.mock{position:fixed;right:14px;bottom:14px;background:#17191c;color:#fff;font-size:12px;padding:6px 10px;border-radius:8px;opacity:.85}
+@media (max-width:1250px){.tiles{grid-template-columns:repeat(3,1fr)}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="logo"><div class="mark">E</div><div>EziTrd<small>Admin</small></div></div>
+    <div class="nav on" data-go="overview">Overview <span class="n">6</span></div>
+    <div class="nav" data-go="businesses">Businesses</div>
+    <div class="nav" data-go="signups">Signups <span class="n">2</span></div>
+    <div class="nav" data-go="income">Income</div>
+    <div class="nav" data-go="plans">Plans</div>
+    <div class="sep"></div>
+    <div class="nav" data-go="system">System</div>
+    <div class="nav" data-go="audit">Audit log</div>
+    <div class="nav" data-go="staff">Staff</div>
+    <div class="who"><b>Owner</b>owner · 2-step on<br>Signs out after 15 min idle</div>
+  </aside>
+  <div class="main">
+    <div class="top">
+      <div class="search">⌕ Search businesses by name, Admin email or phone <kbd>/</kbd></div>
+      <div class="env">ezitrd.com/admin · <b>● all systems ok</b></div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="page on" id="overview">
+      <div class="head"><div><h1>Good morning</h1><div class="sub">Tuesday, 2 December 2026 · 6 things need you today</div></div>
+        <button class="btn pri" onclick="openPay()">Record payment</button></div>
+      <div class="tiles">
+        <div class="card tile"><div class="l">Monthly recurring income</div><div class="v">48,310 ETB</div><div class="d"><span class="up">▲ 9.6 %</span> vs last month</div></div>
+        <div class="card tile"><div class="l">Collected in December</div><div class="v">7,470 ETB</div><div class="d">November: 41,880 ETB</div></div>
+        <div class="card tile"><div class="l">Paying businesses</div><div class="v">27</div><div class="d"><span class="up">+3</span> this month</div></div>
+        <div class="card tile"><div class="l">On trial</div><div class="v">14</div><div class="d">4 end within 7 days</div></div>
+        <div class="card tile"><div class="l">Overdue or read-only</div><div class="v">5</div><div class="d">could bring 9,450 ETB</div></div>
+        <div class="card tile"><div class="l">New signups (7 days)</div><div class="v">8</div><div class="d">6 confirmed their email</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h2>Needs attention <small>oldest first within each kind</small></h2>
+          <div class="att"><div class="ic i-pay">ETB</div><div class="t"><b>Tana Electronics</b> chose Business · yearly and is waiting to pay<div>Paid signup confirmed 29 Nov · address held until 13 Dec · 24,900 ETB</div></div><button class="btn sm pri" onclick="openPay('Tana Electronics','business','year')">Record payment &amp; activate</button></div>
+          <div class="att"><div class="ic i-pay">ETB</div><div class="t"><b>Lalibela Spices</b> chose Starter · monthly<div>Paid signup confirmed 1 Dec · 990 ETB</div></div><button class="btn sm pri" onclick="openPay('Lalibela Spices','starter','month')">Record payment &amp; activate</button></div>
+          <div class="att"><div class="ic i-time">3d</div><div class="t"><b>Selam Wholesale</b> trial ends Friday<div>Busy trial: 412 sales posted, 5 users, last active today</div></div><button class="btn sm" onclick="go('business')">Open</button></div>
+          <div class="att"><div class="ic i-bad">!</div><div class="t"><b>Kidus Import &amp; Export</b> paid period ended 28 Nov<div>Business · monthly · 2,490 ETB · grace ends 5 Dec, then read-only</div></div><button class="btn sm" onclick="openPay('Kidus Import & Export','business','month')">Record payment</button></div>
+          <div class="att"><div class="ic i-time">RO</div><div class="t"><b>Awash Hardware</b> is read-only since its trial ended<div>Tried to sign in 6 times this week · likely buyer · follow-up note: "call Thursday"</div></div><button class="btn sm" onclick="go('business')">Open</button></div>
+          <div class="att"><div class="ic i-sys">DB</div><div class="t"><b>Backup is 27 hours old</b><div>Nightly backup did not run last night (limit 26 h)</div></div><button class="btn sm" onclick="go('system')">System</button></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div class="card">
+            <h2>Income collected per month <small><a href="#" onclick="toggleTable(event)">Show as table</a></small></h2>
+            <div class="chart" id="chart"></div>
+            <table id="chartTable" style="display:none" class="small"></table>
+            <div class="small muted" style="margin-top:6px">ETB, payments recorded. Striped bar = month so far.</div>
+          </div>
+          <div class="card funnel">
+            <h2>Signup funnel <small>last 30 days</small></h2>
+            <div class="row"><span>Started signup</span><div class="tr"><i style="width:100%"></i></div><span class="r">31</span></div>
+            <div class="row"><span>Email confirmed</span><div class="tr"><i style="width:77%"></i></div><span class="r">24</span></div>
+            <div class="row"><span>First sign-in</span><div class="tr"><i style="width:68%"></i></div><span class="r">21</span></div>
+            <div class="row"><span>First sale posted</span><div class="tr"><i style="width:42%"></i></div><span class="r">13</span></div>
+            <div class="row"><span>Paid</span><div class="tr"><i style="width:16%"></i></div><span class="r">5</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUSINESSES -->
+    <section class="page" id="businesses">
+      <div class="head"><div><h1>Businesses</h1><div class="sub">48 businesses · only account facts are shown here, never their sales, customers or stock</div></div><button class="btn">Download CSV</button></div>
+      <div class="tabs"><div class="tab on">All<span class="n">48</span></div><div class="tab">Trials<span class="n">14</span></div><div class="tab">Paying<span class="n">27</span></div><div class="tab">Overdue<span class="n">2</span></div><div class="tab">Read-only<span class="n">3</span></div><div class="tab">Closed<span class="n">2</span></div></div>
+      <div class="filters"><input type="text" placeholder="Name, email or phone" style="width:260px"><select><option>Any plan</option><option>Starter</option><option>Business</option></select><select><option>Any end date</option><option>Ends within 7 days</option><option>Ended</option></select><select><option>Any activity</option><option>No activity for 14 days</option></select></div>
+      <div class="card" style="padding:6px 10px">
+        <table>
+          <thead><tr><th>Business</th><th>Status</th><th>Plan</th><th>Trial end / paid until</th><th class="r">Users</th><th>Last active</th><th>Created</th><th class="r">Monthly value</th></tr></thead>
+          <tbody>
+            <tr class="click" onclick="go('business')"><td><b>Selam Wholesale</b><div class="small muted">admin@selam-wholesale.example</div></td><td><span class="chip c-trial">Trial</span></td><td>—</td><td>5 Dec 2026 <span class="small down">3 days</span></td><td class="r">5</td><td>Today</td><td>5 Nov 2026</td><td class="r muted">—</td></tr>
+            <tr class="click" onclick="go('business')"><td><b>Kidus Import &amp; Export</b><div class="small muted">kidus@example.com</div></td><td><span class="chip c-over">Overdue</span></td><td>Business · month</td><td>28 Nov 2026 <span class="small down">ended</span></td><td class="r">8</td><td>Yesterday</td><td>2 Sep 2026</td><td class="r">2,490</td></tr>
+            <tr class="click"><td><b>Abay Building Materials</b><div class="small muted">info@abay-bm.example</div></td><td><span class="chip c-active">Active</span></td><td>Business · year</td><td>14 Oct 2027</td><td class="r">12</td><td>Today</td><td>14 Oct 2026</td><td class="r">2,075</td></tr>
+            <tr class="click"><td><b>Gondar Textiles</b><div class="small muted">sales@gondartex.example</div></td><td><span class="chip c-active">Active</span></td><td>Starter · month</td><td>19 Dec 2026</td><td class="r">3</td><td>Today</td><td>19 Sep 2026</td><td class="r">990</td></tr>
+            <tr class="click"><td><b>Awash Hardware</b><div class="small muted">awash.hw@example.com</div></td><td><span class="chip c-ro">Read-only</span></td><td>—</td><td>trial ended 24 Nov</td><td class="r">2</td><td>2 days ago</td><td>25 Oct 2026</td><td class="r muted">—</td></tr>
+            <tr class="click"><td><b>Tana Electronics</b><div class="small muted">tana@example.com</div></td><td><span class="chip c-trial">Waiting to pay</span></td><td>Business · year</td><td>held until 13 Dec</td><td class="r">—</td><td>—</td><td>29 Nov 2026</td><td class="r muted">—</td></tr>
+            <tr class="click"><td><b>Harar Coffee Traders</b><div class="small muted">harar.ct@example.com</div></td><td><span class="chip c-active">Active</span></td><td>Starter · year</td><td>2 Mar 2027</td><td class="r">2</td><td>5 days ago</td><td>2 Mar 2026</td><td class="r">825</td></tr>
+            <tr class="click"><td><b>Blue Nile Stationery</b><div class="small muted">bluenile@example.com</div></td><td><span class="chip c-closed">Closed</span></td><td>—</td><td>closed 10 Nov</td><td class="r">1</td><td>3 weeks ago</td><td>1 Oct 2026</td><td class="r muted">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- BUSINESS PAGE -->
+    <section class="page" id="business">
+      <div class="small" style="margin-bottom:10px"><a href="#" onclick="go('businesses');return false">← Businesses</a></div>
+      <div class="biz-h">
+        <div class="avatar">SW</div>
+        <div style="flex:1"><h1>Selam Wholesale <span class="chip c-trial" style="vertical-align:middle;margin-left:6px">Trial · ends 5 Dec 2026</span></h1>
+          <div class="sub">Workspace code selam-wholesale-k7q2 · created 5 Nov 2026 by self-signup (trial) · Amharic</div></div>
+        <button class="btn pri" onclick="openPay('Selam Wholesale','business','month')">Record payment</button>
+        <button class="btn" onclick="openExtend()">Extend trial</button>
+        <button class="btn">More ▾</button>
+      </div>
+      <div class="tabs"><div class="tab on">Summary</div><div class="tab">Subscription &amp; payments</div><div class="tab">Users<span class="n">5</span></div><div class="tab">Notes<span class="n">2</span></div><div class="tab">History</div></div>
+      <div class="grid2">
+        <div class="card"><h2>Account</h2>
+          <div class="kv">
+            <div>Admin</div><div>Hana Bekele · admin@selam-wholesale.example · +251 9xx xxx xxx</div>
+            <div>Status</div><div>Trial, 30 days, ends Fri 5 Dec 2026 at 23:59 (Addis Ababa)</div>
+            <div>Chosen plan</div><div>None yet · landing page showed Business</div>
+            <div>Tax</div><div>Off</div>
+            <div>Last activity</div><div>Today 09:42 · 3 users signed in this week</div>
+            <div>This month</div><div>412 sales, 38 purchases, 6 transfers posted</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div class="card"><h2>Use vs plan limits <small>limits not decided yet (Q4)</small></h2>
+            <div class="kv"><div>Users</div><div>5</div><div>Stores</div><div>3</div><div>Items</div><div>1,284</div></div><div class="small muted" style="margin-top:10px">Bars against the plan limit appear once limits are set.</div><br>
+            <div class="small">Storage 18 MB in the database</div>
+          </div>
+          <div class="card"><h2>Notes <small>internal, the business never sees them</small></h2>
+            <div class="note">Called Hana. Likes it; will decide on Business monthly after the trial. Follow up 4 Dec.<div>Owner · 28 Nov</div></div>
+            <input type="text" placeholder="Add a note…" style="width:100%"> <div style="margin-top:8px" class="small muted">Follow-up date: <input type="text" value="4 Dec 2026" style="width:120px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIGNUPS -->
+    <section class="page" id="signups">
+      <div class="head"><div><h1>Signups</h1><div class="sub">Businesses that signed up but have no open workspace yet</div></div></div>
+      <div class="tabs"><div class="tab on">Waiting for payment<span class="n">2</span></div><div class="tab">Email not confirmed<span class="n">3</span></div><div class="tab">Blocked<span class="n">17</span></div></div>
+      <div class="card" style="padding:6px 10px"><table>
+        <thead><tr><th>Business</th><th>Contact</th><th>Plan</th><th class="r">Amount</th><th>Confirmed</th><th>Held until</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><b>Tana Electronics</b></td><td>tana@example.com<div class="small muted">+251 9xx xxx xxx</div></td><td>Business · year</td><td class="r">24,900</td><td>29 Nov 2026</td><td>13 Dec 2026</td><td class="r"><button class="btn sm pri" onclick="openPay('Tana Electronics','business','year')">Record payment &amp; activate</button> <button class="btn sm">Discard</button></td></tr>
+          <tr><td><b>Lalibela Spices</b></td><td>lalibela@example.com<div class="small muted">+251 9xx xxx xxx</div></td><td>Starter · month</td><td class="r">990</td><td>1 Dec 2026</td><td>15 Dec 2026</td><td class="r"><button class="btn sm pri" onclick="openPay('Lalibela Spices','starter','month')">Record payment &amp; activate</button> <button class="btn sm">Discard</button></td></tr>
+        </tbody></table></div>
+    </section>
+
+    <!-- INCOME -->
+    <section class="page" id="income">
+      <div class="head"><div><h1>Income</h1><div class="sub">Only payments recorded here count. VAT treatment of EziTrd's prices: OPEN</div></div>
+        <div style="display:flex;gap:8px"><select><option>December 2026</option><option>November 2026</option></select><button class="btn">CSV for the accountant</button></div></div>
+      <div class="tiles" style="grid-template-columns:repeat(4,1fr)">
+        <div class="card tile"><div class="l">Collected (month so far)</div><div class="v">7,470 ETB</div><div class="d">3 payments</div></div>
+        <div class="card tile"><div class="l">MRR</div><div class="v">48,310 ETB</div><div class="d">yearly plans counted as 1/12</div></div>
+        <div class="card tile"><div class="l">By plan (MRR)</div><div class="v" style="font-size:16px">Business 36,430 · Starter 11,880</div><div class="d">16 Business · 12 Starter</div></div>
+        <div class="card tile"><div class="l">Overdue</div><div class="v">4,980 ETB</div><div class="d">2 businesses</div></div>
+      </div>
+      <div class="card" style="padding:6px 10px"><table>
+        <thead><tr><th>Date</th><th>Business</th><th>Plan</th><th>Period</th><th class="r">Amount (ETB)</th><th>Method</th><th>Reference</th><th>Recorded by</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>2 Dec 2026</td><td>Gondar Textiles</td><td>Starter · month</td><td>19 Dec – 19 Jan</td><td class="r">990</td><td>Bank transfer</td><td>CBE FT26336XK2</td><td>Owner</td><td class="r"><button class="btn sm">Void</button></td></tr>
+          <tr><td>1 Dec 2026</td><td>Abay Building Materials</td><td>Business · month → year</td><td>1 Dec – 1 Dec 2027</td><td class="r">3,990</td><td>Telebirr</td><td>TB 8K2F…91</td><td>Owner</td><td class="r"><button class="btn sm">Void</button></td></tr>
+          <tr><td>1 Dec 2026</td><td>Debre Zeit Agro Supply</td><td>Business · month</td><td>1 Dec – 1 Jan</td><td class="r">2,490</td><td>Cash</td><td>receipt 0047</td><td>Owner</td><td class="r"><button class="btn sm">Void</button></td></tr>
+        </tbody></table></div>
+    </section>
+
+    <section class="page" id="plans"><div class="head"><div><h1>Plans</h1><div class="sub">Price changes apply to new periods only. Limits: OPEN (Q4)</div></div></div>
+      <div class="card" style="padding:6px 10px"><table><thead><tr><th>Plan</th><th class="r">Monthly</th><th class="r">Yearly</th><th>Users</th><th>Stores</th><th>Items</th><th class="r">Businesses</th><th></th></tr></thead>
+      <tbody><tr><td><b>Starter</b></td><td class="r">990</td><td class="r">9,900</td><td class="muted">not set</td><td class="muted">not set</td><td class="muted">not set</td><td class="r">12</td><td class="r"><button class="btn sm">Edit</button></td></tr>
+      <tr><td><b>Business</b></td><td class="r">2,490</td><td class="r">24,900</td><td class="muted">not set</td><td class="muted">not set</td><td class="muted">not set</td><td class="r">16</td><td class="r"><button class="btn sm">Edit</button></td></tr></tbody></table></div>
+      <div class="card" style="margin-top:18px"><h2>Default tax rates <small>copied into a business when it turns tax on (D-126)</small></h2>VAT 15 % · Withholding 3 % <button class="btn sm" style="margin-left:10px">Edit</button></div></section>
+
+    <section class="page" id="system"><div class="head"><div><h1>System</h1><div class="sub">Same checks as <code>pnpm ops:check</code>, run when you open this page</div></div><button class="btn">Run again</button></div>
+      <div class="banner">⚠ Backup is 27 hours old (limit 26 h). Last good backup: 1 Dec 2026 01:00.</div>
+      <div class="card" style="padding:6px 10px"><table><tbody>
+        <tr><td>Database size</td><td>1.2 GB of 10 GB</td><td><span class="chip c-active">OK</span></td></tr>
+        <tr><td>Connections</td><td>7 of 50</td><td><span class="chip c-active">OK</span></td></tr>
+        <tr><td>Stock ledger check</td><td>balances = movements in all businesses</td><td><span class="chip c-active">OK</span></td></tr>
+        <tr><td>Scheduled jobs</td><td>last run 09:50 (reminders, digest, trial end, purge)</td><td><span class="chip c-active">OK</span></td></tr>
+        <tr><td>Email</td><td>last sent 09:51 · Brevo · SPF, DKIM, DMARC ok</td><td><span class="chip c-active">OK</span></td></tr>
+        <tr><td>Backup</td><td>27 hours old</td><td><span class="chip c-ro">Warning</span></td></tr>
+        <tr><td>App</td><td>version 5957f31 · up 3 days · memory 182 MB of 512</td><td><span class="chip c-active">OK</span></td></tr>
+      </tbody></table></div></section>
+
+    <section class="page" id="audit"><div class="head"><div><h1>Audit log</h1><div class="sub">Everything done in the console. Append-only.</div></div><button class="btn">Download CSV</button></div>
+      <div class="card" style="padding:6px 10px"><table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Business</th><th>Details</th><th>IP</th></tr></thead><tbody>
+        <tr><td>2 Dec 09:12</td><td>Owner</td><td>payment.record</td><td>Gondar Textiles</td><td>990 ETB · Starter · month · CBE FT26336XK2</td><td>196.188.x.x</td></tr>
+        <tr><td>2 Dec 09:05</td><td>Owner</td><td>sign_in</td><td>—</td><td>password + 2-step code</td><td>196.188.x.x</td></tr>
+        <tr><td>1 Dec 18:40</td><td>Owner</td><td>trial.extend</td><td>Awash Hardware</td><td>24 Nov → 1 Dec · "asked for one more week"</td><td>196.188.x.x</td></tr>
+        <tr><td>1 Dec 18:31</td><td>—</td><td>sign_in.failed</td><td>—</td><td>wrong code · owner@…</td><td>41.x.x.x</td></tr>
+      </tbody></table></div></section>
+
+    <section class="page" id="staff"><div class="head"><div><h1>Staff</h1><div class="sub">People who can sign in to this console. Owner only.</div></div><button class="btn pri">Invite staff</button></div>
+      <div class="card" style="padding:6px 10px"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>2-step</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+        <tr><td><b>Owner</b></td><td>owner@…</td><td>Owner</td><td><span class="chip c-active">On</span></td><td>Today 09:05</td><td></td></tr>
+      </tbody></table></div></section>
+  </div>
+</div>
+
+<!-- Record payment dialog -->
+<div class="modal-bg" id="pay"><div class="modal">
+  <h3>Record payment</h3><div class="small muted">Use after the money is in the account. The business becomes active for the period.</div>
+  <label>Business</label><input type="text" id="payBiz" value="">
+  <div class="row2"><div><label>Plan</label><select id="payPlan" onchange="sumPay()"><option value="starter">Starter</option><option value="business">Business</option></select></div>
+  <div><label>Period</label><select id="payPer" onchange="sumPay()"><option value="month">1 month</option><option value="year">1 year</option></select></div></div>
+  <div class="row2"><div><label>Amount (ETB)</label><input type="text" id="payAmt"></div><div><label>Paid on</label><input type="text" value="2 Dec 2026"></div></div>
+  <div class="row2"><div><label>Method</label><select><option>Bank transfer</option><option>Telebirr</option><option>Cash</option><option>Cheque</option></select></div><div><label>Reference</label><input type="text" placeholder="Bank / Telebirr reference"></div></div>
+  <div class="sum" id="paySum"></div>
+  <div class="foot"><button class="btn" onclick="closeM()">Cancel</button><button class="btn pri" onclick="closeM()">Record and activate</button></div>
+</div></div>
+<!-- Extend trial dialog -->
+<div class="modal-bg" id="ext"><div class="modal">
+  <h3>Extend trial · Selam Wholesale</h3><div class="small muted">Now ends 5 Dec 2026. The business sees the new date at its next page load.</div>
+  <label>Extend by</label><select><option>7 days → 12 Dec 2026</option><option>14 days → 19 Dec 2026</option><option>Choose a date…</option></select>
+  <label>Reason (kept in the audit log)</label><input type="text" placeholder="e.g. waiting for the owner to come back from Dubai">
+  <div class="foot"><button class="btn" onclick="closeM()">Cancel</button><button class="btn pri" onclick="closeM()">Extend trial</button></div>
+</div></div>
+
+<div class="tip" id="tip"></div>
+<div class="mock">Mockup · sample data</div>
+<script>
+function go(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===id));
+  document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.go===(id==='business'?'businesses':id)));scrollTo(0,0)}
+document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>go(n.dataset.go));
+const PRICES={starter:{month:'990',year:'9,900'},business:{month:'2,490',year:'24,900'}};
+function sumPay(){const p=document.getElementById('payPlan').value,per=document.getElementById('payPer').value;
+  document.getElementById('payAmt').value=PRICES[p][per];
+  document.getElementById('paySum').innerHTML='<b>'+(document.getElementById('payBiz').value||'The business')+'</b> becomes <b>active</b> on '+(p==='starter'?'Starter':'Business')+' from 2 Dec 2026 until <b>'+(per==='month'?'2 Jan 2027':'2 Dec 2027')+'</b>. Logged in the console audit log and in the business\'s own audit log.'}
+function openPay(b,p,per){document.getElementById('payBiz').value=b||'';if(p)document.getElementById('payPlan').value=p;if(per)document.getElementById('payPer').value=per;sumPay();document.getElementById('pay').style.display='flex'}
+function openExtend(){document.getElementById('ext').style.display='flex'}
+function closeM(){document.querySelectorAll('.modal-bg').forEach(m=>m.style.display='none')}
+document.querySelectorAll('.modal-bg').forEach(m=>m.onclick=e=>{if(e.target===m)closeM()});
+// Income chart: single series, brand green, hover value, table view.
+const DATA=[['Jan',0],['Feb',0],['Mar',9900],['Apr',2970],['May',4950],['Jun',8460],['Jul',12420],['Aug',15900],['Sep',24380],['Oct',33150],['Nov',41880],['Dec',7470]];
+const max=50000,ch=document.getElementById('chart'),tip=document.getElementById('tip');
+[0,25000,50000].forEach(v=>{const g=document.createElement('div');g.className='gl';g.style.bottom=(22+(188*v/max))+'px';g.innerHTML='<span>'+(v/1000)+'k</span>';ch.appendChild(g)});
+DATA.forEach(([m,v],i)=>{const b=document.createElement('div');b.className='bar'+(i===11?' cur':'');
+  b.innerHTML='<i style="height:'+Math.max(v?2:0,188*v/max)+'px"></i><b>'+m+'</b>';
+  b.onmousemove=e=>{tip.style.display='block';tip.textContent=m+' 2026: '+v.toLocaleString('en')+' ETB'+(i===11?' (so far)':'');tip.style.left=e.pageX+'px';tip.style.top=e.pageY+'px'};
+  b.onmouseleave=()=>tip.style.display='none';ch.appendChild(b)});
+document.getElementById('chartTable').innerHTML='<tr><th>Month</th><th class="r">ETB</th></tr>'+DATA.map(([m,v])=>'<tr><td>'+m+' 2026</td><td class="r">'+v.toLocaleString('en')+'</td></tr>').join('');
+function toggleTable(e){e.preventDefault();const t=document.getElementById('chartTable'),show=t.style.display==='none';t.style.display=show?'table':'none';ch.style.display=show?'none':'flex';e.target.textContent=show?'Show as chart':'Show as table'}
+addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+</script>
+</body>
+</html>

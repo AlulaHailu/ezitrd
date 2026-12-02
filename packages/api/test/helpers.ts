@@ -27,13 +27,12 @@ export function testConfig(database: string): Config {
   return loadConfig({
     PG_DATABASE: database,
     NODE_ENV: 'test',
-    BASE_DOMAIN: 'ezitrd.test',
     TRUSTED_PROXY_HOPS: '1', // call() sends the client IP as X-Forwarded-For, like the proxy in front of us
     JWT_SECRET: 'test-only-secret-that-is-long-enough-1234567890',
     ARGON2_MEMORY_KIB: '4096', // cheap hashes in tests only
     ARGON2_TIME_COST: '1',
     MAIL_TRANSPORT: 'console',
-    PUBLIC_WEB_URL_TEMPLATE: 'http://{subdomain}.ezitrd.test',
+    PUBLIC_WEB_URL: 'http://ezitrd.test',
   });
 }
 
@@ -59,7 +58,10 @@ export async function startTestApp(opts: { appPoolMax?: number } = {}): Promise<
   };
 }
 
+/** D-152: the host no longer chooses a tenant. Tests still give each tenant its own host name, only so that
+ *  login(env, t.host, email) knows which business is meant when the same email is in several (workspaceId). */
 export const hostOf = (subdomain: string) => `${subdomain}.ezitrd.test`;
+const tenantOfHost = new Map<string, string>();
 export const uniq = (prefix: string) => `${prefix}-${randomBytes(3).toString('hex')}`;
 
 /** A random client IP, so per-IP rate limits never couple unrelated tests. */
@@ -68,7 +70,8 @@ const randomIp = () => `10.${randomBytes(1)[0]}.${randomBytes(1)[0]}.${randomByt
 export interface Call {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   url: string;
-  host: string;
+  /** Any host: it chooses nothing since D-152 (default ezitrd.test). */
+  host?: string;
   token?: string;
   body?: unknown;
   /** Sent exactly as given (bad JSON, other content types); set content-type in `headers`. */
@@ -142,7 +145,7 @@ function parseSetCookie(header: string): TestCookie {
 
 export async function call(app: Handler, c: Call): Promise<TestResponse> {
   const headers = new Headers({
-    host: c.host,
+    host: c.host ?? 'ezitrd.test',
     'x-forwarded-for': c.ip ?? randomIp(),
     ...(c.token ? { authorization: `Bearer ${c.token}` } : {}),
     ...(c.cookie ? { cookie: c.cookie } : {}),
@@ -155,7 +158,7 @@ export async function call(app: Handler, c: Call): Promise<TestResponse> {
   }
   for (const [k, v] of Object.entries(c.headers ?? {})) headers.set(k, v);
   const res = await app(
-    new Request(`http://${c.host}${c.url}`, { method: c.method ?? 'GET', headers, body }),
+    new Request(`http://${c.host ?? 'ezitrd.test'}${c.url}`, { method: c.method ?? 'GET', headers, body }),
   );
 
   const raw = Buffer.from(await res.arrayBuffer());
@@ -203,11 +206,13 @@ export async function login(
   email: string,
   password = PASSWORD,
 ): Promise<Session> {
+  // Test tenants share 'owner@example.com' and one password, so name the business (as after "choose a business").
+  const workspaceId = tenantOfHost.get(host);
   const res = await call(env.app, {
     method: 'POST',
     url: '/api/auth/login',
     host,
-    body: { email, password },
+    body: { email, password, ...(workspaceId ? { workspaceId } : {}) },
   });
   if (res.statusCode !== 200) throw new Error(`login failed ${res.statusCode}: ${res.body}`);
   const json = res.json();
@@ -236,6 +241,7 @@ export async function newTenant(
   });
   await env.mailer.send(created.mail);
   const host = hostOf(subdomain);
+  tenantOfHost.set(host, created.tenantId);
   const accept = await call(env.app, {
     method: 'POST',
     url: '/api/auth/accept-invite',

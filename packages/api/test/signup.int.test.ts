@@ -1,21 +1,12 @@
 // Self-signup on the landing site (D-17, D-147): request -> email link -> confirm (trial: workspace at once;
-// paid: held until billing:activate), find my workspace, trial end -> read-only. Real Postgres, real handle().
+// paid: held until billing:activate), trial end -> read-only. D-152: no address field; the server makes an internal
+// workspace code from the business name, and signup answers on any host. Real Postgres, real handle().
 import { sql } from '@ezitrd/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHandler, type Handler } from '../src/http/handle';
 import { createApexHandler } from '../src/platform/apex';
-import { activatePlan, expireTrials, type Outbox } from '../src/platform/signup';
-import {
-  call,
-  hostOf,
-  login,
-  newTenant,
-  PASSWORD,
-  startTestApp,
-  tokenFromMail,
-  uniq,
-  type TestEnv,
-} from './helpers';
+import { activatePlan, expireTrials, workspaceCodeBase, type Outbox } from '../src/platform/signup';
+import { call, login, newTenant, PASSWORD, startTestApp, tokenFromMail, uniq, type TestEnv } from './helpers';
 
 let env: TestEnv;
 let app: Handler;
@@ -35,13 +26,11 @@ let ipN = 0;
 const freshIp = () => `10.20.${Math.floor(++ipN / 250)}.${(ipN % 250) + 1}`;
 
 function form(over: Record<string, unknown> = {}) {
-  const ws = uniq('ws');
   return {
     business: 'Abebe Trading PLC',
     name: 'Abebe Kebede',
     phone: '+251911234567',
-    email: `${ws}@example.com`,
-    workspace: ws,
+    email: `${uniq('su')}@example.com`,
     acceptedTerms: true,
     language: 'en',
     ...over,
@@ -51,6 +40,17 @@ const signup = (body: unknown, ip = freshIp(), host = APEX) =>
   call(app, { method: 'POST', url: '/api/signup', host, body, ip });
 const confirm = (token: string, ip = freshIp()) =>
   call(app, { method: 'POST', url: '/api/signup/confirm', host: APEX, body: { token }, ip });
+
+/** The workspace code of the newest signup request for this email (D-152: made by the server). */
+const pendingCode = async (email: string) =>
+  (
+    await env.platform
+      .selectFrom('pending_signup')
+      .select('subdomain')
+      .where('email', '=', email)
+      .orderBy('created_at', 'desc')
+      .executeTakeFirstOrThrow()
+  ).subdomain;
 
 const tenantRow = (subdomain: string) =>
   env.platform
@@ -64,35 +64,40 @@ describe('trial signup', () => {
     const f = form();
     const res = await signup(f);
     expect(res.statusCode).toBe(202);
-    expect(await tenantRow(f.workspace)).toBeUndefined(); // nothing is created before the link is clicked
+    const code = await pendingCode(f.email);
+    expect(code).toMatch(/^abebe-trading-plc-[a-z2-9]{4}$/); // internal workspace code from the business name
+    expect(await tenantRow(code)).toBeUndefined(); // nothing is created before the link is clicked
     const mail = [...env.mailer.sent].reverse().find((m) => m.to === f.email)!;
     expect(mail.text).toContain(`http://${APEX}/signup/confirm?token=`);
+    expect(mail.text).not.toContain(code); // the person never needs the code
 
     const signupToken = tokenFromMail(env.mailer, f.email);
     const c = await confirm(signupToken);
     expect(c.statusCode).toBe(200);
     const r = c.json();
     expect(r.status).toBe('trial');
-    expect(r.next).toMatch(new RegExp(`^http://${f.workspace}\\.ezitrd\\.test/accept-invite\\?token=`));
+    expect(r.workspace).toBe(code);
+    expect(r.business).toBe('Abebe Trading PLC');
+    expect(r.next).toMatch(/^http:\/\/ezitrd\.test\/accept-invite\?token=/); // one address for every business
 
-    const t = (await tenantRow(f.workspace))!;
+    const t = (await tenantRow(code))!;
     expect(t.status).toBe('trial');
     expect(t.company_name).toBe('Abebe Trading PLC');
     const days = (new Date(t.trial_ends_at as unknown as string).getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(29.9);
     expect(days).toBeLessThan(30.1);
 
-    const host = hostOf(f.workspace);
     const inviteToken = new URL(r.next).searchParams.get('token')!;
     const accept = await call(app, {
       method: 'POST',
       url: '/api/auth/accept-invite',
-      host,
       body: { token: inviteToken, password: PASSWORD },
     });
     expect(accept.statusCode).toBe(200);
-    const s = await login(env, host, f.email);
+    const s = await login(env, APEX, f.email);
     expect(s.token).toBeTruthy();
+    const me = (await call(app, { url: '/api/me', token: s.token })).json();
+    expect(me.tenant.subdomain).toBe(code);
 
     // The link works once.
     expect((await confirm(signupToken)).statusCode).toBe(410);
@@ -108,12 +113,13 @@ describe('trial signup', () => {
         .executeTakeFirstOrThrow();
     const am = form({ language: 'am' });
     expect((await signup(am)).statusCode).toBe(202);
-    expect((await confirm(tokenFromMail(env.mailer, am.email))).statusCode).toBe(200);
-    expect(await langOf(am.workspace)).toEqual({ default_language: 'am', language: 'am' });
+    const amRes = await confirm(tokenFromMail(env.mailer, am.email));
+    expect(amRes.statusCode).toBe(200);
+    expect(await langOf(amRes.json().workspace)).toEqual({ default_language: 'am', language: 'am' });
     const en = form();
     await signup(en);
-    await confirm(tokenFromMail(env.mailer, en.email));
-    expect(await langOf(en.workspace)).toEqual({ default_language: 'en', language: 'en' });
+    const enRes = await confirm(tokenFromMail(env.mailer, en.email));
+    expect(await langOf(enRes.json().workspace)).toEqual({ default_language: 'en', language: 'en' });
   });
 
   it('a confirmation link cannot be used twice', async () => {
@@ -131,34 +137,35 @@ describe('trial signup', () => {
     const f = form();
     await signup(f);
     const token = tokenFromMail(env.mailer, f.email);
+    const code = await pendingCode(f.email);
     await env.platform
       .updateTable('pending_signup')
       .set({ expires_at: sql<Date>`now() - interval '1 minute'` })
-      .where('subdomain', '=', f.workspace)
+      .where('subdomain', '=', code)
       .execute();
     expect((await confirm(token)).statusCode).toBe(410);
-    expect(await tenantRow(f.workspace)).toBeUndefined();
+    expect(await tenantRow(code)).toBeUndefined();
   });
 });
 
-describe('validation and taken addresses', () => {
-  it('bad, reserved and taken addresses answer under the workspace field', async () => {
-    const digit = await signup(form({ workspace: '9lives' }));
-    expect(digit.statusCode).toBe(422);
-    expect(digit.json().error.field).toBe('workspace');
-    expect((await signup(form({ workspace: 'ab--cd' }))).json().error.field).toBe('workspace');
+describe('workspace codes (D-152) and validation', () => {
+  it('the code comes from the business name: latin letters and digits, a letter first, "ws" when nothing is left', () => {
+    expect(workspaceCodeBase('Abebe Trading PLC')).toBe('abebe-trading-plc');
+    expect(workspaceCodeBase('  Café & Sons, Ltd. ')).toBe('cafe-sons-ltd');
+    expect(workspaceCodeBase('9 Lives Import')).toBe('w9-lives-import');
+    expect(workspaceCodeBase('ሰላም ንግድ')).toBe('ws');
+    expect(workspaceCodeBase('A very long business name for testing')).toBe('a-very-long-business');
+  });
 
-    const reserved = await signup(form({ workspace: 'admin' }));
-    expect(reserved.statusCode).toBe(409);
-    expect(reserved.json().error.field).toBe('workspace');
-
-    const existing = await newTenant(env, { subdomain: uniq('taken') });
-    const taken = await signup(form({ workspace: existing.subdomain }));
-    expect(taken.statusCode).toBe(409);
-    expect(taken.json().error).toMatchObject({
-      field: 'workspace',
-      message: 'That address is taken. Try another.',
-    });
+  it('the same business name twice gets two different codes; an address sent by an old form is ignored', async () => {
+    const a = form({ business: 'Twin Name Trading' });
+    const b = form({ business: 'Twin Name Trading', workspace: 'admin' });
+    expect((await signup(a)).statusCode).toBe(202);
+    expect((await signup(b)).statusCode).toBe(202);
+    const [ca, cb] = [await pendingCode(a.email), await pendingCode(b.email)];
+    expect(ca).toMatch(/^twin-name-trading-[a-z2-9]{4}$/);
+    expect(cb).toMatch(/^twin-name-trading-[a-z2-9]{4}$/);
+    expect(ca).not.toBe(cb);
   });
 
   it('terms not accepted, bad email or bad phone -> 422', async () => {
@@ -170,18 +177,20 @@ describe('validation and taken addresses', () => {
     expect((await signup(form({ phone: '' }))).statusCode).toBe(202);
   });
 
-  it('an address someone else is signing up with is taken; the same person asking again replaces the old link', async () => {
+  it('the same person asking again replaces the old link; someone else with the same details has their own', async () => {
     const f = form();
     await signup(f);
     const first = tokenFromMail(env.mailer, f.email);
-    const other = await signup({ ...f, email: 'someone-else@example.com' });
-    expect(other.statusCode).toBe(409);
+    const otherEmail = `${uniq('other')}@example.com`;
+    expect((await signup({ ...f, email: otherEmail })).statusCode).toBe(202);
+    const others = tokenFromMail(env.mailer, otherEmail);
 
     expect((await signup(f)).statusCode).toBe(202);
     const second = tokenFromMail(env.mailer, f.email);
     expect(second).not.toBe(first);
     expect((await confirm(first)).statusCode).toBe(410);
     expect((await confirm(second)).statusCode).toBe(200);
+    expect((await confirm(others)).statusCode).toBe(200); // untouched by f asking again
   });
 
   it('honeypot filled: answers like a success, stores nothing and sends nothing', async () => {
@@ -192,7 +201,7 @@ describe('validation and taken addresses', () => {
     const rows = await env.platform
       .selectFrom('pending_signup')
       .select('id')
-      .where('subdomain', '=', f.workspace)
+      .where('email', '=', f.email)
       .execute();
     expect(rows).toHaveLength(0);
   });
@@ -219,35 +228,39 @@ describe('pay first (no trial)', () => {
     const token = tokenFromMail(env.mailer, f.email);
     const c = await confirm(token);
     expect(c.statusCode).toBe(200);
+    const code = await pendingCode(f.email);
     expect(c.json()).toMatchObject({
       status: 'awaiting_payment',
-      workspace: f.workspace,
+      workspace: code,
+      business: 'Abebe Trading PLC',
       plan: 'Business',
       period: 'year',
       amount: '24900.00',
     });
-    expect(await tenantRow(f.workspace)).toBeUndefined();
-    const reservedMail = [...env.mailer.sent].reverse().find((m) => m.to === f.email)!;
-    expect(reservedMail.subject).toContain('reserved');
+    expect(await tenantRow(code)).toBeUndefined();
+    const heldMail = [...env.mailer.sent].reverse().find((m) => m.to === f.email)!;
+    expect(heldMail.subject).toBe('Your EziTrd signup for Abebe Trading PLC is confirmed');
+    expect(heldMail.text).toContain(`reference ${code}`); // the owner matches the payment to it
 
     // Clicking again shows the same page and sends nothing new.
     const n = env.mailer.sent.length;
     expect((await confirm(token)).json().status).toBe('awaiting_payment');
     expect(env.mailer.sent.length).toBe(n);
 
-    // Nobody else can take the held address.
-    expect((await signup(form({ workspace: f.workspace }))).statusCode).toBe(409);
+    // The same person signing up again does not throw away the confirmed, held signup.
+    expect((await signup(f)).statusCode).toBe(202);
+    expect((await confirm(token)).json().status).toBe('awaiting_payment');
 
     const outbox: Outbox = { mails: [] };
     const a = await activatePlan(
       env.platform,
       env.config,
-      { workspace: f.workspace, plan: 'business', period: 'year', from: '2026-12-01' },
+      { workspace: code, plan: 'business', period: 'year', from: '2026-12-01' },
       outbox,
     );
     expect(a.created).toBe(true);
     expect(a.periodEnd).toBe('2027-12-01');
-    const t = (await tenantRow(f.workspace))!;
+    const t = (await tenantRow(code))!;
     expect(t.status).toBe('active');
     expect(t.trial_ends_at).toBeNull();
     expect(t.plan_id).toBeTruthy();
@@ -260,11 +273,12 @@ describe('pay first (no trial)', () => {
   it('an unconfirmed paid signup cannot be activated', async () => {
     const f = form({ plan: 'starter', period: 'month' });
     await signup(f);
+    const code = await pendingCode(f.email);
     await expect(
       activatePlan(
         env.platform,
         env.config,
-        { workspace: f.workspace, plan: 'starter', period: 'month' },
+        { workspace: code, plan: 'starter', period: 'month' },
         { mails: [] },
       ),
     ).rejects.toThrow(/No workspace/);
@@ -275,15 +289,15 @@ describe('trial end and activation of an existing workspace', () => {
   it('a trial past its end becomes read-only (audited); paying makes it active again', async () => {
     const f = form();
     await signup(f);
-    await confirm(tokenFromMail(env.mailer, f.email));
-    const t = (await tenantRow(f.workspace))!;
+    const code = (await confirm(tokenFromMail(env.mailer, f.email))).json().workspace as string;
+    const t = (await tenantRow(code))!;
     await env.platform
       .updateTable('tenant')
       .set({ trial_ends_at: sql<Date>`now() - interval '1 minute'` })
       .where('id', '=', t.id)
       .execute();
     expect(await expireTrials(env.platform)).toBeGreaterThanOrEqual(1);
-    expect((await tenantRow(f.workspace))!.status).toBe('read_only');
+    expect((await tenantRow(code))!.status).toBe('read_only');
     const audit = await env.platform
       .selectFrom('audit_log')
       .select('action')
@@ -295,12 +309,12 @@ describe('trial end and activation of an existing workspace', () => {
     const a = await activatePlan(
       env.platform,
       env.config,
-      { workspace: f.workspace, plan: 'starter', period: 'month', from: '2026-12-31' },
+      { workspace: code, plan: 'starter', period: 'month', from: '2026-12-31' },
       { mails: [] },
     );
     expect(a.created).toBe(false);
     expect(a.periodEnd).toBe('2027-01-31');
-    expect((await tenantRow(f.workspace))!.status).toBe('active');
+    expect((await tenantRow(code))!.status).toBe('active');
   });
 
   it('hand-made tenants (no trial end) never expire', async () => {
@@ -310,49 +324,26 @@ describe('trial end and activation of an existing workspace', () => {
   });
 });
 
-describe('find my workspace', () => {
-  it('emails the workspaces for a known address; the answer is the same for an unknown one', async () => {
-    const email = `${uniq('finder')}@example.com`;
-    const t = await newTenant(env, { subdomain: uniq('find'), adminEmail: email });
-    const known = await call(app, {
+describe('paths, not hosts (D-152)', () => {
+  it('signup answers on any host; "find my workspace" is gone (sign-in finds the business)', async () => {
+    for (const host of [APEX, `www.${APEX}`, `old-tenant.${APEX}`])
+      expect((await signup(form(), freshIp(), host)).statusCode).toBe(202);
+    const find = await call(app, {
       method: 'POST',
       url: '/api/auth/find-workspace',
-      host: APEX,
-      body: { email },
+      body: { email: 'x@example.com' },
       ip: freshIp(),
     });
-    const unknown = await call(app, {
-      method: 'POST',
-      url: '/api/auth/find-workspace',
-      host: APEX,
-      body: { email: 'nobody-here@example.com' },
-      ip: freshIp(),
-    });
-    expect(known.statusCode).toBe(200);
-    expect(unknown.statusCode).toBe(200);
-    expect(known.body).toBe(unknown.body);
-    const mail = [...env.mailer.sent]
-      .reverse()
-      .find((m) => m.to === email && m.subject.includes('workspaces'))!;
-    expect(mail.text).toContain(`http://${t.subdomain}.ezitrd.test/login`);
-    expect(env.mailer.sent.some((m) => m.to === 'nobody-here@example.com')).toBe(false);
-  });
-});
-
-describe('hosts', () => {
-  it('the apex answers only its own routes; tenant routes there are 404', async () => {
-    for (const url of ['/api/me', '/api/public/branding', '/api/items'])
-      expect((await call(app, { url, host: APEX, ip: freshIp() })).statusCode).toBe(404);
-    expect((await call(app, { url: '/api/signup', host: APEX, ip: freshIp() })).statusCode).toBe(404); // GET
+    expect(find.statusCode).toBe(404);
   });
 
-  it('www is the same landing site; a tenant host has no signup route', async () => {
-    expect((await signup(form(), freshIp(), `www.${APEX}`)).statusCode).toBe(202);
-    const t = await newTenant(env, { subdomain: uniq('nosign') });
-    expect((await signup(form(), freshIp(), t.host)).statusCode).toBe(404);
+  it('a wrong method on a signup path is 404; other routes are untouched by the signup handler', async () => {
+    expect((await call(app, { url: '/api/signup', ip: freshIp() })).statusCode).toBe(404); // GET
+    expect((await call(app, { url: '/api/me', ip: freshIp() })).statusCode).toBe(401); // a normal signed-in route
+    expect((await call(app, { url: '/api/public/branding', ip: freshIp() })).statusCode).toBe(200);
   });
 
-  it('without the apex handler (as before D-147) the apex is 404', async () => {
+  it('without the signup handler (as before D-147) the signup paths are 404', async () => {
     expect((await signup(form(), freshIp())).statusCode).toBe(202);
     const res = await call(env.app, { method: 'POST', url: '/api/signup', host: APEX, body: form() });
     expect(res.statusCode).toBe(404);

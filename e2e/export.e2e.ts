@@ -7,7 +7,7 @@ import { signIn, tenant, url } from './support/helpers';
 
 test('Admin downloads all data as a ZIP of CSV files', async ({ page }) => {
   await signIn(page, 0);
-  await page.goto(url(tenant(0).subdomain, '/settings'));
+  await page.goto(url('/settings'));
   await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
   const [file] = await Promise.all([
     page.waitForEvent('download'),

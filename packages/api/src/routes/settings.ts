@@ -1,4 +1,4 @@
-// Tenant branding (permission settings.manage) and the public branding used by the login page.
+// Tenant branding (permission settings.manage), the logo for signed-in users, and the sign-in page's settings.
 // Q18 (DECIDED): there is deliberately NO negative-stock setting here.
 import { createHash } from 'node:crypto';
 import type { TenantTx } from '@ezitrd/db';
@@ -10,7 +10,7 @@ import {
   type CalendarPref,
 } from '@ezitrd/shared';
 import { badRequest, HttpError, notFound } from '../http/errors';
-import { route, type RouteDef } from '../http/route';
+import { publicRoute, route, type RouteDef } from '../http/route';
 import { offeredLanguages, screenLanguage } from '../services/language';
 import {
   deleteOtherTenantFiles,
@@ -28,8 +28,9 @@ function brandingOf(t: { companyName: string; brandColor: string; logoPath: stri
   return {
     companyName: t.companyName,
     brandColor: t.brandColor,
-    // Short hash in the URL busts browser caches when the logo changes. The route ignores it.
-    logoUrl: t.logoPath ? `/api/public/logo?v=${t.logoPath.slice(-20, -4)}` : null,
+    // Fetched WITH the access token (D-152: no business is known from the address, so no public logo URL).
+    // The short hash busts caches when the logo changes; the route ignores it.
+    logoUrl: t.logoPath ? `/api/branding/logo?v=${t.logoPath.slice(-20, -4)}` : null,
     status: t.status,
   };
 }
@@ -45,27 +46,29 @@ export async function calendarPref(trx: TenantTx, tenantId: string): Promise<Cal
 }
 
 export const settingsRoutes: RouteDef[] = [
-  route({
+  publicRoute({
     method: 'GET',
     url: '/api/public/branding',
     auth: 'public',
-    async handler({ tenant, deps }) {
-      // D-149: the sign-in pages show the language switch only when Amharic is offered.
-      return { ...brandingOf(tenant), languages: offeredLanguages(deps.config) };
+    async handler({ deps }) {
+      // D-152: before sign-in no business is known, so the sign-in pages show EziTrd itself. D-149: the language
+      // switch shows only when Amharic is offered.
+      return { languages: offeredLanguages(deps.config) };
     },
   }),
 
   route({
     method: 'GET',
-    url: '/api/public/logo',
-    auth: 'public',
+    url: '/api/branding/logo',
+    auth: 'user',
+    permission: 'signed-in',
     async handler({ tenant, trx, header }) {
-      // The key comes ONLY from the Host's tenant row, and must sit under tenants/<that tenant id>/.
+      // The key comes ONLY from the signed-in user's tenant row, and must sit under tenants/<that tenant id>/.
       if (!isTenantLogoKey(tenant.logoPath, tenant.id)) throw notFound();
       const data = await getTenantFile(trx, tenant.id, tenant.logoPath);
       if (!data) throw notFound();
       header('content-type', 'image/png');
-      header('cache-control', 'public, max-age=86400'); // nosniff is added to every answer
+      header('cache-control', 'private, max-age=86400'); // per user's browser only; nosniff on every answer
       return data;
     },
   }),
@@ -88,6 +91,8 @@ export const settingsRoutes: RouteDef[] = [
     body: updateBrandingBody,
     async handler(ctx) {
       const { trx, tenant, body } = ctx;
+      // Nothing to change: answer with the current branding (an UPDATE with no columns is invalid SQL -> was a 500).
+      if (body.companyName === undefined && body.brandColor === undefined) return brandingOf(tenant);
       const before = { company_name: tenant.companyName, brand_color: tenant.brandColor };
       const updated = await trx
         .updateTable('tenant')

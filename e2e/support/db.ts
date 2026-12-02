@@ -22,7 +22,7 @@ if (cmd === 'create') {
   const database = await createTestDatabase();
   const config = loadConfig({
     PG_DATABASE: database,
-    PUBLIC_WEB_URL_TEMPLATE: `http://{subdomain}.localhost:${E2E_WEB_PORT}`,
+    PUBLIC_WEB_URL: `http://localhost:${E2E_WEB_PORT}`,
   });
   const db = openPlatformDb(config);
   const tenants = [];
@@ -36,7 +36,7 @@ if (cmd === 'create') {
       adminEmail: 'owner@example.com',
       adminName: 'Owner',
     });
-    tenants.push({ subdomain, inviteToken: new URL(r.inviteLink).searchParams.get('token') });
+    tenants.push({ subdomain, name: companyName, inviteToken: new URL(r.inviteLink).searchParams.get('token') });
   }
   await db.destroy();
   console.log(JSON.stringify({ database, tenants }));

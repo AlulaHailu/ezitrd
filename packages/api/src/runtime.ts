@@ -6,9 +6,7 @@
 // (route table, rate-limit counters) is rebuilt with the module, so a code change takes effect without a restart.
 import { pino, type Logger } from 'pino';
 import { Passwords } from './auth/crypto';
-import { apexUrl, loadConfig } from './config';
-import { requestHost } from './http/client';
-import { isApexHost } from './http/tenant';
+import { loadConfig } from './config';
 import { openAppDb } from './db';
 import { createHandler, type Handler } from './http/handle';
 import type { Deps } from './http/route';
@@ -57,14 +55,7 @@ export function startScheduledJobs(): void {
   startJobScheduler({ db: deps.db, mailer: deps.mailer, config: deps.config, logger });
 }
 
-/** For the landing-site pages in apps/web (D-147): is this request on ezitrd.com / www (not a tenant), and the
- *  addresses the pages link to. Same host rule as the API (Host only, unless TRUST_FORWARDED_HOST, D-129). */
-export function siteInfo(request: Request): { apex: boolean; tenantUrl: string; apexUrl: string } {
-  const { config } = shared().deps;
-  const host = requestHost(request.headers, config.trustForwardedHost);
-  return {
-    apex: isApexHost(host, config.baseDomain),
-    tenantUrl: config.publicWebUrlTemplate,
-    apexUrl: apexUrl(config, ''),
-  };
+/** For the landing-site pages in apps/web (D-147): the system's one address (D-152), e.g. https://ezitrd.com. */
+export function siteUrl(): string {
+  return shared().deps.config.publicWebUrl;
 }

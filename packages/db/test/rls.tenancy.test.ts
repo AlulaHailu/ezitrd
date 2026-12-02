@@ -241,6 +241,96 @@ describe('pre-login tenant resolution', () => {
   });
 });
 
+// D-152: one address for every business. Before withTenant runs, the server learns the tenant from a verified
+// secret (access token, refresh token, one-time token) or from the email being signed in. These functions are the
+// only cross-tenant reads the app role can make; they return tenant ids (and branding for one id), nothing else.
+describe('D-152 tenant lookups without a host', () => {
+  const closedTenant = async () => {
+    const tag = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const id = crypto.randomUUID();
+    await sql`INSERT INTO tenant (id, subdomain, company_name, status) VALUES (${id}, ${`closed-${tag}`}, 'Closed PLC', 'closed')`.execute(platform);
+    const { rows } = await sql<{ r: string }>`SELECT provision_tenant_defaults(${id}::uuid) AS r`.execute(platform);
+    const user = await sql<{ id: string }>`
+      INSERT INTO app_user (tenant_id, email, full_name, password_hash, role_id)
+      VALUES (${id}, 'owner@example.com', 'Closed owner', 'x', ${rows[0]!.r}) RETURNING id`.execute(platform);
+    const uid = user.rows[0]!.id;
+    await sql`INSERT INTO user_session (tenant_id, user_id, refresh_hash, family_id, expires_at)
+              VALUES (${id}, ${uid}, ${`seed-${id}`}, gen_random_uuid(), now() + interval '1 day')`.execute(platform);
+    await sql`INSERT INTO auth_token (tenant_id, user_id, purpose, token_hash, expires_at)
+              VALUES (${id}, ${uid}, 'invite', ${`seed-${id}`}, now() + interval '1 day')`.execute(platform);
+    return id;
+  };
+
+  it('resolve_tenant_by_id: branding + status + workspace code of one tenant, no context needed', async () => {
+    const r = await sql<Record<string, unknown>>`SELECT * FROM resolve_tenant_by_id(${a.id})`.execute(app);
+    expect(r.rows).toHaveLength(1);
+    expect(Object.keys(r.rows[0]!).sort()).toEqual(['brand_color', 'company_name', 'id', 'logo_path', 'status', 'subdomain']);
+    expect(r.rows[0]!.id).toBe(a.id);
+    expect((await sql`SELECT * FROM resolve_tenant_by_id(${crypto.randomUUID()})`.execute(app)).rows).toHaveLength(0);
+  });
+
+  it('login_tenants: every non-closed tenant with an ACTIVE user of that email (case-insensitive), ids only', async () => {
+    const closed = await closedTenant();
+    const r = await sql<Record<string, unknown>>`SELECT * FROM login_tenants('OWNER@example.com')`.execute(app);
+    expect(r.rows.every((row) => Object.keys(row).join() === 'tenant_id')).toBe(true);
+    const ids = r.rows.map((row) => row.tenant_id);
+    expect(ids).toContain(a.id);
+    expect(ids).toContain(b.id);
+    expect(ids).not.toContain(closed);
+    expect((await sql`SELECT * FROM login_tenants('nobody@example.com')`.execute(app)).rows).toHaveLength(0);
+    // The chosen business only.
+    const chosen = (await sql<{ tenant_id: string }>`SELECT * FROM login_tenants('owner@example.com', ${b.id}::uuid)`.execute(app)).rows;
+    expect(chosen.map((row) => row.tenant_id)).toEqual([b.id]);
+
+    // A deactivated user does not make its tenant a candidate.
+    await sql`UPDATE app_user SET is_active = false WHERE tenant_id = ${b.id} AND id = ${b.adminUserId}`.execute(platform);
+    try {
+      const after = (await sql<{ tenant_id: string }>`SELECT * FROM login_tenants('owner@example.com')`.execute(app)).rows;
+      expect(after.map((row) => row.tenant_id)).not.toContain(b.id);
+    } finally {
+      await sql`UPDATE app_user SET is_active = true WHERE tenant_id = ${b.id} AND id = ${b.adminUserId}`.execute(platform);
+    }
+  });
+
+  it('session_tenant: the tenant of a refresh-token hash; unknown or closed -> null', async () => {
+    const closed = await closedTenant();
+    const one = async (hash: string) =>
+      (await sql<{ t: string | null }>`SELECT session_tenant(${hash}) AS t`.execute(app)).rows[0]!.t;
+    expect(await one(`seed-${a.id}`)).toBe(a.id);
+    expect(await one(`seed-${b.id}`)).toBe(b.id);
+    expect(await one('no-such-hash')).toBeNull();
+    expect(await one(`seed-${closed}`)).toBeNull();
+  });
+
+  it('auth_token_tenant: the tenant of a one-time token hash for that purpose only; closed -> null', async () => {
+    const closed = await closedTenant();
+    const one = async (hash: string, purpose: string) =>
+      (await sql<{ t: string | null }>`SELECT auth_token_tenant(${hash}, ${purpose}) AS t`.execute(app)).rows[0]!.t;
+    expect(await one(`seed-${a.id}`, 'reset')).toBe(a.id);
+    expect(await one(`seed-${a.id}`, 'invite')).toBeNull(); // the seed token is a reset token
+    expect(await one('no-such-hash', 'reset')).toBeNull();
+    expect(await one(`seed-${closed}`, 'invite')).toBeNull();
+  });
+
+  it('the lookups set no tenant context: the app still sees nothing afterwards', async () => {
+    await sql`SELECT * FROM login_tenants('owner@example.com')`.execute(app);
+    const { rows } = await sql<{ n: number }>`SELECT count(*)::int AS n FROM app_user`.execute(app);
+    expect(rows[0]!.n).toBe(0);
+  });
+
+  it('only ezitrd_app and ezitrd_platform may call them (not PUBLIC)', async () => {
+    const { rows } = await sql<{ fn: string; public_can: boolean; app_can: boolean }>`
+      SELECT p.proname AS fn,
+             has_function_privilege('public', p.oid, 'EXECUTE') AS public_can,
+             has_function_privilege('ezitrd_app', p.oid, 'EXECUTE') AS app_can
+      FROM pg_proc p
+      WHERE p.proname IN ('resolve_tenant_by_id', 'login_tenants', 'session_tenant', 'auth_token_tenant')
+      ORDER BY 1`.execute(platform);
+    expect(rows.map((r) => r.fn)).toEqual(['auth_token_tenant', 'login_tenants', 'resolve_tenant_by_id', 'session_tenant']);
+    expect(rows.every((r) => r.app_can && !r.public_can)).toBe(true);
+  });
+});
+
 describe('§8.10 privilege limits', () => {
   let appClient: pg.Client;
   let platformClient: pg.Client;

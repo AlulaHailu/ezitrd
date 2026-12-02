@@ -9,7 +9,7 @@ Ask the owner (Alula) about OPEN items when a phase reaches them. Do not guess l
 | Q2 | Online payment gateway for subscriptions (which provider, settlement, fees, webhooks, refund, sandbox) | Phase 6 | **Not verified.** Manual activation fallback exists |
 | Q3 | SMS provider and cost model (metered per tenant?) | R1.1 | Not researched |
 | Q4 | Pricing plans and limits (users/stores/items per plan, trial length) | Phase 6 | Nothing decided; `plan` table empty |
-| Q5 | Grace period length and data-retention/deletion policy for closed tenants | Phase 6 | 7 days grace is ESTIMATED |
+| Q5 | Grace period length and data-retention/deletion policy for closed tenants | Phase 6 | Grace answered (owner 2026-12-02, D-153): 3 working days, then read-only. Retention/deletion of closed tenants still open |
 | Q6 | ~~Who may post outside the backdating window~~ | Phase 3 | **CLOSED 2026-11-23:** nobody per posting; Admin widens the window in Settings (D-92). 7 days still ESTIMATED |
 | Q7 | ~~Return matching rule for sales returns without a source sale line~~ | Phase 4 | **CLOSED 2026-11-24:** every return names a posted sale and its lines; last-consumed-first (D-113) |
 | Q8 | ~~Transfer cost allocation basis~~ | Phase 3 | **CLOSED 2026-11-23:** by quantity (D-97) |

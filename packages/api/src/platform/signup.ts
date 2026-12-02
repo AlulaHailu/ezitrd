@@ -3,13 +3,16 @@
 // and the billing:activate CLI.
 //
 // Flow:
-//   requestSignup  -> pending_signup row (token stored hashed) + email with a link to <apex>/signup/confirm
+//   requestSignup  -> pending_signup row (token stored hashed) + email with a link to <site>/signup/confirm
 //   confirmSignup  -> trial: workspace created at once (30 days), the browser goes to the invite page
-//                     paid:  email confirmed, address held 14 days, payment instructions; workspace NOT created
+//                     paid:  email confirmed, signup held 14 days, payment instructions; workspace NOT created
+// D-152: one address for every business. The form no longer asks for an address; the server makes an internal
+// workspace code (tenant.subdomain) from the business name, used by billing:activate and export file names.
 //   activatePlan   -> the owner confirms a payment: existing workspace -> active; held paid signup -> created active
+import { randomInt } from 'node:crypto';
 import { sql, withPlatform, type PlatformDb, type PlatformTx } from '@ezitrd/db';
 import type { SignupInput } from '@ezitrd/shared';
-import { apexUrl, webUrl, type Config } from '../config';
+import { webUrl, type Config } from '../config';
 import { newOneTimeToken, sha256 } from '../auth/crypto';
 import type { MailMessage } from '../services/mail';
 import { createTenantInTx } from './tenants';
@@ -27,7 +30,7 @@ export class SignupError extends Error {
   constructor(
     public status: number,
     message: string,
-    public field?: 'workspace' | 'email',
+    public field?: 'email',
   ) {
     super(message);
   }
@@ -40,34 +43,38 @@ export interface Outbox {
 const lockAddress = (trx: PlatformTx, subdomain: string) =>
   sql`SELECT pg_advisory_xact_lock(hashtext(${'ezitrd.signup.' + subdomain}))`.execute(trx);
 
-/** Is the address free for a new signup? (Not reserved, no workspace, no open signup by someone else.) */
-async function addressProblem(
-  trx: PlatformTx,
-  subdomain: string,
-  email: string,
-): Promise<{ reserved?: true; taken?: true; ownOpenId?: string }> {
-  const reserved = await trx
-    .selectFrom('reserved_subdomain')
-    .select('name')
-    .where('name', '=', subdomain)
-    .executeTakeFirst();
-  if (reserved) return { reserved: true };
-  const tenant = await trx
-    .selectFrom('tenant')
-    .select('id')
-    .where('subdomain', '=', subdomain)
-    .executeTakeFirst();
-  if (tenant) return { taken: true };
-  const open = await trx
-    .selectFrom('pending_signup')
-    .select(['id', 'email'])
-    .where('subdomain', '=', subdomain)
-    .where('consumed_at', 'is', null)
-    .where('expires_at', '>', sql<Date>`now()`)
-    .executeTakeFirst();
-  if (!open) return {};
-  // The same person asking again (lost email, changed plan): replace their request. Anyone else: taken.
-  return open.email.toLowerCase() === email.toLowerCase() ? { ownOpenId: open.id } : { taken: true };
+/** The start of a workspace code: the business name in lowercase latin letters and digits (accents dropped),
+ *  hyphens between words, at most 20 characters, starting with a letter; "ws" when nothing is left (e.g. a name
+ *  written only in Ethiopic). */
+export function workspaceCodeBase(business: string): string {
+  let slug = business
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 20)
+    .replace(/-+$/, '');
+  if (slug && !/^[a-z]/.test(slug)) slug = `w${slug}`.slice(0, 20).replace(/-+$/, '');
+  return slug || 'ws';
+}
+
+const CODE_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789'; // no 0/o, 1/l: easy to read out on the phone
+
+/** A free workspace code: base + "-" + 4 random characters (e.g. selam-import-k3f9). Matches NEW_WORKSPACE_RE. */
+export async function newWorkspaceCode(trx: PlatformTx, business: string): Promise<string> {
+  const base = workspaceCodeBase(business);
+  for (let i = 0; i < 8; i++) {
+    let tail = '';
+    for (let j = 0; j < 4; j++) tail += CODE_CHARS[randomInt(CODE_CHARS.length)];
+    const code = `${base}-${tail}`;
+    await lockAddress(trx, code);
+    const used = await sql<{ n: string }>`
+      SELECT (SELECT count(*) FROM reserved_subdomain WHERE name = ${code})
+           + (SELECT count(*) FROM tenant WHERE subdomain = ${code})
+           + (SELECT count(*) FROM pending_signup WHERE subdomain = ${code}) AS n`.execute(trx);
+    if (Number(used.rows[0]!.n) === 0) return code;
+  }
+  throw new Error('could not find a free workspace code'); // 32^4 per name: practically never
 }
 
 async function recordAttempt(
@@ -85,11 +92,10 @@ export async function requestSignup(
   ip: string | null,
   outbox: Outbox,
 ): Promise<void> {
-  const subdomain = input.workspace;
   if (input.website) {
     // Honeypot filled: a bot. Answer like a success so it learns nothing; store nothing but the attempt.
     await withPlatform(db, (trx) =>
-      recordAttempt(trx, { email: input.email, subdomain, ip, outcome: 'bot' }),
+      recordAttempt(trx, { email: input.email, subdomain: null, ip, outcome: 'bot' }),
     );
     return;
   }
@@ -104,19 +110,14 @@ export async function requestSignup(
       throw new SignupError(429, 'Too many attempts. Wait a while and try again.');
     }
 
-    await lockAddress(trx, subdomain);
-    const p = await addressProblem(trx, subdomain, input.email);
-    if (p.reserved || p.taken) {
-      await recordAttempt(trx, {
-        email: input.email,
-        subdomain,
-        ip,
-        outcome: p.reserved ? 'reserved' : 'taken',
-      });
-      // Reserved and taken read the same to the person: pick another address.
-      throw new SignupError(409, 'That address is taken. Try another.', 'workspace');
-    }
-    if (p.ownOpenId) await trx.deleteFrom('pending_signup').where('id', '=', p.ownOpenId).execute();
+    // The same person asking again (lost email, changed plan): their unconfirmed request is replaced.
+    await trx
+      .deleteFrom('pending_signup')
+      .where('email', '=', input.email)
+      .where('consumed_at', 'is', null)
+      .where('email_confirmed_at', 'is', null)
+      .execute();
+    const subdomain = await newWorkspaceCode(trx, input.business);
 
     const paid = input.plan !== 'trial';
     const { token, hash } = newOneTimeToken();
@@ -138,8 +139,7 @@ export async function requestSignup(
       .execute();
     await recordAttempt(trx, { email: input.email, subdomain, ip, outcome: 'ok' });
 
-    const link = apexUrl(config, `/signup/confirm?token=${token}`);
-    const address = webUrl(config, subdomain, '').replace(/^https?:\/\//, '');
+    const link = webUrl(config, `/signup/confirm?token=${token}`);
     outbox.mails.push({
       to: input.email,
       subject: 'Confirm your email to open your EziTrd workspace',
@@ -148,19 +148,20 @@ export async function requestSignup(
         `Thank you for signing up ${input.business} for EziTrd.\n` +
         `Confirm your email within ${SIGNUP_LINK_HOURS} hours with this link:\n${link}\n\n` +
         (paid
-          ? `After you confirm, we hold the address ${address} for you and send the payment details. ` +
+          ? `After you confirm, we send the payment details. ` +
             `Your workspace opens as soon as the payment is confirmed.\n`
-          : `When you confirm, we create ${address} and you choose your password. Your 30-day free trial starts then.\n`) +
+          : `When you confirm, we create your workspace and you choose your password. Your 30-day free trial starts then.\n`) +
         `\nIf you did not sign up, ignore this email: nothing is created without the link.\n`,
     });
   });
 }
 
 export type ConfirmResult =
-  | { status: 'trial'; workspace: string; next: string; trialEndsAt: string }
+  | { status: 'trial'; workspace: string; business: string; next: string; trialEndsAt: string }
   | {
       status: 'awaiting_payment';
       workspace: string;
+      business: string;
       plan: string;
       period: 'month' | 'year';
       amount: string;
@@ -217,10 +218,10 @@ export async function confirmSignup(
         const what = `${price.name}, ETB ${price.amount} per ${period}`;
         outbox.mails.push({
           to: row.email,
-          subject: `Your EziTrd workspace ${row.subdomain} is reserved`,
+          subject: `Your EziTrd signup for ${row.company_name} is confirmed`,
           text:
-            `Hello ${row.full_name},\n\nYour email is confirmed. We hold the address ${row.subdomain} for ${row.company_name} ` +
-            `until ${holdUntil.slice(0, 10)}.\n\nPlan: ${what} (prices exclude VAT).\n` +
+            `Hello ${row.full_name},\n\nYour email is confirmed. We hold the signup for ${row.company_name} ` +
+            `until ${holdUntil.slice(0, 10)} (reference ${row.subdomain}).\n\nPlan: ${what} (prices exclude VAT).\n` +
             `We will contact you within one working day with the payment details. You can also write to sales@ezitrd.com.\n` +
             `Your workspace opens as soon as the payment is confirmed, and we email you a link to choose your password.\n`,
         });
@@ -238,6 +239,7 @@ export async function confirmSignup(
       return {
         status: 'awaiting_payment',
         workspace: row.subdomain,
+        business: row.company_name,
         plan: price.name,
         period,
         amount: price.amount,
@@ -252,7 +254,7 @@ export async function confirmSignup(
       .where('subdomain', '=', row.subdomain)
       .executeTakeFirst();
     if (tenantExists)
-      throw new SignupError(409, 'That address is taken. Sign up again with another address.');
+      throw new SignupError(409, 'Something went wrong with this signup. Please sign up again.');
     const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 86_400_000);
     const created = await createTenantInTx(
       trx,
@@ -279,39 +281,10 @@ export async function confirmSignup(
     return {
       status: 'trial',
       workspace: row.subdomain,
+      business: row.company_name,
       next: created.inviteLink,
       trialEndsAt: trialEndsAt.toISOString(),
     };
-  });
-}
-
-/** POST /api/auth/find-workspace: emails the workspaces this address can log in to. The caller always answers the
- *  same way, whether or not anything was found (nobody can probe which emails exist). */
-export async function findWorkspaces(
-  db: PlatformDb,
-  config: Config,
-  email: string,
-  outbox: Outbox,
-): Promise<void> {
-  const rows = await withPlatform(db, (trx) =>
-    trx
-      .selectFrom('app_user as u')
-      .innerJoin('tenant as t', 't.id', 'u.tenant_id')
-      .select(['t.subdomain', 't.company_name'])
-      .where('u.email', '=', email)
-      .where('u.is_active', '=', true)
-      .where('t.status', '<>', 'closed')
-      .orderBy('t.company_name')
-      .execute(),
-  );
-  if (rows.length === 0) return;
-  outbox.mails.push({
-    to: email,
-    subject: 'Your EziTrd workspaces',
-    text:
-      `You asked which EziTrd workspaces you can log in to with this email address:\n\n` +
-      rows.map((r) => `${r.company_name}: ${webUrl(config, r.subdomain, '/login')}`).join('\n') +
-      `\n\nIf you did not ask, you can ignore this email.\n`,
   });
 }
 

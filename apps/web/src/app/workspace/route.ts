@@ -1,9 +1,9 @@
-// "/workspace": log in from ezitrd.com: type (or find) your workspace address, then go to <workspace>/login
-// (D-147). On any other address (a mistyped workspace) it sends you to the one on ezitrd.com.
-import { apexUrl, sitePage, redirectTo } from '@/server/site';
+// "/workspace" was "type your workspace address" (D-147). D-152: one address for every business, so the sign-in
+// page finds the business from the email and password. Old links and bookmarks land there.
+import { redirectTo } from '@/server/site';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request): Promise<Response> {
-  return (await sitePage(request, 'workspace')) ?? redirectTo(apexUrl(request, '/workspace'));
+export function GET(): Response {
+  return redirectTo('/login');
 }

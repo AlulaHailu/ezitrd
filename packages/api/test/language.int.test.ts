@@ -45,7 +45,7 @@ describe('language per user (D-149)', () => {
       method: 'POST',
       url: '/api/auth/login',
       host: t.host,
-      body: { email: 'owner@example.com', password: PASSWORD },
+      body: { email: 'owner@example.com', password: PASSWORD, workspaceId: t.id },
     });
     expect(signIn.json()).toMatchObject({ language: 'en', languages: ['en'] });
     const pub = (await call(noAm, { url: '/api/public/branding', host: t.host })).json();

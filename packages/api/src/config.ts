@@ -8,11 +8,8 @@ const schema = z.object({
   /** Most connections the app pool opens. Keep app + platform (2) + migrations/backup under the database plan's
    *  limit (Alet Solo 10, Pro 25). */
   PG_APP_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
-  BASE_DOMAIN: z.string().min(1).default('localhost'),
   /** D-129: how many proxies in front of us append to X-Forwarded-For (0 = none: the header is ignored). */
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
-  /** D-129: read the tenant from X-Forwarded-Host instead of Host. Only for a front proxy known to rewrite Host. */
-  TRUST_FORWARDED_HOST: z.enum(['true', 'false']).default('false'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   MAIL_TRANSPORT: z.enum(['smtp', 'console']).default('console'),
   SMTP_HOST: z.string().default('localhost'),
@@ -29,8 +26,12 @@ const schema = z.object({
   MAIL_FROM: z.string().default('EziTrd <no-reply@ezitrd.local>'),
   /** B4 (D-148): where replies to our emails go (e.g. support@ezitrd.com). Empty = no Reply-To header. */
   MAIL_REPLY_TO: z.string().default(''),
-  /** Links in emails. {subdomain} is replaced with the tenant's subdomain. */
-  PUBLIC_WEB_URL_TEMPLATE: z.string().default('http://{subdomain}.localhost:3000'),
+  /** D-152: the one address of the whole system (landing page and app), for links in emails. No trailing slash. */
+  PUBLIC_WEB_URL: z
+    .string()
+    .url()
+    .default('http://localhost:3000')
+    .transform((u) => u.replace(/\/+$/, '')),
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   /** Argon2id cost: OWASP's setting, 19 MiB and 2 passes (D-128), so a sign-in fits the 256 MiB app.
    *  Each hash stores its own cost: older hashes still verify and are re-hashed at the next sign-in. */
@@ -54,21 +55,18 @@ const isLocalHost = (host: string) =>
 /** D-145: settings a production server must have. A forgotten variable would otherwise fall back to a dev default
  *  and only show later: email links to localhost, invites that stay in the log, no business found at all. */
 function productionProblems(e: Env): string[] {
-  const domain = e.BASE_DOMAIN.toLowerCase();
+  const host = new URL(e.PUBLIC_WEB_URL).hostname.toLowerCase();
   if (e.ALLOW_LOCAL_SETTINGS === 'true') {
-    return isLocalHost(domain)
+    return isLocalHost(host)
       ? []
       : [
-          `ALLOW_LOCAL_SETTINGS=true is only for a production build on this PC (BASE_DOMAIN=localhost), not ${domain}`,
+          `ALLOW_LOCAL_SETTINGS=true is only for a production build on this PC (PUBLIC_WEB_URL on localhost), not ${host}`,
         ];
   }
   const p: string[] = [];
-  if (isLocalHost(domain)) p.push(`BASE_DOMAIN must be the real domain (e.g. ezitrd.com), not ${domain}`);
-  const t = e.PUBLIC_WEB_URL_TEMPLATE;
-  if (!t.startsWith('https://')) p.push(`PUBLIC_WEB_URL_TEMPLATE must start with https:// (now ${t})`);
-  if (!t.includes('{subdomain}')) p.push('PUBLIC_WEB_URL_TEMPLATE must contain {subdomain}');
-  else if (!t.toLowerCase().includes(`{subdomain}.${domain}`))
-    p.push(`PUBLIC_WEB_URL_TEMPLATE must point at {subdomain}.${domain} (BASE_DOMAIN), now ${t}`);
+  if (isLocalHost(host)) p.push(`PUBLIC_WEB_URL must be the real address (e.g. https://ezitrd.com), not ${host}`);
+  if (!e.PUBLIC_WEB_URL.startsWith('https://'))
+    p.push(`PUBLIC_WEB_URL must start with https:// (now ${e.PUBLIC_WEB_URL})`);
   if (e.MAIL_TRANSPORT !== 'smtp')
     p.push('MAIL_TRANSPORT must be smtp (console only writes emails to the log)');
   if (isLocalHost(e.SMTP_HOST.toLowerCase()))
@@ -87,9 +85,7 @@ export type Config = {
   env: 'development' | 'test' | 'production';
   database: string;
   appPoolMax: number;
-  baseDomain: string;
   trustedProxyHops: number;
-  trustForwardedHost: boolean;
   jwtSecret: Uint8Array;
   mail: {
     transport: 'smtp' | 'console';
@@ -103,7 +99,8 @@ export type Config = {
   };
   ops: { alertEmail: string; dbLimitMb: number };
   jobsIntervalMin: number;
-  publicWebUrlTemplate: string;
+  /** D-152: e.g. https://ezitrd.com (no trailing slash). */
+  publicWebUrl: string;
   cookieSecure: boolean;
   argon2: { memoryCost: number; timeCost: number };
   accessTokenTtlSec: number;
@@ -131,9 +128,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     env: e.NODE_ENV,
     database: e.PG_DATABASE,
     appPoolMax: e.PG_APP_POOL_MAX,
-    baseDomain: e.BASE_DOMAIN.toLowerCase(),
     trustedProxyHops: e.TRUSTED_PROXY_HOPS,
-    trustForwardedHost: e.TRUST_FORWARDED_HOST === 'true',
     jwtSecret: new TextEncoder().encode(e.JWT_SECRET),
     mail: {
       transport: e.MAIL_TRANSPORT,
@@ -147,7 +142,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     },
     ops: { alertEmail: e.OPS_ALERT_EMAIL, dbLimitMb: e.OPS_DB_LIMIT_MB },
     jobsIntervalMin: e.JOBS_INTERVAL_MINUTES,
-    publicWebUrlTemplate: e.PUBLIC_WEB_URL_TEMPLATE,
+    publicWebUrl: e.PUBLIC_WEB_URL,
     cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === 'true' : e.NODE_ENV === 'production',
     argon2: { memoryCost: e.ARGON2_MEMORY_KIB, timeCost: e.ARGON2_TIME_COST },
     accessTokenTtlSec: 15 * 60, // docs/05 §2: ≈15 min
@@ -162,11 +157,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
   };
 }
 
-export function webUrl(config: Config, subdomain: string, path: string): string {
-  return config.publicWebUrlTemplate.replace('{subdomain}', subdomain) + path;
-}
-
-/** The landing site (apex) URL: the tenant template without "{subdomain}." -> https://ezitrd.com + path. */
-export function apexUrl(config: Config, path: string): string {
-  return config.publicWebUrlTemplate.replace('{subdomain}.', '') + path;
+/** A link into the system for emails (D-152: one address for every business), e.g. https://ezitrd.com/login. */
+export function webUrl(config: Config, path: string): string {
+  return config.publicWebUrl + path;
 }

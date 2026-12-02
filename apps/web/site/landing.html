@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html lang="en" data-tenant-url="{{TENANT_URL}}">
+<html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
@@ -23,7 +23,7 @@
 </head>
 <body>
 <a class="skip" data-i18n="0" href="#main">Skip to content</a>
-<div class="login-strip" id="loginStrip"><div class="wrap"><span class="ls-ask" data-i18n="1">Already have a workspace?</span><span class="ls-back" data-i18n="2">Welcome back</span><form class="ls-form" id="stripForm" novalidate=""><label class="x-sr" data-i18n="3" for="stripWs">Your workspace address</label><div class="ws-input"><input autocapitalize="none" autocomplete="off" class="input" id="stripWs" placeholder="abebe-trading" spellcheck="false" type="text"/><span>.ezitrd.com</span></div><button class="btn btn-sm" data-i18n="4" type="submit">Log in</button></form><div class="ls-known"><b class="ls-name" id="stripName"></b><button class="btn btn-sm" data-i18n="4" id="stripGo" type="button">Log in</button><button class="ls-other" data-i18n="5" id="stripOther" type="button">Use another workspace</button></div><p class="ls-err" id="stripErr" role="alert"></p></div></div>
+<div class="login-strip" id="loginStrip"><div class="wrap"><span class="ls-ask" data-i18n="1">Already have a workspace?</span> <a class="btn btn-sm" data-i18n="4" href="/login">Log in</a></div></div>
 <header class="site-header">
 <div class="wrap">
 <a aria-label="EziTrd home" class="brand" href="#top"><img alt="" height="34" src="/site/assets/logo.svg" width="34"/><span class="brand-name">EziTrd</span></a>
@@ -33,7 +33,7 @@
 <a class="link" data-i18n="7" href="#why">Why EziTrd</a>
 <a class="link" data-i18n="8" href="#pricing">Pricing</a>
 <a class="link" data-i18n="9" href="#faq">FAQ</a>
-<div aria-label="Language" class="lang" role="group"><button aria-pressed="true" data-lang="en" lang="en" type="button">EN</button><button aria-pressed="false" data-lang="am" lang="am" type="button">አማ</button></div><div class="login-wrap"><a class="btn btn-outline btn-sm login" href="/workspace" id="loginLink"><span data-i18n="4">Log in</span><em class="login-ws" hidden="" id="loginWs"></em></a><div aria-labelledby="popTitle" class="login-pop" hidden="" id="loginPop" role="group"><h3 data-i18n="10" id="popTitle">Log in to your workspace</h3><form id="popForm" novalidate=""><label data-i18n="3" for="popWs">Your workspace address</label><div class="ws-input"><input autocapitalize="none" autocomplete="off" class="input" id="popWs" placeholder="abebe-trading" spellcheck="false" type="text"/><span>.ezitrd.com</span></div><p class="pop-err" id="popErr" role="alert"></p><button class="btn btn-primary btn-block" data-i18n="11" type="submit">Continue</button><a class="pop-find" data-i18n="12" href="/workspace#find">Find my workspace</a></form></div></div>
+<div aria-label="Language" class="lang" role="group"><button aria-pressed="true" data-lang="en" lang="en" type="button">EN</button><button aria-pressed="false" data-lang="am" lang="am" type="button">አማ</button></div><div class="login-wrap"><a class="btn btn-outline btn-sm login" href="/login" id="loginLink"><span data-i18n="4">Log in</span></a></div>
 <a class="btn btn-primary btn-sm" data-i18n="13" href="#start">Start free trial</a>
 </nav>
 </div>
@@ -125,7 +125,7 @@
 <span class="x-eyebrow light" data-i18n="37">How it works</span>
 <h2 data-i18n="38">Start trading in three steps.</h2>
 <div class="x-step-grid">
-<div class="x-step"><i aria-hidden="true">1</i><h3 data-i18n="39">Create your workspace</h3><p data-i18n="40">Tell us your business name and email, then confirm the link we send. Your workspace gets its own address, like abebe-trading.ezitrd.com.</p></div>
+<div class="x-step"><i aria-hidden="true">1</i><h3 data-i18n="39">Create your workspace</h3><p data-i18n="40">Tell us your business name and email, then confirm the link we send. You and your team then log in at ezitrd.com with your email and password.</p></div>
 <div class="x-step"><i aria-hidden="true">2</i><h3 data-i18n="41">Add your items and opening stock</h3><p data-i18n="42">Set up categories, items, stores and customers. Enter what you hold today, with its cost, as your first batches.</p></div>
 <div class="x-step"><i aria-hidden="true">3</i><h3 data-i18n="43">Record your first purchase and sale</h3><p data-i18n="44">From now on every receipt, sale, transfer and return moves stock and updates what customers owe.</p></div>
 </div>
@@ -216,7 +216,7 @@
 <details><summary data-i18n="115">Is EziTrd available in Amharic?</summary><p data-i18n="116">Yes. EziTrd is available in English and Amharic. Dates can follow the Ethiopian calendar.</p></details>
 <details><summary data-i18n="117">How do I pay for a plan?</summary><p data-i18n="118">You pay online inside EziTrd through Chapa, with mobile money, bank transfer or card. If you need another way to pay, write to <a href="mailto:support@ezitrd.com">support@ezitrd.com</a> and we will activate your plan by hand.</p></details>
 <details><summary data-i18n="119">Where is my data kept?</summary><p data-i18n="120">On servers in Addis Ababa, hosted with Alet Cloud. The database is backed up every day.</p></details>
-<details><summary data-i18n="121">Can other businesses see my data?</summary><p data-i18n="122">No. Each business has its own workspace address, and the database separates every business's records. Every important change is also written to an audit log.</p></details>
+<details><summary data-i18n="121">Can other businesses see my data?</summary><p data-i18n="122">No. Each business has its own separate workspace, and the database separates every business's records. Every important change is also written to an audit log.</p></details>
 </div>
 </div>
 </section>
@@ -242,7 +242,6 @@
 <div class="field" data-field="name"><label data-i18n="134" for="name">Your name</label><input autocomplete="name" class="input" id="name" name="name" type="text"/><span class="err" data-err=""></span></div>
 <div class="field" data-field="phone"><label data-i18n="135" for="phone">Phone <span class="opt">(optional)</span></label><div class="phone-input"><span>+251</span><input autocomplete="tel-national" class="input" id="phone" inputmode="numeric" name="phone" placeholder="911 234 567" type="tel"/></div><span class="err" data-err=""></span></div>
 <div class="field full" data-field="email"><label data-i18n="136" for="email">Email</label><input autocomplete="email" class="input" id="email" name="email" placeholder="you@company.com" type="email"/><span class="hint" data-i18n="137">We send your confirmation link here.</span><span class="err" data-err=""></span></div>
-<div class="field full" data-field="workspace"><label data-i18n="3" for="workspace">Your workspace address</label><div class="ws-input"><input aria-describedby="wsHint" autocapitalize="none" autocomplete="off" class="input" id="workspace" name="workspace" placeholder="abebe-trading" spellcheck="false" type="text"/><span>.ezitrd.com</span></div><span class="hint" data-i18n="138" id="wsHint">You and your team will log in here. Use letters, numbers and hyphens.</span><span class="err" data-err=""></span></div>
 <div class="field full" data-field="plan"><label data-i18n="p1" for="plan">How do you want to start?</label><select class="input" id="plan" name="plan"><option data-i18n="p2" value="trial">30 days free, no payment (all Business features)</option><option data-i18n="p3" value="starter:month">Pay now: Starter, monthly (ETB 990 a month)</option><option data-i18n="p4" value="starter:year">Pay now: Starter, yearly (ETB 9,900 a year)</option><option data-i18n="p5" value="business:month">Pay now: Business, monthly (ETB 2,490 a month)</option><option data-i18n="p6" value="business:year">Pay now: Business, yearly (ETB 24,900 a year)</option></select><span class="hint" data-i18n="p7">A paid plan opens as soon as the payment is confirmed. Prices exclude VAT.</span><span class="err" data-err=""></span></div>
 <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><label for="website">Website</label><input autocomplete="off" id="website" name="website" tabindex="-1" type="text"/></div>
 <div class="field full" data-field="terms"><label class="check"><input id="terms" name="terms" type="checkbox"/><span data-i18n="139">I agree to the <a href="#" rel="noopener" target="_blank">Terms of Service</a> and <a href="#" rel="noopener" target="_blank">Privacy Policy</a>.</span></label><span class="err" data-err=""></span></div>
@@ -253,8 +252,8 @@
 <div class="success" id="signupDone" tabindex="-1">
 <div aria-hidden="true" class="tick"></div>
 <h3 data-i18n="141">Check your email</h3>
-<p data-i18n="142" id="doneTrial">We sent a confirmation link to <span class="mail" id="doneMail"></span>. Click it to create <b id="doneWs"></b> and set your password.</p>
-<p data-i18n="p8" hidden="" id="donePaid">We sent a confirmation link to <span class="mail" id="doneMail2"></span>. After you confirm, we hold <b id="doneWs2"></b> for you and email the payment details. Your workspace opens when the payment is confirmed.</p>
+<p data-i18n="142" id="doneTrial">We sent a confirmation link to <span class="mail" id="doneMail"></span>. Click it to create the workspace for <b id="doneWs"></b> and set your password.</p>
+<p data-i18n="p8" hidden="" id="donePaid">We sent a confirmation link to <span class="mail" id="doneMail2"></span>. After you confirm, we hold the signup for <b id="doneWs2"></b> and email the payment details. Your workspace opens when the payment is confirmed.</p>
 <p data-i18n="143">The link works for 24 hours. If you do not see it in a few minutes, check your spam folder.</p>
 </div>
 </div>
@@ -270,7 +269,7 @@
 <p data-i18n="145">Easy trade for Ethiopian wholesalers and importers.</p>
 </div>
 <div><h4 data-i18n="146">Product</h4><ul><li><a data-i18n="6" href="#features">Features</a></li><li><a data-i18n="7" href="#why">Why EziTrd</a></li><li><a data-i18n="8" href="#pricing">Pricing</a></li><li><a data-i18n="9" href="#faq">FAQ</a></li></ul></div>
-<div><h4 data-i18n="147">Account</h4><ul><li><a data-i18n="4" href="/workspace">Log in</a></li><li><a data-i18n="13" href="#start">Start free trial</a></li><li><a data-i18n="12" href="/workspace#find">Find my workspace</a></li></ul></div>
+<div><h4 data-i18n="147">Account</h4><ul><li><a data-i18n="4" href="/login">Log in</a></li><li><a data-i18n="13" href="#start">Start free trial</a></li></ul></div>
 <div><h4 data-i18n="148">Contact</h4><ul><li><a href="mailto:support@ezitrd.com">support@ezitrd.com</a></li><li><a href="mailto:sales@ezitrd.com">sales@ezitrd.com</a></li><li data-i18n="149">Addis Ababa, Ethiopia</li></ul></div>
 </div>
 <div class="legal">
@@ -301,57 +300,6 @@
   });
 
 
-  /* Quick log in: one click for a returning workspace, one field for a new device */
-  var loginLink = $("loginLink"), loginPop = $("loginPop"), loginWs = $("loginWs"), popForm = $("popForm"), popWs = $("popWs"), popErr = $("popErr");
-  function closeMenu() { nav.classList.remove("open"); toggle.setAttribute("aria-expanded", "false"); toggle.setAttribute("aria-label", T("menu_open")); }
-  function goLogin(slug) {
-    EZITRD.rememberWorkspace(slug);
-    if ($("loginOverlay")) { window.EZITRD_PENDING_WS = slug; location.hash = "#login"; }
-    else location.href = EZITRD.loginPageFor(slug);
-  }
-  function showLast() { var last = EZITRD.lastWorkspace(); loginWs.textContent = last; loginWs.hidden = !last; }
-  function closePop(focus) { loginPop.hidden = true; loginLink.setAttribute("aria-expanded", "false"); if (focus) loginLink.focus(); }
-  function openPop() { loginPop.hidden = false; loginLink.setAttribute("aria-expanded", "true"); popErr.textContent = ""; popWs.focus(); }
-  showLast();
-  loginLink.addEventListener("click", function (e) {
-    e.preventDefault();
-    var last = EZITRD.lastWorkspace();
-    if (last) { closeMenu(); return goLogin(last); }
-    if (loginPop.hidden) openPop(); else closePop(true);
-  });
-  popForm.addEventListener("submit", function (e) {
-    e.preventDefault();
-    var v = EZITRD.cleanWorkspace(popWs.value);
-    var m = EZITRD.checkWorkspace(v);
-    if (m) { popErr.textContent = m; popWs.setAttribute("aria-invalid", "true"); return popWs.focus(); }
-    closePop(false); closeMenu(); goLogin(v);
-  });
-  popWs.addEventListener("input", function () { popErr.textContent = ""; popWs.removeAttribute("aria-invalid"); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !loginPop.hidden) closePop(true); });
-  document.addEventListener("click", function (e) { if (!loginPop.hidden && !loginPop.contains(e.target) && !loginLink.contains(e.target)) closePop(false); });
-  window.addEventListener("pageshow", showLast);
-  window.addEventListener("hashchange", showLast);
-
-  /* Top bar: same quick log in, visible without any click */
-  var strip = $("loginStrip"), stripWs = $("stripWs"), stripErr = $("stripErr");
-  function showStrip() {
-    var last = EZITRD.lastWorkspace();
-    strip.classList.toggle("known", !!last);
-    $("stripName").textContent = last ? last + "." + EZITRD.rootDomain : "";
-  }
-  showStrip();
-  $("stripForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var v = EZITRD.cleanWorkspace(stripWs.value);
-    var m = EZITRD.checkWorkspace(v);
-    if (m) { stripErr.textContent = m; stripWs.setAttribute("aria-invalid", "true"); return stripWs.focus(); }
-    goLogin(v);
-  });
-  stripWs.addEventListener("input", function () { stripErr.textContent = ""; stripWs.removeAttribute("aria-invalid"); });
-  $("stripGo").addEventListener("click", function () { var last = EZITRD.lastWorkspace(); if (last) goLogin(last); });
-  $("stripOther").addEventListener("click", function () { EZITRD.forgetWorkspace(); showLast(); showStrip(); stripWs.focus(); });
-  ["pageshow", "hashchange"].forEach(function (n) { window.addEventListener(n, showStrip); });
-
   /* Hero email box: carry the address into the signup form and jump there */
   var heroForm = $("heroForm");
   heroForm.addEventListener("submit", function (e) {
@@ -379,10 +327,8 @@
   setBilling(false);
 
   /* Signup */
-  var form = $("signupForm"), wsEl = $("workspace"), bizEl = $("business"), wsTouched = false;
+  var form = $("signupForm"), bizEl = $("business");
   var doneMail = "", doneWs = "";
-  bizEl.addEventListener("input", function () { if (!wsTouched) wsEl.value = EZITRD.slugify(bizEl.value); });
-  wsEl.addEventListener("input", function () { wsTouched = true; wsEl.value = wsEl.value.toLowerCase().replace(/\s+/g, "-"); });
   function setErr(name, msg) {
     var f = form.querySelector('[data-field="' + name + '"]');
     f.classList.toggle("invalid", !!msg);
@@ -398,7 +344,6 @@
     var ph = $("phone").value.replace(/[\s-]/g, "").replace(/^0/, "");
     check("phone", (!ph || /^[79]\d{8}$/.test(ph)) ? "" : T("e_phone"));
     check("email", EZITRD.checkEmail($("email").value) ? "" : T("e_email"));
-    check("workspace", EZITRD.checkWorkspace(wsEl.value));
     check("terms", $("terms").checked ? "" : T("e_terms"));
     if (first) { var el = form.querySelector('[data-field="' + first + '"] input'); if (el) el.focus(); }
     return ok;
@@ -413,8 +358,7 @@
   }
   function done() {
     doneMail = $("email").value.trim();
-    doneWs = wsEl.value.trim().toLowerCase() + "." + EZITRD.rootDomain;
-    EZITRD.rememberWorkspace(wsEl.value.trim().toLowerCase());
+    doneWs = bizEl.value.trim();
     donePaid = $("plan").value !== "trial";
     fillDone();
     form.style.display = "none";
@@ -429,7 +373,7 @@
     var plan = $("plan").value.split(":");
     EZITRD.post(EZITRD.signupUrl, {
       business: bizEl.value.trim(), name: $("name").value.trim(), phone: ph ? "+251" + ph : "",
-      email: $("email").value.trim(), workspace: wsEl.value.trim().toLowerCase(), acceptedTerms: true, language: EZITRD.lang,
+      email: $("email").value.trim(), acceptedTerms: true, language: EZITRD.lang,
       plan: plan[0], period: plan[1] || "month", website: $("website").value
     }).then(function (r) {
       if (r.ok) return done();
@@ -439,7 +383,6 @@
         var am = EZITRD.lang !== "en";
         if (r.status === 429) showMsg(T("srv_rate"), "error");
         else if (e.code === "EMAIL_NOT_SENT") showMsg(T("srv_mail"), "error");
-        else if (e.field === "workspace") setErr("workspace", r.status === 409 ? T("srv_ws_taken") : (am ? T("ws_chars") : e.message));
         else if (e.field === "email") setErr("email", am ? T("e_email") : (e.message || T("srv_email")));
         else showMsg(am ? T("srv_generic") : (e.message || T("srv_generic")), "error");
       });
@@ -452,7 +395,7 @@
   document.addEventListener("ezitrd:lang", function () {
     setYear(); setBilling(yearlyOn); fillDone();
     toggle.setAttribute("aria-label", T(nav.classList.contains("open") ? "menu_close" : "menu_open"));
-    ["business", "name", "phone", "email", "workspace", "terms"].forEach(function (n) { setErr(n, ""); });
+    ["business", "name", "phone", "email", "terms"].forEach(function (n) { setErr(n, ""); });
     msg.className = "form-msg";
   });
   /* The page may already have been switched to Amharic before this script ran. */

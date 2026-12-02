@@ -137,14 +137,9 @@ export const am: Dictionary = {
   'aging.nothingOwed': 'ምንም ዕዳ የለም።',
 
   // authFrame
-  'authFrame.workspaceNotFound': 'የስራ ቦታው አልተገኘም',
-  'authFrame.thereIsNoEzitrdWorkspace': 'በዚህ አድራሻ የEziTrd የስራ ቦታ የለም። የድርጅትዎን አድራሻ አጻጻፍ ያረጋግጡ።',
-  'authFrame.findYourWorkspace': 'የስራ ቦታዎን ይፈልጉ',
-  'authFrame.backToEzitrdHome': 'ወደ EziTrd መነሻ ይመለሱ',
-  'authFrame.poweredByEzitrd': 'በEziTrd የተሰራ',
   'authFrame.backToEzitrdHome2': '← ወደ EziTrd መነሻ ይመለሱ',
   'authFrame.thisWorkspaceIsSeparateFrom':
-    'ይህ የስራ ቦታ በEziTrd ላይ ካሉ ሌሎች ድርጅቶች ሁሉ የተለየ ነው። መረጃዎ ለነሱ በፍጹም አይጋራም።',
+    'በEziTrd ላይ ያለ እያንዳንዱ ድርጅት ተለይቶ ይቀመጣል። መረጃው ከሌላ ድርጅት ጋር ፈጽሞ አይጋራም።',
 
   // confirm
   'confirm.goBack': 'ተመለስ',
@@ -465,6 +460,10 @@ export const am: Dictionary = {
   'login.list.signingIn': 'በመግባት ላይ…',
   'login.list.signIn': 'ግባ',
   'login.list.forgotPassword': 'የይለፍ ቃል ረሱ?',
+  'login.list.chooseWorkspace': 'የስራ ቦታ ይምረጡ',
+  'login.list.chooseWorkspaceHint': 'ይህ ኢሜይል እና የይለፍ ቃል ከአንድ በላይ የስራ ቦታ ይከፍታሉ። የትኛውን መክፈት ይፈልጋሉ?',
+  'login.list.useAnotherEmail': 'በሌላ ኢሜይል ይግቡ',
+  'authFrame.tagline': 'ለንግድ ድርጅቶች ግዢ፣ ክምችት እና ሽያጭ',
 
   // noAccess
   'noAccess.noAccess': 'መዳረሻ የለም',
@@ -844,8 +843,6 @@ export const am: Dictionary = {
   'settings.list.companyName': 'የድርጅት ስም',
   'settings.list.brandColour': 'የመለያ ቀለም',
   'settings.list.brandColourHex': 'የመለያ ቀለም (hex)',
-  'settings.list.workspaceAddress': 'የስራ ቦታ አድራሻ',
-  'settings.list.theAddressCannotBeChanged': '— አድራሻውን መቀየር አይቻልም።',
   'settings.list.logo': 'አርማ',
   'settings.list.currentLogo': 'አሁን ያለው አርማ',
   'settings.list.uploadPngOrJpegMax': 'PNG ወይም JPEG ይጫኑ (እስከ 1 MB)',

@@ -4,15 +4,17 @@ import { sql, withTenant } from '@ezitrd/db';
 import { PRESET_ROLE_CODES, PRESET_ROLE_PERMISSIONS, type PresetRoleCode } from '@ezitrd/shared';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createHandler } from '../src/http/handle';
 import { ALL_ROUTES } from '../src/routes/index';
 import { unzipFiles } from '../src/services/zip';
 import { syncReminders } from '../src/insight/reminders';
 import type { RouteDef } from '../src/http/route';
+import { signAccessToken } from '../src/auth/crypto';
 import {
   addUser,
   call,
+  login,
   newTenant,
+  PASSWORD,
   startTestApp,
   type Session,
   type TestEnv,
@@ -397,17 +399,52 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => env?.close());
 
-describe('§8.5 a token from tenant A presented on tenant B host -> 404 on every signed-in route', () => {
+// D-152: one address for every business. The tenant of a signed-in request is the one the server signed into the
+// access token; the host and every header the client controls change nothing.
+describe('§8.5 the tenant comes only from the signed token: host and headers never reach tenant B', () => {
+  // A throwaway tenant C acts here, so the routes' side effects (sample bodies) never touch A's fixtures.
+  let C: TestTenant;
+  beforeAll(async () => {
+    C = await newTenant(env);
+  });
+
   it.each(userRoutes.map((r) => [label(r), r] as const))('%s', async (_l, r) => {
     const before = await snapshotB();
     const res = await call(env.app, {
       method: r.method,
       url: urlWith(r, RANDOM_ID),
       host: B.host,
-      token: A.admin.token,
+      token: C.admin.token,
+      headers: { 'x-forwarded-host': B.host, 'x-tenant-id': B.id },
       body: sampleBody(r),
     });
-    expect(res.statusCode).toBe(404);
+    expect(res.statusCode).not.toBe(500);
+    expect(await snapshotB()).toBe(before);
+  });
+
+  it('a token naming tenant B but signed with another secret -> 401', async () => {
+    const forged = await signAccessToken(
+      {
+        ...env.config,
+        jwtSecret: new TextEncoder().encode('not-the-server-secret-but-long-enough-0123456789'),
+      },
+      { sub: B.admin.userId, tid: B.id, rid: bRoleId, ver: 0, sid: RANDOM_ID },
+    );
+    const res = await call(env.app, { url: '/api/me', host: B.host, token: forged });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("a correctly signed token naming tenant B with A's user -> 401 (the user is not B's)", async () => {
+    const mixed = await signAccessToken(env.config, {
+      sub: A.admin.userId,
+      tid: B.id,
+      rid: bRoleId,
+      ver: 0,
+      sid: RANDOM_ID,
+    });
+    const before = await snapshotB();
+    const res = await call(env.app, { url: '/api/me', token: mixed });
+    expect(res.statusCode).toBe(401);
     expect(await snapshotB()).toBe(before);
   });
 });
@@ -583,9 +620,14 @@ describe('§8.4 list endpoints never include tenant B data', () => {
       .map((e) => e.data.toString('utf8'))
       .join(' ');
     expect(textB).not.toContain(A.id);
-    // A token on B's host is refused like every signed-in route (§8.5).
+    // D-152: A's token on B's host still exports A (the token names the tenant), never B.
     const cross = await call(env.app, { url: '/api/export', host: B.host, token: A.admin.token });
-    expect([401, 404]).toContain(cross.statusCode);
+    expect(cross.statusCode).toBe(200);
+    const textCross = unzipFiles(cross.rawPayload)
+      .map((e) => e.data.toString('utf8'))
+      .join(' ');
+    expect(textCross).toContain(A.id);
+    expect(textCross).not.toContain(B.id);
   });
 
   it('Phase 5 reports and dashboard use only tenant A rows', async () => {
@@ -967,6 +1009,10 @@ describe('§8.6 pooled connections at API level', () => {
 });
 
 describe('§8.8 files: logos cannot be fetched across tenants', () => {
+  it('the logo needs a signed-in user (D-152: no public logo URL)', async () => {
+    expect((await call(env.app, { url: '/api/branding/logo' })).statusCode).toBe(401);
+  });
+
   let aLogo: Buffer;
   beforeAll(async () => {
     const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#0F6E56' } })
@@ -983,12 +1029,12 @@ describe('§8.8 files: logos cannot be fetched across tenants', () => {
       rawBody: mp.payload,
     });
     expect(res.statusCode).toBe(200);
-    aLogo = (await call(env.app, { url: '/api/public/logo', host: A.host })).rawPayload;
+    aLogo = (await call(env.app, { url: '/api/branding/logo', token: A.admin.token })).rawPayload;
   });
 
-  it('A host serves A logo; B host (no logo) serves nothing', async () => {
+  it("A's token gets A's logo; B's token (no logo) gets nothing", async () => {
     expect(aLogo.length).toBeGreaterThan(0);
-    expect((await call(env.app, { url: '/api/public/logo', host: B.host })).statusCode).toBe(404);
+    expect((await call(env.app, { url: '/api/branding/logo', token: B.admin.token })).statusCode).toBe(404);
   });
 
   it('path guessing does not work', async () => {
@@ -1002,16 +1048,17 @@ describe('§8.8 files: logos cannot be fetched across tenants', () => {
     for (const url of [
       `/${aKey}`,
       `/storage/${aKey}`,
-      `/api/public/logo/../../${aKey}`,
-      `/api/public/logo?path=${aKey}`,
+      `/api/branding/logo/../../${aKey}`,
+      `/api/branding/logo?path=${aKey}`,
+      `/api/public/logo`,
       `/api/public/${aKey}`,
     ]) {
-      const res = await call(env.app, { url, host: B.host });
+      const res = await call(env.app, { url, token: B.admin.token });
       expect(res.statusCode, url).toBe(404);
     }
   });
 
-  it('even if B logo_path pointed at A file, B host refuses it', async () => {
+  it("even if B's logo_path pointed at A's file, B's token gets nothing", async () => {
     const aKey = (
       await env.platform
         .selectFrom('tenant')
@@ -1021,7 +1068,7 @@ describe('§8.8 files: logos cannot be fetched across tenants', () => {
     ).logo_path!;
     await sql`UPDATE tenant SET logo_path = ${aKey} WHERE id = ${B.id}`.execute(env.platform);
     try {
-      expect((await call(env.app, { url: '/api/public/logo', host: B.host })).statusCode).toBe(404);
+      expect((await call(env.app, { url: '/api/branding/logo', token: B.admin.token })).statusCode).toBe(404);
     } finally {
       await sql`UPDATE tenant SET logo_path = NULL WHERE id = ${B.id}`.execute(env.platform);
     }
@@ -1089,7 +1136,7 @@ describe('§8.8 files: logos cannot be fetched across tenants', () => {
         .executeTakeFirstOrThrow()
     ).logo_path;
     expect(files[0]!.key).toBe(bKey);
-    expect((await call(env.app, { url: '/api/public/logo', host: B.host })).statusCode).toBe(200);
+    expect((await call(env.app, { url: '/api/branding/logo', token: B.admin.token })).statusCode).toBe(200);
 
     const del = await call(env.app, {
       method: 'DELETE',
@@ -1099,9 +1146,9 @@ describe('§8.8 files: logos cannot be fetched across tenants', () => {
     });
     expect(del.statusCode).toBe(200);
     expect(await bFiles()).toEqual([]);
-    expect((await call(env.app, { url: '/api/public/logo', host: B.host })).statusCode).toBe(404);
+    expect((await call(env.app, { url: '/api/branding/logo', token: B.admin.token })).statusCode).toBe(404);
     // A's logo is untouched by B's changes.
-    expect((await call(env.app, { url: '/api/public/logo', host: A.host })).statusCode).toBe(200);
+    expect((await call(env.app, { url: '/api/branding/logo', token: A.admin.token })).statusCode).toBe(200);
   });
 
   it('rejects SVG and non-images, whatever the client claims', async () => {
@@ -1120,47 +1167,54 @@ describe('§8.8 files: logos cannot be fetched across tenants', () => {
   });
 });
 
-describe('Host header trust', () => {
-  // D-129: the tenant comes from Host only. A spoofed X-Forwarded-Host never changes it, whatever the IP.
-  it.each(['203.0.113.7', '127.0.0.1'])('X-Forwarded-Host is ignored (client %s)', async (ip) => {
+describe('D-152: the host chooses nothing', () => {
+  it.each(['acme.ezitrd.test', 'ezitrd.test', 'evil.com', '127.0.0.1:4000'].map((h) => [h]))(
+    'the sign-in page settings on host %s name no business',
+    async (host) => {
+      const res = await call(env.app, {
+        url: '/api/public/branding',
+        host,
+        headers: { 'x-forwarded-host': B.host },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(Object.keys(res.json())).toEqual(['languages']);
+    },
+  );
+
+  it("signing in on B's host with a user only A has opens A", async () => {
+    const aUser = await addUser(env, A, 'sales');
     const res = await call(env.app, {
-      url: '/api/public/branding',
+      method: 'POST',
+      url: '/api/auth/login',
+      host: B.host,
+      headers: { 'x-forwarded-host': B.host },
+      body: { email: aUser.email, password: PASSWORD },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().workspace.id).toBe(A.id);
+  });
+
+  it('choosing B for a user only A has fails like a wrong password', async () => {
+    const aUser = await addUser(env, A, 'sales');
+    const res = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/login',
+      body: { email: aUser.email, password: PASSWORD, workspaceId: B.id },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it("B's session cookie refreshes into B, whatever host the request names", async () => {
+    const b = await login(env, B.host, B.admin.email);
+    const res = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/refresh',
       host: A.host,
-      ip,
-      headers: { 'x-forwarded-host': B.host },
+      cookie: b.cookie,
     });
-    expect(res.json().companyName).toBe(`${A.subdomain} PLC`);
-  });
-
-  it('a Host that is not a tenant stays 404 even with a tenant in X-Forwarded-Host', async () => {
-    const res = await call(env.app, {
-      url: '/api/public/branding',
-      host: '127.0.0.1:4000',
-      ip: '127.0.0.1',
-      headers: { 'x-forwarded-host': B.host },
-    });
-    expect(res.statusCode).toBe(404);
-  });
-
-  it('only with TRUST_FORWARDED_HOST on (a front proxy that rewrites Host) is X-Forwarded-Host read', async () => {
-    const proxied = createHandler({ ...env.deps, config: { ...env.config, trustForwardedHost: true } });
-    const res = await call(proxied, {
-      url: '/api/public/branding',
-      host: '10.0.0.5:3000',
-      headers: { 'x-forwarded-host': B.host },
-    });
-    expect(res.json().companyName).toBe(`${B.subdomain} PLC`);
-  });
-
-  it.each([
-    'ezitrd.test',
-    'evil.com',
-    'acme.ezitrd.test.evil.com',
-    'a.b.ezitrd.test',
-    'UPPER_case.ezitrd.test',
-    '-bad-.ezitrd.test',
-  ])('host %s resolves to nothing', async (host) => {
-    expect((await call(env.app, { url: '/api/public/branding', host })).statusCode).toBe(404);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().workspace.id).toBe(B.id);
   });
 });
 
@@ -1206,7 +1260,6 @@ describe('route table guards (so new routes cannot dodge the generated tests)', 
       'POST /api/auth/reset-password',
       'POST /api/auth/accept-invite',
       'GET /api/public/branding',
-      'GET /api/public/logo',
     ];
     expect(
       ALL_ROUTES.filter((r) => r.auth === 'public')

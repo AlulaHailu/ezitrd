@@ -12,9 +12,9 @@ Two targets; the owner chose A on the **Pro app** (512 MiB, D-136, 2026-11-26). 
    contain `:` or `@`; we build connections from parts, so put it in `.env` as is (never in a URL unencoded).
 2. ~~**Uploaded logos.**~~ **Done (D-135, 2026-11-26):** logos are stored in the database (table `tenant_file`),
    so a deploy that wipes the app's files loses nothing, and the database backup covers them.
-3. **Subdomains.** Each business is `<name>.ezitrd.com`. A needs Alet's app platform to accept a wildcard custom
-   domain `*.ezitrd.com` with HTTPS; not stated on their site. Fallback: one custom domain per business, added by
-   hand (fine for 2–3 businesses).
+3. ~~**Subdomains.**~~ **Gone (D-152, 2026-12-02):** Alet serves only hostnames attached to the app, so every
+   business is now on one address, `https://ezitrd.com`; the sign-in (email + password) finds the business. One
+   ordinary custom domain (+ `www` if wanted), no wildcard DNS or certificate.
 4. **Email** (B4): a sending account (owner), DNS records, then the SMTP settings below; steps and the check in
    `docs/ops/email.md` (`pnpm mail:check`).
 
@@ -28,8 +28,7 @@ Put these in the host's secret settings (A) or `/srv/ezitrd/.env`, mode 600 (B).
 | `EZITRD_APP_PASSWORD`, `EZITRD_PLATFORM_PASSWORD`, `EZITRD_MIGRATOR_PASSWORD` | long random strings (different from dev) |
 | `PG_SUPERUSER`, `PG_SUPERUSER_PASSWORD` | only where `db:bootstrap` / `db:restore-drill` run (on Alet: the admin login Alet gives, D-150); not needed by the app process |
 | `JWT_SECRET` | 64 random characters (`openssl rand -base64 48`) |
-| `BASE_DOMAIN` | `ezitrd.com` |
-| `PUBLIC_WEB_URL_TEMPLATE` | `https://{subdomain}.ezitrd.com` |
+| `PUBLIC_WEB_URL` | `https://ezitrd.com` (D-152: the one address; used in email links, no trailing slash) |
 | `TRUSTED_PROXY_HOPS` | number of proxies in front that append to `X-Forwarded-For` (B: 1 for Caddy; A: ask Alet, D-129) |
 | `MAIL_TRANSPORT=smtp`, `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `MAIL_REPLY_TO` | sending service (`docs/ops/email.md`). With a user set, TLS is required before the password is sent (D-134). Port 465: add `SMTP_SECURE=true`. `MAIL_REPLY_TO=support@ezitrd.com` (D-148). |
 | `OPS_ALERT_EMAIL`, `OPS_DB_LIMIT_MB`, `BACKUP_DIR` | monitoring (below) |
@@ -45,11 +44,11 @@ pnpm --filter @ezitrd/web start        # node --max-old-space-size=256 … next 
 ```
 First time only, on a machine that can reach the database as superuser: `pnpm db:bootstrap`. Every release:
 `pnpm db:migrate` (as migrator; one transaction per file, then `assert_rls_coverage()`) **before** starting the new
-version. Create a business: `pnpm tenant:create --subdomain x --company "X PLC" --admin-email a@b.c`.
+version. Create a business by hand: `pnpm tenant:create --company "X PLC" --admin-email a@b.c` (`--subdomain` optional: only
+the internal workspace code, D-152; left out, it is made from the company name).
 
 **Production settings check (D-145).** With `NODE_ENV=production` the server refuses to start, and prints every
-missing setting, when: `BASE_DOMAIN` is localhost; `PUBLIC_WEB_URL_TEMPLATE` is not `https://{subdomain}.<BASE_DOMAIN>`;
-`MAIL_TRANSPORT` is not `smtp`; `SMTP_HOST` is local; `SMTP_USER`/`SMTP_PASSWORD` are empty; `MAIL_FROM` is a
+missing setting, when: `PUBLIC_WEB_URL` is localhost or not `https://`; `MAIL_TRANSPORT` is not `smtp`; `SMTP_HOST` is local; `SMTP_USER`/`SMTP_PASSWORD` are empty; `MAIL_FROM` is a
 `.local` address; `COOKIE_SECURE=false`; `JWT_SECRET` is shorter than 48 characters. Check the first start's log.
 `ALLOW_LOCAL_SETTINGS=true` (browser tests, local load check) is refused on any real domain.
 
@@ -60,7 +59,7 @@ use the production settings, not the dev `.env`: keep them in a separate file (e
 the repo) and set them in the PowerShell window first, including `$env:NODE_ENV='production'`, so the same check
 applies. Otherwise `tenant:create` sends the invite through the local Mailpit with a localhost link. After
 `tenant:create`, check its output: `sent via` must be the sending service, `link to` must be
-`https://<subdomain>.ezitrd.com`.
+`https://ezitrd.com`.
 
 **Security headers (D-145).** Production builds send `Content-Security-Policy` (everything from this site only,
 never framed) and `Strict-Transport-Security` (one year, subdomains). Serve the app **only over HTTPS** from the
@@ -94,16 +93,18 @@ first day: after one visit a browser refuses plain http for that address for a y
    WantedBy=multi-user.target
    ```
    `systemctl enable --now ezitrd`. Logs: `journalctl -u ezitrd` (JSON lines, `tenant_id` on each, no bodies or cookies).
-4. Caddy (`/etc/caddy/Caddyfile`): HTTPS per subdomain on demand. On-demand certificates need an `ask` check so
-   strangers cannot make us request certificates for random names; until we build one, list the businesses:
+4. Caddy (`/etc/caddy/Caddyfile`), one address (D-152):
    ```
-   ezitrd.com, alpha.ezitrd.com, beta.ezitrd.com {
+   ezitrd.com {
        reverse_proxy 127.0.0.1:3000
    }
+   www.ezitrd.com {
+       redir https://ezitrd.com{uri} permanent
+   }
    ```
-   Caddy keeps `Host` and appends the client IP to `X-Forwarded-For`, so `TRUSTED_PROXY_HOPS=1`.
-5. DNS: `A ezitrd.com` and `A *.ezitrd.com` → the server IP. Firewall: only 22, 80, 443 open.
-   The apex (`ezitrd.com`, and `www`) serves the landing site and signup (D-147); `www` needs its own A/CNAME record and certificate if used. Set `OPS_ALERT_EMAIL`: paid signups waiting for payment are sent there with the `pnpm billing:activate` command to run.
+   Caddy appends the client IP to `X-Forwarded-For`, so `TRUSTED_PROXY_HOPS=1`.
+5. DNS: `A ezitrd.com` (and `www`) → the server IP. Firewall: only 22, 80, 443 open.
+   `ezitrd.com` serves the landing site, signup and every business's app (D-147, D-152). Set `OPS_ALERT_EMAIL`: paid signups waiting for payment are sent there with the `pnpm billing:activate` command to run.
 6. Release: `git pull && pnpm install --frozen-lockfile && pnpm db:migrate && pnpm --filter @ezitrd/web build &&
    systemctl restart ezitrd` (a few seconds down; tell beta users the release window).
 
@@ -113,6 +114,6 @@ The web server itself runs reminders, the daily email digest (from 07:00 Addis A
 ## Monitoring (B5)
 | What | How |
 |---|---|
-| Up | An outside uptime monitor (any free one) calls `https://<a-business>.ezitrd.com/health/db` every 5 min: 200 = app and database answer; 503 or no answer = alert to the owner's phone/email. `/health` alone checks only the app. |
+| Up | An outside uptime monitor (any free one) calls `https://ezitrd.com/health/db` every 5 min: 200 = app and database answer; 503 or no answer = alert to the owner's phone/email. `/health` alone checks only the app. |
 | Errors | Every unexpected error is logged as `"unhandled error"` (level 50) with the tenant id; failed emails as `after-commit task failed`. B: `journalctl -u ezitrd -p err` or `journalctl -u ezitrd | grep '"level":50'`. A: the platform's log view. |
 | Disk, database size, connections, stock ledger, backup age | `pnpm ops:check --alert` hourly (cron on B; on A from the backup machine). Warns at 80 % of `OPS_DB_LIMIT_MB` (Alet DB Pro = 5120), 80 % of max connections, < 15 % free disk, any `v_stock_balance_mismatch` row, newest backup older than 26 h. Emails `OPS_ALERT_EMAIL` when anything warns. Thresholds ESTIMATED. |

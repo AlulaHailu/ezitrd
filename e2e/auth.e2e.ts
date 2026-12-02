@@ -29,7 +29,7 @@ test.afterAll(async () => {
 test('Admin invites a Sales user, who sets a password and has no Users or Settings', async ({ browser }) => {
   const admin = await browser.newPage();
   await signIn(admin, 0);
-  await admin.goto(url(sub(), '/users'));
+  await admin.goto(url('/users'));
   await admin.getByLabel('Full name').fill(SALES.name);
   await admin.getByLabel('Email').fill(SALES.email);
   await admin.getByLabel('Role', { exact: true }).selectOption({ label: 'Sales' });
@@ -48,14 +48,14 @@ test('Admin invites a Sales user, who sets a password and has no Users or Settin
   await salesPage.getByRole('button', { name: 'Save password' }).click();
   await expect(salesPage.getByRole('status')).toHaveText('Your account is ready.');
 
-  await signInAs(salesPage, sub(), SALES.email, SALES.pw);
+  await signInAs(salesPage, SALES.email, SALES.pw);
   const nav = salesPage.getByRole('navigation');
   await expect(nav.getByRole('link', { name: 'Dashboard' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Users' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Settings' })).toHaveCount(0);
-  await salesPage.goto(url(sub(), '/settings'));
+  await salesPage.goto(url('/settings'));
   await expect(salesPage.getByRole('heading', { name: 'No access' })).toBeVisible();
-  await salesPage.goto(url(sub(), '/users'));
+  await salesPage.goto(url('/users'));
   await expect(salesPage.getByRole('heading', { name: 'No access' })).toBeVisible();
 });
 
@@ -63,7 +63,7 @@ test('forgot password: reset link, new password, other devices signed out, old p
   browser,
 }) => {
   const page = await browser.newPage();
-  await page.goto(url(sub(), '/forgot-password'));
+  await page.goto(url('/forgot-password'));
   await page.getByLabel('Email').fill(SALES.email);
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByRole('status')).toBeVisible();
@@ -78,16 +78,16 @@ test('forgot password: reset link, new password, other devices signed out, old p
   );
 
   // The browser signed in with the old password is out: its next page lands on sign-in.
-  await salesPage.goto(url(sub(), '/items'));
+  await salesPage.goto(url('/items'));
   await expect(salesPage).toHaveURL(/\/login/);
 
-  await page.goto(url(sub(), '/login'));
+  await page.goto(url('/login'));
   await page.waitForLoadState('networkidle');
   await page.getByLabel('Email').fill(SALES.email);
   await page.getByLabel('Password').fill(SALES.pw);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible(); // wrong password, or the login limit: refused either way
-  await signInAs(page, sub(), SALES.email, SALES.pw2);
+  await signInAs(page, SALES.email, SALES.pw2);
   await page.close();
 });
 
@@ -96,7 +96,7 @@ test('idle: warning after 14 minutes, "Stay signed in" keeps the session, signed
 }) => {
   const page = await browser.newPage();
   await page.clock.install();
-  await signInAs(page, sub(), SALES.email, SALES.pw2);
+  await signInAs(page, SALES.email, SALES.pw2);
   await expect(page).toHaveURL(/\/dashboard/);
   const warning = page.getByRole('alertdialog');
   await expect(warning).toHaveCount(0);

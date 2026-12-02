@@ -14,6 +14,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // D-152: this email + password open several businesses; the person picks one (the password is checked again).
+  const [choices, setChoices] = useState<{ id: string; name: string }[] | null>(null);
   // Read from the URL after mount (window is not available during the server render).
   const [after, setAfter] = useState('/dashboard');
   const [idle, setIdle] = useState(false);
@@ -28,18 +30,60 @@ export default function LoginPage() {
     if (!loading && session) router.replace(after);
   }, [loading, session, router, after]);
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function attempt(workspaceId?: string) {
     setError('');
     setBusy(true);
     try {
-      await signIn(email, password);
-      router.replace(after);
+      const choose = await signIn(email, password, workspaceId);
+      if (choose) setChoices(choose);
+      else router.replace(after);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('login.list.couldNotSignInTry'));
     } finally {
       setBusy(false);
     }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void attempt();
+  }
+
+  function startOver() {
+    setChoices(null);
+    setPassword('');
+    setError('');
+  }
+
+  if (choices) {
+    return (
+      <AuthFrame>
+        <div className="stack">
+          <h1 style={{ fontSize: 28 }}>{t('login.list.chooseWorkspace')}</h1>
+          <p className="muted">{t('login.list.chooseWorkspaceHint')}</p>
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          {choices.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className="btn"
+              style={{ height: 48, justifyContent: 'flex-start' }}
+              disabled={busy}
+              onClick={() => void attempt(c.id)}
+            >
+              {c.name}
+            </button>
+          ))}
+          <button type="button" className="btn small" onClick={startOver}>
+            {t('login.list.useAnotherEmail')}
+          </button>
+        </div>
+      </AuthFrame>
+    );
   }
 
   return (

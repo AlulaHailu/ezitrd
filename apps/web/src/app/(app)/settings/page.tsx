@@ -6,7 +6,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { NoAccess } from '@/components/NoAccess';
 import { api, ApiError, type Branding } from '@/lib/api';
+import { BRANDING_CHANGED } from '@/lib/branding';
 import { useSession } from '@/lib/session';
+import { useLogo } from '@/lib/branding';
 import { ExportSection } from './ExportSection';
 import { PreferencesSection } from './PreferencesSection';
 import { RemindersSection } from './RemindersSection';
@@ -20,6 +22,7 @@ export default function SettingsPage() {
   const allowed = can('settings.manage');
   const reminders = can('reminders.manage');
   const [b, setB] = useState<Branding | null>(null);
+  const logo = useLogo(b?.logoUrl);
   const [companyName, setCompanyName] = useState('');
   const [brandColor, setBrandColor] = useState('#0F6E56');
   const [error, setError] = useState('');
@@ -55,6 +58,7 @@ export default function SettingsPage() {
     setNotice('');
     try {
       apply(await action());
+      window.dispatchEvent(new Event(BRANDING_CHANGED)); // the side menu reloads name, colour and logo
       setNotice(success);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.somethingWentWrong'));
@@ -147,11 +151,6 @@ export default function SettingsPage() {
                   {t('common.save')}
                 </button>
               </div>
-              <div>
-                <span className="lbl">{t('settings.list.workspaceAddress')}</span>
-                <span>{typeof window !== 'undefined' ? window.location.host : ''}</span>
-                <span className="muted"> {t('settings.list.theAddressCannotBeChanged')}</span>
-              </div>
             </form>
           </section>
 
@@ -160,11 +159,7 @@ export default function SettingsPage() {
               <h2 className="h">{t('settings.list.logo')}</h2>
               <div className="row" style={{ alignItems: 'center' }}>
                 <div className="logo" style={{ width: 64, height: 64, borderRadius: 14, fontSize: 28 }}>
-                  {b?.logoUrl ? (
-                    <img src={b.logoUrl} alt={t('settings.list.currentLogo')} />
-                  ) : (
-                    companyName.charAt(0)
-                  )}
+                  {logo ? <img src={logo} alt={t('settings.list.currentLogo')} /> : companyName.charAt(0)}
                 </div>
                 <label className="btn">
                   {t('settings.list.uploadPngOrJpegMax')}

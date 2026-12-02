@@ -1,7 +1,9 @@
-// The route table and the one wrapper every route goes through. In order, for each request:
-//   1. tenant from Host (handle.ts)                       -> unknown/closed: 404
+// The route table and the one wrapper every route goes through. D-152: one address for every business, so the
+// tenant never comes from the host. In order, for each request:
+//   1. (signed-in routes) verify the access token; its tenant (tid) must exist and not be closed -> else 401.
+//      Public routes find their tenant themselves from a secret (refresh cookie, one-time token, email +
+//      password) and enter it with ctx.inTenant() (PublicCtx); steps 2-6 then apply inside it.
 //   2. tenant status: read_only blocks writes             -> 403 TENANT_READ_ONLY
-//   3. (signed-in routes) verify access token; token's tenant must equal the Host tenant -> else 404
 //   4. ONE transaction: withTenant(tenant.id) -> load user + permissions (active? token_version?) -> 401
 //      -> session live and not idle (D-83; an idle session is revoked, committed, then 401 SESSION_IDLE)
 //      -> record activity -> permission check -> 403 -> validate params / query / body with zod -> 400 -> handler
@@ -24,7 +26,7 @@ import type { Mailer } from '../services/mail';
 import type { UploadedFile } from './body';
 import { clearCookieHeader, setCookieHeader, type CookieOptions } from './cookies';
 import { badRequest, forbidden, HttpError, notFound, sessionIdle, unauthorized } from './errors';
-import type { ResolvedTenant } from './tenant';
+import { resolveTenantById, type ResolvedTenant } from './tenant';
 
 export type { UploadedFile } from './body';
 
@@ -95,13 +97,27 @@ export type IdTable =
   | 'payment'
   | 'notification';
 
-/** 'signed-in' = any active user of the tenant; otherwise the named permission is required. */
-export type Access = { auth: 'public' } | { auth: 'user'; permission: PermissionKey | 'signed-in' };
+/** A public route (no signed-in user) before it knows its tenant (D-152). It finds the tenant from something the
+ *  client cannot forge (the refresh cookie's row, a one-time token's row, email + password) and runs its work inside
+ *  that tenant with inTenant(): the same withTenant transaction, read-only check, audit and after-commit emails as
+ *  every other route. It may enter several tenants one after the other (sign-in, forgot password). */
+export interface PublicCtx<P = unknown, Q = unknown, B = unknown> {
+  deps: Deps;
+  params: P;
+  query: Q;
+  body: B;
+  ip: string | null;
+  headers: Headers;
+  cookie(name: string): string | undefined;
+  status(code: number): void;
+  header(name: string, value: string): void;
+  setCookie(name: string, value: string, opts: CookieOptions): void;
+  clearCookie(name: string, opts: CookieOptions): void;
+  /** One transaction inside this tenant. Unknown or closed tenant -> 404. Its emails go out after its COMMIT. */
+  inTenant<T>(tenantId: string, fn: (ctx: Ctx<P, Q, B>) => Promise<T>): Promise<T>;
+}
 
-// `any` defaults let one RouteDef[] hold routes with different param/body types; each route is still
-// fully typed where it is written, via route<P, Q, B>().
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type RouteDef<P = any, Q = any, B = any> = Access & {
+interface RouteBase<P, Q, B> {
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   url: string;
   params?: ZodType<P>;
@@ -118,14 +134,38 @@ export type RouteDef<P = any, Q = any, B = any> = Access & {
   stock?: boolean;
   /** For generated cross-tenant tests: the :id param refers to a row of this tenant table. */
   idOf?: IdTable;
+}
+
+/** 'signed-in' = any active user of the tenant; otherwise the named permission is required. */
+export interface UserRouteDef<P, Q, B> extends RouteBase<P, Q, B> {
+  auth: 'user';
+  permission: PermissionKey | 'signed-in';
   /** Return the response body (an object for JSON, a Buffer for binary, nothing for 204). Set status and
    *  headers with ctx.status() / ctx.header(); the wrapper sends after COMMIT, so a client is never told
    *  "done" for a change that then rolls back. */
   handler(ctx: Ctx<P, Q, B>): Promise<unknown>;
-};
+}
 
-/** Typed helper so each route's handler sees its own params/query/body types. */
-export function route<P = unknown, Q = unknown, B = unknown>(def: RouteDef<P, Q, B>): RouteDef<P, Q, B> {
+export interface PublicRouteDef<P, Q, B> extends RouteBase<P, Q, B> {
+  auth: 'public';
+  /** No tenant yet: the handler enters one with ctx.inTenant() (D-152). */
+  handler(ctx: PublicCtx<P, Q, B>): Promise<unknown>;
+}
+
+// `any` defaults let one RouteDef[] hold routes with different param/body types; each route is still
+// fully typed where it is written, via route<P, Q, B>() / publicRoute<P, Q, B>().
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type RouteDef<P = any, Q = any, B = any> = UserRouteDef<P, Q, B> | PublicRouteDef<P, Q, B>;
+
+/** Typed helper so each signed-in route's handler sees its own params/query/body types. */
+export function route<P = unknown, Q = unknown, B = unknown>(def: UserRouteDef<P, Q, B>): UserRouteDef<P, Q, B> {
+  return def;
+}
+
+/** Typed helper for public routes (sign-in, refresh, links from emails, the sign-in page's settings). */
+export function publicRoute<P = unknown, Q = unknown, B = unknown>(
+  def: PublicRouteDef<P, Q, B>,
+): PublicRouteDef<P, Q, B> {
   return def;
 }
 
@@ -273,18 +313,11 @@ export interface RunOptions {
   readUpload(req: Request, maxBytes: number): Promise<UploadedFile>;
   /** Called when an after-commit task (an email) fails; the client already has its answer. */
   onAfterCommitError(err: unknown): void;
+  /** Called with the tenant's id once the request knows it (log lines carry tenant_id, docs/05 §7). */
+  onTenant?(tenantId: string): void;
 }
 
-/** Runs steps 2-6 above and the handler. Returns the body to send (undefined = 204); status and headers are
- *  in `reply`. Throws HttpError / StockError / anything else for handle.ts to turn into a response. */
-export async function runRoute(
-  def: RouteDef,
-  req: RouteRequest,
-  tenant: ResolvedTenant,
-  deps: Deps,
-  reply: ReplyState,
-  opts: RunOptions,
-): Promise<unknown> {
+function readOnlyCheck(def: RouteDef, tenant: ResolvedTenant): void {
   if (tenant.status === 'read_only' && def.method !== 'GET' && !def.allowWhenReadOnly) {
     throw new HttpError(
       403,
@@ -292,15 +325,92 @@ export async function runRoute(
       'This workspace is read-only. Renew the subscription to make changes.',
     );
   }
+}
 
-  let claims = null;
-  if (def.auth === 'user') {
-    const token = bearer(req.headers);
-    claims = token ? await verifyAccessToken(deps.config, token) : null;
-    if (!claims) throw unauthorized();
-    // A token issued by another tenant is presented on this host: behave as if nothing exists here.
-    if (claims.tid !== tenant.id) throw notFound();
-  }
+/** Request/response helpers shared by Ctx and PublicCtx. */
+function replyHelpers(req: RouteRequest, reply: ReplyState) {
+  return {
+    ip: req.ip,
+    headers: req.headers,
+    cookie: (name: string) => req.cookies[name],
+    status: (code: number) => void (reply.status = code),
+    header: (name: string, value: string) => void reply.headers.set(name, value),
+    setCookie: (name: string, value: string, o: CookieOptions) =>
+      void reply.cookies.push(setCookieHeader(name, value, o)),
+    clearCookie: (name: string, o: CookieOptions) => void reply.cookies.push(clearCookieHeader(name, o)),
+  };
+}
+
+/** A public route: validate the input, then the handler enters its tenant(s) with inTenant(). */
+async function runPublicRoute(
+  def: PublicRouteDef<unknown, unknown, unknown>,
+  req: RouteRequest,
+  deps: Deps,
+  reply: ReplyState,
+  opts: RunOptions,
+): Promise<unknown> {
+  const params = parse(def.params, req.params, 'path parameters');
+  const query = parse(def.query, req.query, 'query');
+  const body = parse(def.body, req.body, 'request body');
+  const helpers = replyHelpers(req, reply);
+  const pctx: PublicCtx = {
+    deps,
+    params,
+    query,
+    body,
+    ...helpers,
+    async inTenant<T>(tenantId: string, fn: (ctx: Ctx) => Promise<T>): Promise<T> {
+      const tenant = await resolveTenantById(deps.db, tenantId);
+      if (!tenant) throw notFound();
+      opts.onTenant?.(tenant.id);
+      readOnlyCheck(def, tenant);
+      const afterCommit: (() => Promise<void>)[] = [];
+      const run = () =>
+        withTenant(deps.db, tenant.id, async (trx) => {
+          afterCommit.length = 0; // a retried attempt starts clean
+          const ctx: Ctx = {
+            deps,
+            tenant,
+            trx,
+            user: null,
+            params,
+            query,
+            body,
+            file: null,
+            ...helpers,
+            audit: (e) => writeAudit(trx, { tenantId: tenant.id, actorUserId: null, ip: req.ip }, e),
+            afterCommit: (f) => void afterCommit.push(f),
+          };
+          return fn(ctx);
+        });
+      const out = def.stock ? await withStockRetry(run) : await run();
+      for (const f of afterCommit) f().catch(opts.onAfterCommitError);
+      return out;
+    },
+  };
+  return def.handler(pctx);
+}
+
+/** Runs steps 2-6 above and the handler. Returns the body to send (undefined = 204); status and headers are
+ *  in `reply`. Throws HttpError / StockError / anything else for handle.ts to turn into a response. */
+export async function runRoute(
+  def: RouteDef,
+  req: RouteRequest,
+  deps: Deps,
+  reply: ReplyState,
+  opts: RunOptions,
+): Promise<unknown> {
+  if (def.auth === 'public') return runPublicRoute(def, req, deps, reply, opts);
+
+  // D-152: the tenant is the one the server signed into the access token, never anything else in the request.
+  const token = bearer(req.headers);
+  const claims = token ? await verifyAccessToken(deps.config, token) : null;
+  if (!claims) throw unauthorized();
+  const tenant = await resolveTenantById(deps.db, claims.tid);
+  // Closed (or gone) since the token was issued: the session is over.
+  if (!tenant) throw unauthorized('Your session has ended. Please sign in again.');
+  opts.onTenant?.(tenant.id);
+  readOnlyCheck(def, tenant);
 
   const idem = idempotencyOf(req, def);
   const afterCommit: (() => Promise<void>)[] = [];
@@ -308,7 +418,7 @@ export async function runRoute(
     withTenant(deps.db, tenant.id, async (trx) => {
       afterCommit.length = 0; // a retried attempt starts clean
       let user: CurrentUser | null = null;
-      if (def.auth === 'user' && claims) {
+      {
         const u = await loadUser(trx, tenant.id, claims.sub);
         if (!u || !u.isActive || u.tokenVersion !== claims.ver)
           throw unauthorized('Your session has ended. Please sign in again.');
@@ -340,13 +450,7 @@ export async function runRoute(
         query,
         body,
         file,
-        ip: req.ip,
-        headers: req.headers,
-        cookie: (name) => req.cookies[name],
-        status: (code) => void (reply.status = code),
-        header: (name, value) => reply.headers.set(name, value),
-        setCookie: (name, value, o) => void reply.cookies.push(setCookieHeader(name, value, o)),
-        clearCookie: (name, o) => void reply.cookies.push(clearCookieHeader(name, o)),
+        ...replyHelpers(req, reply),
         audit: (e) => writeAudit(trx, { tenantId: tenant.id, actorUserId: user?.id ?? null, ip: req.ip }, e),
         afterCommit: (fn) => void afterCommit.push(fn),
       };
@@ -379,7 +483,7 @@ export async function runRoute(
   } catch (e) {
     // A duplicate that ran at the same time as the first request fails (unique key, or the document is
     // no longer a draft). If the first one stored a response for this key, replay it instead.
-    if (!idem || !claims) throw e;
+    if (!idem) throw e;
     const prev = await withTenant(deps.db, tenant.id, (trx) => findReplay(trx, tenant.id, claims.sub, idem));
     if (!prev) throw e;
     result = prev;

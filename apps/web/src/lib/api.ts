@@ -21,7 +21,12 @@ export interface SessionPayload {
   /** D-149: the language this user sees the screens in, and the languages offered (Amharic only with AMHARIC_UI). */
   language: Language;
   languages: Language[];
+  /** D-152: the business this session belongs to (one address for every business; one session per browser). */
+  workspace: { id: string; name: string };
 }
+
+/** Sign-in answer: signed in, or the same email + password opened several businesses and the person chooses. */
+export type LoginAnswer = SessionPayload | { chooseWorkspace: { id: string; name: string }[] };
 
 export class ApiError extends Error {
   constructor(
@@ -43,7 +48,17 @@ export function onSession(fn: (s: SessionPayload | null) => void): () => void {
   return () => listeners.delete(fn);
 }
 
+let workspaceId: string | null = null;
+
 export function setSession(s: SessionPayload | null): void {
+  // D-152: a sign-in to another business in another tab replaced this browser's session. Start this tab afresh
+  // in that business, so nothing of the first business stays on screen.
+  if (s && workspaceId && s.workspace.id !== workspaceId) {
+    accessToken = null;
+    window.location.assign('/dashboard');
+    return;
+  }
+  workspaceId = s?.workspace.id ?? null;
   accessToken = s?.accessToken ?? null;
   if (s) noteIdleRemaining(s.idleRemainingSec);
   listeners.forEach((fn) => fn(s));
@@ -190,6 +205,14 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   return body as T;
 }
 
+/** A file answer the browser cannot fetch by itself because it needs the access token (the logo, D-152), as an
+ *  object URL for <img src>. The caller revokes it when done. */
+export async function blobUrl(path: string): Promise<string> {
+  const res = await send(path, {});
+  if (!res.ok) throw toError(res.status, await parse(res));
+  return URL.createObjectURL(await res.blob());
+}
+
 /** Downloads a file answer (e.g. the data export) and hands it to the browser as a saved file. */
 export async function download(path: string, fallbackName: string): Promise<void> {
   const res = await send(path, {});
@@ -224,11 +247,16 @@ export async function sendHeartbeat(): Promise<void> {
   await api(HEARTBEAT, { method: 'POST', keepalive: true }).catch(() => undefined);
 }
 
+/** The signed-in business's name, colour, logo and status (from /api/me). */
 export interface Branding {
   companyName: string;
   brandColor: string;
+  /** Needs the access token: show it with useLogo() / blobUrl(), not as a plain <img src>. */
   logoUrl: string | null;
   status: string;
-  /** D-149: languages offered on the sign-in pages. */
-  languages?: Language[];
+}
+
+/** What the sign-in pages need before any business is known (D-152): only the languages offered (D-149). */
+export interface PublicInfo {
+  languages: Language[];
 }

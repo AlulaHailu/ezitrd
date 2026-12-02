@@ -1,6 +1,6 @@
 // Demo data: one year of trading for a new tenant, 4 stores, 200 sales per month. LOCAL / DEV ONLY.
 //
-//   pnpm exec tsx scripts/demo-seed.ts [--subdomain sample] [--sales-per-month 200] [--seed 42] [--throwaway]
+//   pnpm exec tsx scripts/demo-seed.ts [--subdomain sample]   (--subdomain = the internal workspace code, D-152) [--sales-per-month 200] [--seed 42] [--throwaway]
 //
 // Writes into the database named by PG_DATABASE in .env (normally ezitrd_dev) as a NEW tenant; other tenants are
 // not touched. Refuses if the subdomain already exists. --throwaway writes into a new ezitrd_test_* database
@@ -48,7 +48,6 @@ const SUBDOMAIN = a.subdomain!;
 const SALES_PER_MONTH = Number(a['sales-per-month']);
 const EMAIL = 'owner@example.com';
 const PASSWORD = 'sample password 1';
-const HOST = `${SUBDOMAIN}.localhost`;
 
 // ---------------------------------------------------------------- random numbers (seeded, repeatable)
 let rngState = Number(a.seed) >>> 0;
@@ -771,7 +770,6 @@ const CUSTOMER_NAMES = [
 // ---------------------------------------------------------------- API client (the real handler, in process)
 const config = loadConfig({
   ...(a.throwaway ? { PG_DATABASE: await createTestDatabase() } : {}),
-  BASE_DOMAIN: 'localhost',
   MAIL_TRANSPORT: 'console',
 });
 const database = config.database;
@@ -784,15 +782,16 @@ const app = createHandler({
   passwords: new Passwords(config.argon2),
 });
 let token = '';
+let tenantId = ''; // D-152: the same email may open other businesses in this database; sign in to this one
 let calls = 0;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function api(method: string, url: string, body?: unknown, retry = true): Promise<any> {
-  const headers = new Headers({ host: HOST, 'x-forwarded-for': '10.9.9.8' });
+  const headers = new Headers({ 'x-forwarded-for': '10.9.9.8' }); // D-152: no Host; the token names the business
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (body !== undefined) headers.set('content-type', 'application/json');
   const res = await app(
-    new Request(`http://${HOST}${url}`, {
+    new Request(`http://localhost${url}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -809,7 +808,8 @@ async function api(method: string, url: string, body?: unknown, retry = true): P
 }
 async function login(): Promise<void> {
   token = '';
-  token = (await api('POST', '/api/auth/login', { email: EMAIL, password: PASSWORD })).accessToken as string;
+  token = (await api('POST', '/api/auth/login', { email: EMAIL, password: PASSWORD, workspaceId: tenantId }))
+    .accessToken as string;
 }
 
 // ---------------------------------------------------------------- simulated stock (to never ask for more than is there)
@@ -874,6 +874,7 @@ async function main() {
     adminEmail: EMAIL,
     adminName: 'Sample Owner',
   });
+  tenantId = created.tenantId;
   const invite = new URL(created.inviteLink).searchParams.get('token');
   await api('POST', '/api/auth/accept-invite', { token: invite, password: PASSWORD });
   await login();
@@ -1367,7 +1368,7 @@ async function main() {
   }
 
   console.log(JSON.stringify(counts));
-  console.log(`${calls} API calls. Sign in at http://${SUBDOMAIN}.localhost:3000 as ${EMAIL} / ${PASSWORD}`);
+  console.log(`${calls} API calls. Sign in at http://localhost:3000/login as ${EMAIL} / ${PASSWORD} (Sample Trading PLC)`);
 }
 
 async function payDue(day: string, list: OpenDoc[], direction: 'in' | 'out', docUrl: string) {

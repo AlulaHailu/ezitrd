@@ -35,19 +35,19 @@ const PASSWORD = 'load-check password 1';
 const today = new Date().toISOString().slice(0, 10);
 
 const database = await createTestDatabase();
-const config = loadConfig({ PG_DATABASE: database, BASE_DOMAIN: 'localhost', MAIL_TRANSPORT: 'console' });
+const config = loadConfig({ PG_DATABASE: database, MAIL_TRANSPORT: 'console' });
 const platform = openPlatformDb(config);
 const db = createAppDb({ database, max: 4 });
 const mailer = new MemoryMailer();
 const app = createHandler({ config, db, mailer, passwords: new Passwords(config.argon2) });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function api(host: string, method: string, url: string, token?: string, body?: unknown): Promise<any> {
-  const headers = new Headers({ host, 'x-forwarded-for': '10.9.9.9' });
+async function api(method: string, url: string, token?: string, body?: unknown): Promise<any> {
+  const headers = new Headers({ 'x-forwarded-for': '10.9.9.9' }); // D-152: no Host; the token names the business
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (body !== undefined) headers.set('content-type', 'application/json');
   const res = await app(
-    new Request(`http://${host}${url}`, {
+    new Request(`http://localhost${url}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -58,10 +58,9 @@ async function api(host: string, method: string, url: string, token?: string, bo
   return text ? JSON.parse(text) : null;
 }
 
-const tenants: string[] = [];
+const tenants: string[] = []; // business names
 for (let t = 1; t <= Number(a.tenants); t++) {
   const subdomain = `load${t}`;
-  const host = `${subdomain}.localhost`;
   const created = await createTenant(platform, config, {
     subdomain,
     companyName: `Load Test ${t} PLC`,
@@ -69,16 +68,22 @@ for (let t = 1; t <= Number(a.tenants); t++) {
     adminName: 'Owner',
   });
   const token0 = new URL(created.inviteLink).searchParams.get('token');
-  await api(host, 'POST', '/api/auth/accept-invite', undefined, { token: token0, password: PASSWORD });
-  const token = (await api(host, 'POST', '/api/auth/login', undefined, { email: EMAIL, password: PASSWORD }))
-    .accessToken as string;
+  await api('POST', '/api/auth/accept-invite', undefined, { token: token0, password: PASSWORD });
+  // Every load tenant has the same Admin email (D-152): name the business at sign-in.
+  const token = (
+    await api('POST', '/api/auth/login', undefined, {
+      email: EMAIL,
+      password: PASSWORD,
+      workspaceId: created.tenantId,
+    })
+  ).accessToken as string;
 
   // Category tree: 5 top categories x 4 subcategories.
   const leaves: string[] = [];
   for (const top of ['Electronics', 'Hardware', 'Textiles', 'Food', 'Stationery']) {
-    const parent = (await api(host, 'POST', '/api/categories', token, { name: top })).category.id;
+    const parent = (await api('POST', '/api/categories', token, { name: top })).category.id;
     for (const sub of ['A', 'B', 'C', 'D']) {
-      await api(host, 'POST', '/api/categories', token, { name: `${top} ${sub}`, parentId: parent });
+      await api('POST', '/api/categories', token, { name: `${top} ${sub}`, parentId: parent });
       leaves.push(`${top} > ${top} ${sub}`);
     }
   }
@@ -88,18 +93,18 @@ for (let t = 1; t <= Number(a.tenants); t++) {
     itemCsv.push(
       `SKU-${String(i).padStart(5, '0')},Item ${i},${leaves[i % leaves.length]},pcs,${100 + (i % 900)}.00`,
     );
-  await api(host, 'POST', '/api/import/items', token, { csv: itemCsv.join('\n'), dryRun: false });
+  await api('POST', '/api/import/items', token, { csv: itemCsv.join('\n'), dryRun: false });
 
   const custCsv = ['name,phone'];
   for (let i = 1; i <= Number(a.customers); i++) custCsv.push(`Customer ${i},09${String(10000000 + i)}`);
-  await api(host, 'POST', '/api/import/customers', token, { csv: custCsv.join('\n'), dryRun: false });
+  await api('POST', '/api/import/customers', token, { csv: custCsv.join('\n'), dryRun: false });
 
-  await api(host, 'POST', '/api/stores', token, { code: 'S2', name: 'Second store' });
-  const stores = (await api(host, 'GET', '/api/stores', token)).stores as { id: string }[];
-  const items = (await api(host, 'GET', `/api/items?limit=500`, token)).items as { id: string }[];
+  await api('POST', '/api/stores', token, { code: 'S2', name: 'Second store' });
+  const stores = (await api('GET', '/api/stores', token)).stores as { id: string }[];
+  const items = (await api('GET', `/api/items?limit=500`, token)).items as { id: string }[];
   // The list stops at 500 per page; page through for larger seeds.
   for (let off = 500; items.length === off; off += 500)
-    items.push(...(await api(host, 'GET', `/api/items?limit=500&offset=${off}`, token)).items);
+    items.push(...(await api('GET', `/api/items?limit=500&offset=${off}`, token)).items);
 
   // Opening stock: every item in every store, 100 pieces, in documents of at most 250 lines.
   for (const store of stores) {
@@ -110,21 +115,21 @@ for (let t = 1; t <= Number(a.tenants); t++) {
         unitCost: `${60 + ((i + k) % 700)}.0000`,
       }));
       const adj = (
-        await api(host, 'POST', '/api/adjustments', token, {
+        await api('POST', '/api/adjustments', token, {
           storeId: store.id,
           adjustmentDate: today,
           reason: 'opening',
           lines,
         })
       ).adjustment.id;
-      await api(host, 'POST', `/api/adjustments/${adj}/post`, token, {});
+      await api('POST', `/api/adjustments/${adj}/post`, token, {});
     }
   }
 
-  const customers = (await api(host, 'GET', '/api/customers?limit=500', token)).customers as { id: string }[];
+  const customers = (await api('GET', '/api/customers?limit=500', token)).customers as { id: string }[];
   for (let s = 0; s < Number(a.sales); s++) {
     const sale = (
-      await api(host, 'POST', '/api/sales', token, {
+      await api('POST', '/api/sales', token, {
         customerId: customers[s % customers.length]!.id,
         storeId: stores[s % stores.length]!.id,
         saleDate: today,
@@ -132,9 +137,9 @@ for (let t = 1; t <= Number(a.tenants); t++) {
         lines: [0, 1, 2].map((k) => ({ itemId: items[(s * 3 + k) % items.length]!.id, qty: '1' })),
       })
     ).sale.id;
-    await api(host, 'POST', `/api/sales/${sale}/post`, token, {});
+    await api('POST', `/api/sales/${sale}/post`, token, {});
   }
-  tenants.push(subdomain);
+  tenants.push(`Load Test ${t} PLC`);
   console.log(
     `seeded ${subdomain}: ${items.length} items, ${stores.length} stores, ${customers.length} customers, ${a.sales} sales`,
   );
@@ -144,5 +149,5 @@ await db.destroy();
 await platform.destroy();
 console.log(`database ${database}`);
 console.log(
-  `node scripts/load-check.mjs --url http://127.0.0.1:<port> --tenants ${tenants.join(',')} --email ${EMAIL} --password '${PASSWORD}'`,
+  `node scripts/load-check.mjs --url http://127.0.0.1:<port> --tenants "${tenants.join(',')}" --email ${EMAIL} --password '${PASSWORD}'`,
 );

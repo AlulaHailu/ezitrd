@@ -1,0 +1,218 @@
+# Platform admin console: design and build plan
+
+Status: **Plan accepted by the owner (2026-12-02); answers to §6 recorded there and worked into the sections below.**
+Nothing built yet. Mockup: `docs/mockups/platform-admin.html` (open it in a
+browser; sample data, invented businesses). Roadmap: Phase 6 "platform admin console" (`docs/07-roadmap.md`),
+screens list `docs/06-screens.md`, brief `docs/01-product-brief.md` ("Not yet drawn in mockups").
+
+## 1. What it is for
+
+One place where the EziTrd owner runs the business of EziTrd:
+
+1. **Today's work:** paid signups waiting for activation, trials ending, subscriptions running out, payments to record.
+2. **Businesses (tenants):** find any business, see its status, plan, paid-until date, users and how much it uses
+   EziTrd; extend a trial, change plan, put it read-only, close or reopen it.
+3. **Income:** what was collected per month, recurring income per month (MRR), by plan, who is overdue; a CSV for the
+   accountant.
+4. **Plans and prices**, platform defaults (tax rates, D-126).
+5. **System health:** the `ops:check` results (DB size, connections, backup age, last job run, email) on a page.
+6. **Staff and audit:** who can sign in to the console, and a log of everything done in it.
+
+Today all of this is CLI only (`tenant:create`, `billing:activate`, `ops:check`) and needs the internal workspace code,
+which since D-152 is not something the owner can know (it is "business name + 4 random characters"). The console
+replaces the CLI for daily work; the CLI stays for emergencies.
+
+## 2. Design principles (why it looks the way it does)
+
+- **An inbox first, charts second.** The home page opens on "Needs attention": every row is a thing to do, with the
+  button to do it in the row. Good SaaS consoles (Stripe, Paddle, Chargebee) work this way: the owner opens it once a
+  day, clears the list, done.
+- **The business, not the table.** Search by business name, Admin email or phone, from every page (one search box,
+  `/` shortcut). A business page has everything about that business on one screen.
+- **Metadata, not their books.** The console shows a business's account facts (status, plan, payments, users, counts:
+  items, stores, documents this month, last activity, storage). It **never** shows their sales, customers, prices or
+  stock. Their trade data is theirs; this also keeps the platform role's reach (D-150) out of the screens. Support
+  access to a business's data is a separate, later step with the business's consent (§6, owner question 1).
+- **Money is recorded, not inferred.** Every payment is a row (`subscription_payment`) with amount, date, method,
+  reference and who recorded it. Income pages add up those rows only. Today `billing:activate` writes the
+  subscription and an audit entry but **no payment row** (found while planning): step 2 fixes that and backfills
+  the existing activations from the audit log.
+- **Every action is confirmed and logged twice:** in the platform audit log (who, what, before/after, IP) and in the
+  business's own audit log ("EziTrd changed status to read-only"), so the business can see it too.
+- **Same look as the app** (Inter, `--brand` green, cards, D-146), but a dark sidebar with an "EziTrd Admin" label so it
+  is never mistaken for a business's workspace.
+- **English only.** Amharic (D-149) is for business users; the console has one user for now.
+
+## 3. Screens
+
+Left menu: **Overview · Businesses · Signups · Income · Plans · System · Audit log** (+ Staff, owner only). Global
+search on top.
+
+### 3.1 Overview (home)
+- **Tiles:** MRR (monthly recurring income: active monthly plans + yearly / 12), collected this month (vs last
+  month), paying businesses, trials (and how many end within 7 days), read-only / overdue, new signups (7 days).
+- **Needs attention** (sorted by urgency, each with its action):
+  - paid signup confirmed, waiting for payment → *Record payment & activate*;
+  - trial ends within 7 days → *Open* / *Extend trial*;
+  - paid period ends within 7 days, or ended → *Record payment*;
+  - business read-only because the trial ended, with recent sign-in attempts (a likely buyer) → *Open*;
+  - system warning from `ops:check` (backup older than 26 h, DB > 80 %, a job not run) → *System*.
+- **Income per month** (bar chart, 12 months, hover value, "Show as table").
+- **Signup funnel (30 days):** started → email confirmed → first sign-in → first sale posted → paid.
+
+### 3.2 Businesses
+Table: business (name + Admin email), status chip, plan, trial end / paid until, users, last activity, created,
+monthly value. Filters in one row: status, plan, "ends within 7 days", "no activity 14 days". Saved views as tabs:
+*All · Trials · Paying · Overdue · Read-only · Closed*. Click a row → business page. CSV download.
+
+### 3.3 Business page
+Header: name, status chip, plan, paid until / trial end, buttons **Record payment**, **Extend trial**, **More ▾**
+(change plan, set read-only, close, reopen).
+
+Tabs:
+- **Summary:** Admin name, email, phone, language, created, signup type (trial / pay first); usage vs plan limits
+  (users, stores, items, once limits exist, Q4); activity (last sign-in, documents this month, storage).
+- **Subscription & payments:** periods and payments, newest first; record a payment here.
+- **Users:** name, email, role, status, last sign-in. Actions: resend invite, send a password-reset email **to the
+  user's own address** (the console never sets or sees a password), unlock after lockout.
+- **Notes:** internal notes and follow-up dates ("called, pays Friday"); a follow-up date puts the business on the
+  Overview list that day.
+- **History:** the platform audit entries for this business.
+
+Dangerous actions (read-only, close) ask for a reason and the business name typed again. Close = status `closed`;
+data is kept (deletion rules are Q5, owner).
+
+### 3.4 Signups
+Tabs: *Waiting for payment* (confirmed paid signups, held 14 days, D-147), *Not confirmed* (email link not clicked,
+24 h), *Blocked* (honeypot / rate limit counts from `signup_attempt`, totals only). Actions: record payment &
+activate, resend confirmation, discard.
+
+### 3.5 Income
+- Collected per month (bars) and MRR per month (line, separate chart; never two scales on one chart).
+- Breakdown by plan and by period (monthly / yearly).
+- Payments table: date, business, plan, period, amount, method (manual / Chapa later), reference, recorded by. Filter by
+  month; **CSV for the accountant**.
+- **Overdue:** businesses whose paid period ended and that have not paid (amount they would owe).
+- A payment recorded by mistake is **voided** with a reason (new row state, never deleted), like customer payments
+  (D-113).
+- **VAT (owner, 2026-12-02):** EziTrd is not VAT-registered yet; plan prices are **VAT-exclusive**; once registered,
+  VAT is added on top of the price for the business. Built as a platform setting, not code:
+  - *Not registered* (today): a grey note on Income and in the payment dialog: "EziTrd is not VAT-registered: no VAT
+    is charged". Payments carry `vat_amount = 0`.
+  - *Registration watch:* Income shows the last 12 months' collected total against a **VAT registration threshold**
+    the owner enters in Platform settings (empty by default; the legal figure is for the accountant to confirm, we do
+    not put one in code). From 80 % of it, a warning goes on the Overview "Needs attention" list.
+  - *Registered:* the owner turns it on with the VAT number, the date it applies from and the rate: **15 % to
+    start (owner, 2026-12-02), editable**; stored as data (seeded 15 by the migration), never in code. A rate change
+    applies from a date the owner enters; payments already recorded keep the rate they were recorded with. From that date the payment dialog shows price + VAT = total, the payment
+    row stores net, VAT and total, Income shows "VAT collected" per month and the CSV has the three columns. Payments
+    before the date are never changed. A banner on Overview until it is set: "VAT registered from <date>: check that
+    your price list and receipts show VAT".
+  - Whether a receipt / invoice for the subscription must be issued in a set format is OPEN (accountant, like Q15).
+
+### 3.6 Plans
+Plans with monthly / yearly price and limits (users, stores, items; limits OPEN, Q4). Editing a price affects only
+new periods; existing subscriptions keep what they paid. Platform tax defaults (VAT 15 %, withholding 3 %, D-126) in
+the same page. Owner role only, audited.
+
+### 3.7 System
+The `ops:check` results live (DB size vs plan, connections, disk if known, stock-ledger check, backup age), last run of
+each scheduled job (reminders, digest, trial end, purge), email (last send ok / failed, `mail:check` summary), app
+version (commit) and uptime.
+
+### 3.8 Audit log and staff
+- Audit log: every console sign-in (ok and failed) and action: time, staff member, action, business, before/after, IP.
+  Filter by staff, business, action. Append-only.
+- Staff (owner only): add a staff member (invite link), role, 2-step status, active sessions, deactivate.
+
+### 3.9 Support access to a business (owner, 2026-12-02: with the business's consent)
+- In the business's **Settings → Support access**, its Admin presses "Let EziTrd support see my data for 24 hours"
+  (optionally with what the problem is). Only a user with `settings.manage` can do it; it can be ended at any time.
+- While a grant is open, the business page in the console shows **"Open read-only view (ends 14:20 tomorrow)"**.
+  It opens the business's own screens, **read-only**: every non-GET request is refused on the server, whatever the
+  screen shows. No grant, ended grant or closed business = 404.
+- The business sees a banner on every page while the grant is open ("EziTrd support can see your data until …
+  [End now]") and a list of what support opened (screen + time) afterwards in Settings → Support access.
+- Every page support opens is logged in both audit logs. Support staff need the `support` or `owner` role.
+- Technically: the grant is a row in the business (`support_grant`, tenant table with RLS: tenant id, granted by,
+  from, until, ended at). The console asks for a short-lived (15 min, renewable while the grant lasts) **read-only
+  token for that business**, issued only on the platform side after checking the open grant; the token carries
+  `support: true`, the staff id and the grant id. The normal `withTenant` path runs with it (so RLS still applies),
+  the route wrapper refuses writes for support tokens, and every request with such a token is audited.
+
+### 3.10 Grace and the end of a paid period (owner, 2026-12-02: 3 working days)
+- When a paid period ends without a new payment, the business goes to **grace** for **3 working days**, then to
+  **read-only** (records kept; payment, export and sign-in still work, as today for an ended trial).
+- Working days = days that are neither a weekly rest day nor a public holiday. **Decided (Claude): rest day =
+  Sunday** (Platform settings, changeable). **Public holidays are a list the owner keeps in Platform settings**
+  (several Ethiopian holidays move every year, e.g. Eid dates follow the moon, so they cannot be computed safely);
+  the console warns in the "Needs attention" list when next year's list is empty.
+- Grace start, the read-only date and each change are shown on the business page and logged; the business sees a
+  banner during grace ("Your plan ended on …; read-only from … unless paid"). The job runs with the other scheduled
+  jobs (D-140), on Addis Ababa dates.
+- Closed businesses' data retention and deletion stays OPEN (Q5, second half).
+
+## 4. Security design
+
+The console can change every business's status and money, so it is the most valuable thing to break into.
+
+| Rule | How |
+|---|---|
+| Own address | **`ezitrd.com/admin`** (owner, 2026-12-02: no extra hostname). Console pages under `/admin`, API under `/api/admin/*`. Separate cookies: own names (`__Secure-ezitrd_admin_*`), `Path=/admin` and `/api/admin`, `SameSite=Strict`, `HttpOnly`. What really keeps the two apart is the token, not the path: separate secret and audience (next row), so a business cookie sent to `/api/admin` and a console cookie sent to a business route are both refused (tested). `/admin` is left out of the landing page, sitemap and search engines (`noindex`). |
+| Own accounts | `platform_admin` table (exists since 0001), separate from `app_user`. A business user can never become staff by any API. |
+| Own tokens | Separate signing secret (`PLATFORM_JWT_SECRET`) and audience `platform`. Tests: a business token is refused by every console route, a console token by every business route. |
+| 2-step sign-in required | Password (Argon2id, as D-128) **plus** a 6-digit code from an authenticator app (TOTP). No code set up = no access. 10 one-time recovery codes. `totp_secret` encrypted with a key from the environment. |
+| Short sessions | 15-min idle sign-out (as D-83), 8 h maximum, refresh rotation (as tenants). |
+| Rate limits, lockout | 5 failed sign-ins per 15 min per account and per IP; alert email to `OPS_ALERT_EMAIL` on a lockout. |
+| Roles | `owner` (everything) and `support` (read; notes; resend invite / reset email; open a consented read-only view; no money, plans, status, settings or staff). **Both built in step 1** (owner: support will be needed soon). Checked on the server per route, like `requirePermission`. |
+| Database | Platform pool only, code only under `packages/api/src/platform` (existing `lint:tenancy` rule). Every action in one transaction with its platform audit row and the business's `audit_log` row. Platform role still cannot change history tables (0007). |
+| No business data | Console queries read only `tenant`, `subscription*`, `plan`, `pending_signup`, `app_user` (name, email, role, status, last sign-in), counts, and the console's own tables. A test fails if a console route selects from a trade table other than counts. |
+| Headers | Same CSP / HSTS / no-store as the app (D-145, D-129); `X-Robots-Tag: noindex`. |
+
+New tables (migration 0024, platform-level, no `tenant_id`, allow-listed in `assert_rls_coverage()` like `plan`;
+`ezitrd_app` gets **no** privileges on them): `platform_admin` gets `role`, `totp_enabled_at`, `failed_count`,
+`locked_until`, `last_sign_in_at`; `platform_session`; `platform_recovery_code`; `platform_audit` (append-only:
+UPDATE/DELETE revoked); `tenant_note` (tenant id + text + follow-up date, platform only). `subscription_payment` gets
+`reference`, `recorded_by`, `note`, `voided_at/by`, `void_reason`, `period` (month / year), `net_amount`,
+`vat_amount`, `vat_rate_pct` (0 while not registered). `platform_setting` (one row: VAT registered, VAT number,
+from date, rate (seeded 15 %, editable), registration threshold, weekly rest day) and `platform_holiday` (date + name). `tenant` gets
+`grace_ends_at`. Support access adds `support_grant` (tenant table, RLS) in step 7.
+
+## 5. Build plan (test first, one step per commit)
+
+ESTIMATED **5–6 sessions** for steps 1–6, plus step 7 (below).
+
+| Step | What | Tests first | ESTIMATED |
+|---|---|---|---|
+| 0 | Owner answers §6 (done 2026-12-02); D-153 updated. **Starts after D-152 (one address) is finished**: the console sits on the same routing and the D-152 work is still open in the working copy. | n/a | — |
+| 1 | **Accounts and sign-in.** Migration 0024; `pnpm admin:create --email --name` (prints a one-time setup link: password + authenticator); `/api/admin/auth/*` (sign-in, 2-step, refresh, sign-out); roles `owner` + `support`; platform audit. Web: `/admin` route group with its own layout, sign-in and setup pages. | business token refused on `/api/admin/*`, console token refused on business routes; no TOTP = no access; lockout; idle sign-out; support refused on owner routes; audit rows; `ezitrd_app` cannot read the new tables | 1–1.5 sessions |
+| 2 | **Money is recorded, period end handled.** `recordPayment()` on the platform side: payment row (net, VAT, total) + subscription period + status `active` in one transaction (the current `activatePlan` logic moves here; `billing:activate` calls it). Void a payment. Backfill payment rows from past `tenant.activate` audit entries. VAT setting (off). Job: period ended → grace 3 working days (Sunday + holiday list) → read-only. | amounts in decimal strings; VAT off = 0, on = net + VAT from its date only; void; backfill; working-day count across a Sunday and a holiday; grace → read-only; payment during grace → active; both audit logs | 1 session |
+| 3 | **Read screens.** Overview (tiles, Needs attention, income chart, funnel), Businesses list + filters, Business page (summary, subscription, users, history), Signups, System (reuse `ops-check.ts`), Audit log. | MRR and collected figures on a hand-computed fixture; Needs-attention rules; no trade-table reads; support role sees no money buttons | 1.5 sessions |
+| 4 | **Actions.** Record payment & activate, extend trial, change plan, read-only / close / reopen (reason + typed name), resend invite, reset email, unlock, notes + follow-ups, discard / resend signup. | each action: transaction, both audit rows, refused for `support`, refused on a closed business where it makes no sense | 1 session |
+| 5 | **Income and Plans pages**, CSV exports; Platform settings (VAT, threshold, rest day, holidays); staff page (invite, deactivate). | CSV totals = page totals; price change does not touch existing subscriptions; threshold warning at 80 % | 0.5–1 session |
+| 6 | **Browser tests** `e2e/admin.e2e.ts` (sign-in with a generated TOTP code, activate a paid signup, extend a trial, read-only then reopen, business sees the change, business session cannot open the console); docs 02/05/07, user guide for the console; deploy with `PLATFORM_JWT_SECRET` and the TOTP key set. | — | 0.5 session |
+| 7 | **Support access with consent (§3.9).** Migration (`support_grant` + RLS); business Settings → Support access (grant, end, list of what was opened; `en.ts` + `am.ts` texts); banner; platform-side read-only token; write refusal in the route wrapper; audit in both logs. | no grant / ended / other business = 404; any write with a support token refused; banner shown; every opened page audited in both logs; tenancy suite: a grant for A gives nothing in B | 1–1.5 sessions |
+
+Total ESTIMATED **6–8 sessions** with step 7.
+
+**Later (not in this plan):** trial-ending emails; Chapa payments flowing into the same payment rows; plan limits
+enforced (Q4); an announcement banner to all businesses (maintenance notices).
+
+Memory: the console adds a few pages and queries; no new dependency except a small TOTP helper (written in-house with
+`node:crypto`, ≈ 40 lines, RFC 6238, no package). Within the 512 MiB app (D-136).
+
+## 6. Owner's answers (2026-12-02)
+
+1. **Support access:** as recommended: only when the business's Admin turns it on for 24 h, read-only, shown to them,
+   logged (§3.9, step 7).
+2. **Support role:** the owner uses the console alone for now, but support will be needed soon (people already want
+   to ask questions): `support` built in step 1.
+3. **VAT:** EziTrd is not VAT-registered yet but will be; the console must flag VAT once registered. Plan prices
+   (990 / 2,490 ETB) are **VAT-exclusive**; after registration VAT is added for the businesses (§3.5). VAT rate:
+   15 % for now, as the starting value, editable.
+4. **Grace:** 3 working days ("non-holiday days"), then read-only (§3.10). Claude decided: Sunday is the weekly rest
+   day, public holidays are a list the owner keeps.
+5. **Address:** `ezitrd.com/admin`, no extra hostname.
+
+The owner accepted the plan. Still OPEN: VAT registration threshold and subscription receipt format (accountant);
+closed businesses' data retention (Q5); plan limits (Q4).

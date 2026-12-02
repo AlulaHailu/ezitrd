@@ -7,7 +7,6 @@
 // The returned function stops the server and drops the database. Server log (incl. emails): e2e/.logs/app.log.
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, openSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
 import { join } from 'node:path';
 
 export const WEB_PORT = 3100;
@@ -17,7 +16,8 @@ const logs = join(root, 'e2e', '.logs');
 
 export interface E2eState {
   database: string;
-  tenants: { subdomain: string; email: string; password: string }[];
+  /** subdomain = the internal workspace code (D-152); name = the business name shown in "Choose a workspace". */
+  tenants: { subdomain: string; name: string; email: string; password: string }[];
 }
 
 const run = (cmd: string, env: Record<string, string> = {}) =>
@@ -65,37 +65,11 @@ async function waitFor(url: string, timeoutMs: number) {
   throw new Error(`${url} did not start within ${timeoutMs / 1000}s (see e2e/.logs/)`);
 }
 
-/** POST to the API with the tenant's Host header (fetch does not allow setting Host). */
-function postToTenant(subdomain: string, path: string, body: unknown): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const data = JSON.stringify(body);
-    const req = request(
-      {
-        host: '127.0.0.1',
-        port: WEB_PORT,
-        path,
-        method: 'POST',
-        headers: {
-          host: `${subdomain}.localhost`,
-          'content-type': 'application/json',
-          'content-length': Buffer.byteLength(data),
-        },
-      },
-      (res) => {
-        res.resume();
-        res.on('end', () => resolve(res.statusCode ?? 0));
-      },
-    );
-    req.on('error', reject);
-    req.end(data);
-  });
-}
-
 export default async function globalSetup() {
   mkdirSync(logs, { recursive: true });
   const created = JSON.parse(run('pnpm exec tsx e2e/support/db.ts create').trim().split('\n').pop()!) as {
     database: string;
-    tenants: { subdomain: string; inviteToken: string }[];
+    tenants: { subdomain: string; name: string; inviteToken: string }[];
   };
   const procs: ChildProcess[] = [];
   const teardown = async () => {
@@ -115,7 +89,7 @@ export default async function globalSetup() {
         PG_DATABASE: created.database,
         MAIL_TRANSPORT: 'console', // emails go to e2e/.logs/app.log
         JOBS_INTERVAL_MINUTES: '0', // tests run the jobs themselves (e2e/support/jobs.ts), never on a timer
-        PUBLIC_WEB_URL_TEMPLATE: `http://{subdomain}.localhost:${WEB_PORT}`,
+        PUBLIC_WEB_URL: `http://localhost:${WEB_PORT}`, // D-152: one address for every business
         ALLOW_LOCAL_SETTINGS: 'true', // production build on localhost: http links, console mail (D-145)
         AMHARIC_UI: 'on', // D-149: the language switch is tested (e2e/language.e2e.ts); users start in English
       }),
@@ -124,16 +98,20 @@ export default async function globalSetup() {
     await waitFor(`http://127.0.0.1:${WEB_PORT}/login`, 60_000);
 
     for (const t of created.tenants) {
-      const status = await postToTenant(t.subdomain, '/api/auth/accept-invite', {
-        token: t.inviteToken,
-        password: PASSWORD,
+      // D-152: the invite token alone names the business.
+      const res = await fetch(`http://127.0.0.1:${WEB_PORT}/api/auth/accept-invite`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: t.inviteToken, password: PASSWORD }),
       });
+      const status = res.status;
       if (status !== 200) throw new Error(`accept-invite for ${t.subdomain} returned ${status}`);
     }
     const state: E2eState = {
       database: created.database,
       tenants: created.tenants.map((t) => ({
         subdomain: t.subdomain,
+        name: t.name,
         email: 'owner@example.com',
         password: PASSWORD,
       })),

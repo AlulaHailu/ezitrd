@@ -136,15 +136,9 @@ export const en = {
   'aging.nothingOwed': 'Nothing owed.',
 
   // authFrame
-  'authFrame.workspaceNotFound': 'Workspace not found',
-  'authFrame.thereIsNoEzitrdWorkspace':
-    'There is no EziTrd workspace at this address. Check the spelling of your company address.',
-  'authFrame.findYourWorkspace': 'Find your workspace',
-  'authFrame.backToEzitrdHome': 'Back to EziTrd home',
-  'authFrame.poweredByEzitrd': 'Powered by EziTrd',
   'authFrame.backToEzitrdHome2': '← Back to EziTrd home',
   'authFrame.thisWorkspaceIsSeparateFrom':
-    'This workspace is separate from every other company on EziTrd. Your data is never shared with them.',
+    'Each business on EziTrd is kept separate. Its data is never shared with another business.',
 
   // confirm
   'confirm.goBack': 'Go back',
@@ -477,6 +471,11 @@ export const en = {
   'login.list.signingIn': 'Signing in…',
   'login.list.signIn': 'Sign in',
   'login.list.forgotPassword': 'Forgot password?',
+  'login.list.chooseWorkspace': 'Choose a workspace',
+  'login.list.chooseWorkspaceHint':
+    'This email and password open more than one workspace. Which one do you want to open?',
+  'login.list.useAnotherEmail': 'Sign in with another email',
+  'authFrame.tagline': 'Purchases, stock and sales for trading businesses',
 
   // noAccess
   'noAccess.noAccess': 'No access',
@@ -868,8 +867,6 @@ export const en = {
   'settings.list.companyName': 'Company name',
   'settings.list.brandColour': 'Brand colour',
   'settings.list.brandColourHex': 'Brand colour hex',
-  'settings.list.workspaceAddress': 'Workspace address',
-  'settings.list.theAddressCannotBeChanged': '— the address cannot be changed.',
   'settings.list.logo': 'Logo',
   'settings.list.currentLogo': 'Current logo',
   'settings.list.uploadPngOrJpegMax': 'Upload PNG or JPEG (max 1 MB)',

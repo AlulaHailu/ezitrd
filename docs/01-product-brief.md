@@ -1,7 +1,7 @@
 # 01 — Product brief
 
 ## Vision
-A simple, fast web system where a small trader can buy from vendors, hold stock in one or more stores, sell on cash or credit, and always know: what is in stock, what it really cost, who owes me, whom do I owe, and what is selling. Each business feels the system is its own (company name, logo, brand colour, own subdomain).
+A simple, fast web system where a small trader can buy from vendors, hold stock in one or more stores, sell on cash or credit, and always know: what is in stock, what it really cost, who owes me, whom do I owe, and what is selling. Each business feels the system is its own (company name, logo, brand colour). Everyone uses one address, `ezitrd.com`; the sign-in (email + password) opens the right business (D-152).
 
 ## Target users
 - **First target:** wholesalers and importers (they feel the pain of landed cost, batches, credit sales).

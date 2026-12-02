@@ -1,13 +1,15 @@
 // The ezitrd.com landing site and self-signup (D-147), in a real browser against the production build.
-// Apex here = http://localhost:3100 (BASE_DOMAIN=localhost); tenants are <name>.localhost:3100.
+// D-152: one address (http://localhost:3100) for the landing page, signup and every business's app.
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { WEB_PORT } from './global-setup';
-import { emailLink, signInAs, tenant, url } from './support/helpers';
+import { emailLink, signInAs } from './support/helpers';
+import { closeSql, tenantsNamed } from './support/sql';
 
 const APEX = `http://localhost:${WEB_PORT}`;
 const uniq = (p: string) => `${p}-${randomBytes(3).toString('hex')}`;
 const SHOTS = 'test-results/landing';
+test.afterAll(closeSql);
 
 /** Fails the test on any page error, CSP violation or request to another site (fonts must be self-hosted). */
 function watch(page: Page) {
@@ -26,13 +28,12 @@ function watch(page: Page) {
 
 async function fillSignup(
   page: Page,
-  f: { business: string; name: string; email: string; workspace: string },
+  f: { business: string; name: string; email: string },
 ) {
   const form = page.locator('#signupForm');
   await form.getByLabel('Business name').fill(f.business);
   await form.getByLabel('Your name').fill(f.name);
   await form.getByLabel('Email').fill(f.email);
-  await form.getByLabel('Your workspace address').fill(f.workspace);
   await form.locator('#terms').check();
 }
 
@@ -43,8 +44,8 @@ test('landing page: loads with self-hosted fonts, no errors; English and Amharic
   expect(res!.headers()['content-security-policy']).toContain("font-src 'self'");
   await expect(page).toHaveTitle(/EziTrd/);
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', `${APEX}/`);
-  // The address box suffix follows the server's domain.
-  await expect(page.locator('#signupForm .ws-input > span')).toHaveText(`.localhost:${WEB_PORT}`);
+  // D-152: no workspace address to choose.
+  await expect(page.locator('#signupForm [data-field="workspace"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.fonts.check('16px Inter'))).toBe(true);
   await page.screenshot({ path: `${SHOTS}/landing-en.png` });
 
@@ -66,12 +67,14 @@ test('trial signup: form -> email link -> confirm -> choose password -> sign in 
   const problems = watch(page);
   const ws = uniq('trial');
   const email = `${ws}@example.com`;
+  const business = `Abebe Trading ${ws}`;
   await page.goto(`${APEX}/#start`);
-  await fillSignup(page, { business: 'Abebe Trading PLC', name: 'Abebe Kebede', email, workspace: ws });
+  await fillSignup(page, { business, name: 'Abebe Kebede', email });
   await expect(page.locator('#plan')).toHaveValue('trial');
   await page.locator('#signupBtn').click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.locator('#doneTrial')).toBeVisible();
+  await expect(page.locator('#doneWs')).toHaveText(business);
 
   // Opening the link changes nothing until the button is pressed (mail scanners open links).
   await page.goto(await emailLink(email, '/signup/confirm'));
@@ -82,44 +85,51 @@ test('trial signup: form -> email link -> confirm -> choose password -> sign in 
   await page.screenshot({ path: `${SHOTS}/confirm-trial.png` });
 
   await page.getByRole('link', { name: 'Choose my password' }).click();
-  await expect(page).toHaveURL(new RegExp(`^http://${ws}\\.localhost:${WEB_PORT}/accept-invite`));
+  await expect(page).toHaveURL(new RegExp(`^${APEX}/accept-invite`)); // same address (D-152)
   await page.getByLabel('New password (at least 10 characters)').fill('trial password 1');
   await page.getByLabel('Repeat new password').fill('trial password 1');
   await page.getByRole('button', { name: 'Save password' }).click();
   await expect(page.getByRole('status')).toHaveText('Your account is ready.');
 
-  await signInAs(page, ws, email, 'trial password 1');
+  await signInAs(page, email, 'trial password 1');
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Dashboard' })).toBeVisible();
+  await expect(page.locator('.brandrow')).toContainText(business);
   expect(problems.filter((p) => !p.startsWith('console:'))).toEqual([]);
 });
 
-test('signup refuses a taken address under the field, and a bad one before sending', async ({ page }) => {
+test('signup checks the fields before sending; the same business name twice gives two workspaces', async ({
+  page,
+}) => {
   await page.goto(`${APEX}/#start`);
-  await fillSignup(page, {
-    business: 'Copy Cat',
-    name: 'Someone',
-    email: `${uniq('cc')}@example.com`,
-    workspace: tenant(0).subdomain,
-  });
   await page.locator('#signupBtn').click();
-  const field = page.locator('[data-field="workspace"]');
-  await expect(field.locator('[data-err]')).toHaveText('That address is taken. Try another.');
+  await expect(page.locator('[data-field="business"] [data-err]')).toHaveText('Enter your business name.');
+  await expect(page.locator('[data-field="email"] [data-err]')).toHaveText('Enter a valid email address.');
 
-  await page.locator('#workspace').fill('9lives');
-  await page.locator('#signupBtn').click();
-  await expect(field.locator('[data-err]')).toHaveText('Start with a letter.');
-  await page.locator('#workspace').fill('admin'); // reserved: only the server knows the list
-  await page.locator('#signupBtn').click();
-  await expect(field.locator('[data-err]')).toHaveText('That address is taken. Try another.');
+  // No address to be "taken" any more (D-152): a second business with an existing name is fine.
+  const name = `Twin Traders ${uniq('t')}`;
+  for (const who of ['first', 'second']) {
+    const email = `${uniq(who)}@example.com`;
+    await page.goto(`${APEX}/#start`);
+    await fillSignup(page, { business: name, name: who, email });
+    await page.locator('#signupBtn').click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await page.goto(await emailLink(email, '/signup/confirm'));
+    await page.getByRole('button', { name: 'Confirm my email' }).click();
+    await expect(page.getByRole('heading', { name: 'Your workspace is ready' })).toBeVisible();
+  }
+  const codes = await tenantsNamed(name);
+  expect(codes).toHaveLength(2);
+  expect(new Set(codes).size).toBe(2);
 });
 
-test('pay-first signup: confirm holds the address and shows the amount; no workspace yet', async ({
+test('pay-first signup: confirm holds the signup and shows the amount; no workspace yet', async ({
   page,
 }) => {
   const ws = uniq('paid');
   const email = `${ws}@example.com`;
+  const business = `Selam Import ${ws}`;
   await page.goto(`${APEX}/#start`);
-  await fillSignup(page, { business: 'Selam Import', name: 'Selam', email, workspace: ws });
+  await fillSignup(page, { business, name: 'Selam', email });
   await page.locator('#plan').selectOption('business:year');
   await page.locator('#signupBtn').click();
   await expect(page.locator('#donePaid')).toBeVisible();
@@ -133,39 +143,24 @@ test('pay-first signup: confirm holds the address and shows the amount; no works
   await page.screenshot({ path: `${SHOTS}/confirm-paid.png` });
 
   // The workspace does not exist until billing:activate.
-  await page.goto(url(ws, '/login'));
-  await expect(page.getByRole('heading', { name: 'Workspace not found' })).toBeVisible();
+  expect(await tenantsNamed(business)).toEqual([]);
 });
 
-test('log in from ezitrd.com: workspace address -> that workspace /login; find my workspace', async ({
+test('log in from ezitrd.com: every Log in link goes to /login on the same address; /workspace too', async ({
   page,
 }) => {
-  await page.goto(`${APEX}/workspace`);
-  await page.getByLabel('Workspace address').fill(`${tenant(0).subdomain}.localhost:${WEB_PORT}`);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL(url(tenant(0).subdomain, '/login'));
-
-  // Remembered on this device: the landing page's Log in goes straight there.
   await page.goto(`${APEX}/`);
-  await expect(page.locator('#loginWs')).toHaveText(tenant(0).subdomain);
+  await page.locator('#loginLink').click();
+  await expect(page).toHaveURL(`${APEX}/login`);
+  await expect(page.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
 
-  await page.goto(`${APEX}/workspace#find`);
-  await page.getByLabel('Email').fill(tenant(0).email);
-  await page.getByRole('button', { name: 'Email me my workspaces' }).click();
-  await expect(page.getByText('Check your email')).toBeVisible();
-  expect(await emailLink(tenant(0).email, `${tenant(0).subdomain}.localhost`)).toContain('/login');
-});
-
-test('tenant addresses keep the app: / goes to the app, /am is not there, /workspace goes to ezitrd.com', async ({
-  page,
-}) => {
-  await page.goto(url(tenant(0).subdomain, '/'));
-  await expect(page).toHaveURL(/\/login|\/dashboard/);
-  // Through the browser: Node's own request client cannot resolve *.localhost, Chromium can.
-  const am = await page.goto(url(tenant(0).subdomain, '/am'));
-  expect(am!.status()).toBe(404);
-  await page.goto(url('nobody-here', '/workspace'));
-  await expect(page).toHaveURL(`${APEX}/workspace`);
+  // Old links and bookmarks of the address page land on sign-in.
+  await page.goto(`${APEX}/workspace`);
+  await expect(page).toHaveURL(`${APEX}/login`);
+  // The landing page stays at / (no business is chosen by the address).
+  const res = await page.goto(`${APEX}/`);
+  expect(res!.status()).toBe(200);
+  await expect(page).toHaveTitle(/EziTrd/);
 });
 
 test('phone width (390 px): no sideways scrolling, menu opens', async ({ browser }) => {

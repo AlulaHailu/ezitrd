@@ -2,11 +2,11 @@
 // nothing), customers with groups and a group price on an item, vendors (deactivate / show inactive).
 // Runs on the second tenant so it does not depend on catalog.e2e.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { acceptDialogs, signIn, tenant, url } from './support/helpers';
+import { acceptDialogs, signIn, url } from './support/helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-const go = (page: Page, path: string) => page.goto(url(tenant(1).subdomain, path));
+const go = (page: Page, path: string) => page.goto(url(path));
 const notice = (page: Page) => page.getByRole('status');
 const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 

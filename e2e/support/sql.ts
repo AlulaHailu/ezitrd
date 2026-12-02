@@ -26,3 +26,10 @@ export async function closeSql(): Promise<void> {
   await db?.destroy();
   db = null;
 }
+
+/** D-152: the internal workspace codes of the businesses with this exact name (signup creates them). */
+export async function tenantsNamed(companyName: string): Promise<string[]> {
+  const { rows } = await sql<{ subdomain: string }>`
+    SELECT subdomain FROM tenant WHERE company_name = ${companyName} ORDER BY subdomain`.execute(conn());
+  return rows.map((r) => r.subdomain);
+}

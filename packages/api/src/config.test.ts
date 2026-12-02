@@ -7,8 +7,7 @@ const prod = (o: Record<string, string | undefined> = {}) =>
   loadConfig({
     NODE_ENV: 'production',
     JWT_SECRET: 'test-only-secret-that-is-long-enough-1234567890-abcdefgh',
-    BASE_DOMAIN: 'ezitrd.com',
-    PUBLIC_WEB_URL_TEMPLATE: 'https://{subdomain}.ezitrd.com',
+    PUBLIC_WEB_URL: 'https://ezitrd.com',
     MAIL_TRANSPORT: 'smtp',
     SMTP_HOST: 'smtp.example.net',
     SMTP_PORT: '587',
@@ -28,12 +27,9 @@ describe('production settings check', () => {
   });
 
   it.each([
-    ['BASE_DOMAIN', { BASE_DOMAIN: 'localhost' }, /BASE_DOMAIN/],
-    ['BASE_DOMAIN unset', { BASE_DOMAIN: undefined }, /BASE_DOMAIN/],
-    ['links over http', { PUBLIC_WEB_URL_TEMPLATE: 'http://{subdomain}.ezitrd.com' }, /PUBLIC_WEB_URL_TEMPLATE/],
-    ['links unset', { PUBLIC_WEB_URL_TEMPLATE: undefined }, /PUBLIC_WEB_URL_TEMPLATE/],
-    ['links without subdomain', { PUBLIC_WEB_URL_TEMPLATE: 'https://ezitrd.com' }, /\{subdomain\}/],
-    ['links on another domain', { PUBLIC_WEB_URL_TEMPLATE: 'https://{subdomain}.other.com' }, /BASE_DOMAIN/],
+    ['address on localhost', { PUBLIC_WEB_URL: 'https://localhost:3000' }, /PUBLIC_WEB_URL must be the real address/],
+    ['address unset', { PUBLIC_WEB_URL: undefined }, /PUBLIC_WEB_URL/],
+    ['links over http', { PUBLIC_WEB_URL: 'http://ezitrd.com' }, /https:\/\//],
     ['console mail', { MAIL_TRANSPORT: 'console' }, /MAIL_TRANSPORT/],
     ['mail transport unset', { MAIL_TRANSPORT: undefined }, /MAIL_TRANSPORT/],
     ['SMTP host unset', { SMTP_HOST: undefined }, /SMTP_HOST/],
@@ -46,20 +42,19 @@ describe('production settings check', () => {
   });
 
   it('lists every problem at once', () => {
-    expect(() => prod({ BASE_DOMAIN: 'localhost', MAIL_TRANSPORT: 'console' })).toThrow(
-      /BASE_DOMAIN[\s\S]*MAIL_TRANSPORT/,
+    expect(() => prod({ PUBLIC_WEB_URL: undefined, MAIL_TRANSPORT: 'console' })).toThrow(
+      /PUBLIC_WEB_URL[\s\S]*MAIL_TRANSPORT/,
     );
   });
 
   it('allows local settings for a production build on this PC when asked (browser tests, load check)', () => {
     const c = prod({
       ALLOW_LOCAL_SETTINGS: 'true',
-      BASE_DOMAIN: 'localhost',
-      PUBLIC_WEB_URL_TEMPLATE: 'http://{subdomain}.localhost:3100',
+      PUBLIC_WEB_URL: 'http://localhost:3100/',
       MAIL_TRANSPORT: 'console',
       SMTP_USER: undefined,
     });
-    expect(c.baseDomain).toBe('localhost');
+    expect(c.publicWebUrl).toBe('http://localhost:3100'); // trailing slash dropped
   });
 
   it('refuses ALLOW_LOCAL_SETTINGS on a real domain (it must never switch the check off on the server)', () => {
@@ -71,7 +66,6 @@ describe('production settings check', () => {
       loadConfig({
         NODE_ENV: 'development',
         JWT_SECRET: 'test-only-secret-that-is-long-enough-1234567890',
-        BASE_DOMAIN: 'localhost',
         MAIL_TRANSPORT: 'console',
       }),
     ).not.toThrow();

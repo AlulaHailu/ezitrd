@@ -3,12 +3,12 @@
 // lowers the count; the three reports open; Settings -> Reminders turns the reminder off (gone at once) and on
 // again; tenant B never sees it.
 import { expect, test, type Page } from '@playwright/test';
-import { signIn, tenant, url } from './support/helpers';
+import { signIn, url } from './support/helpers';
 import { runJobs } from './support/jobs';
 
 test.describe.configure({ mode: 'serial' });
 
-const go = (p: Page, path: string, i: 0 | 1 = 0) => p.goto(url(tenant(i).subdomain, path));
+const go = (p: Page, path: string) => p.goto(url(path));
 const REMINDER = 'Out of stock: P5 Desk lamp (Main store)';
 
 let page: Page;
@@ -108,10 +108,10 @@ test('Settings -> Reminders: off clears the reminder at once; on brings it back'
 test('tenant B never sees tenant A reminders', async ({ browser }) => {
   const b = await browser.newPage();
   await signIn(b, 1);
-  await b.goto(url(tenant(1).subdomain, '/notifications'));
+  await b.goto(url('/notifications'));
   await expect(b.getByRole('heading', { name: 'Reminders' })).toBeVisible();
   await expect(b.getByText('P5 Desk lamp')).toHaveCount(0);
-  await b.goto(url(tenant(1).subdomain, '/dashboard'));
+  await b.goto(url('/dashboard'));
   await expect(b.getByRole('heading', { name: /^Stock alerts/ })).toBeVisible();
   await expect(b.getByText('P5 Desk lamp')).toHaveCount(0);
   await b.close();

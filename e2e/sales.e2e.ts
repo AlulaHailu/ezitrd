@@ -4,11 +4,11 @@
 // Settings -> Sales, and tenant B refused a tenant A sale URL.
 // Prices: P4-TAB 1,000.00 (default price, no group). Credit sale 3 x 1,000 = 3,000 > limit 1,000.
 import { expect, test, type Page } from '@playwright/test';
-import { acceptDialogs, signIn, tenant, url } from './support/helpers';
+import { acceptDialogs, signIn, url } from './support/helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-const go = (p: Page, path: string, i: 0 | 1 = 0) => p.goto(url(tenant(i).subdomain, path));
+const go = (p: Page, path: string) => p.goto(url(path));
 const notice = (p: Page) => p.getByRole('status');
 const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 const UUID_URL = /\/[0-9a-f-]{36}$/;
@@ -172,7 +172,7 @@ test('Settings -> Sales: credit-limit mode', async () => {
 test('tenant B cannot open a tenant A sale', async ({ browser }) => {
   const b = await browser.newPage();
   await signIn(b, 1);
-  await go(b, creditSalePath, 1);
+  await go(b, creditSalePath);
   await expect(b.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
   await expect(b.getByText('Abebe Traders')).toHaveCount(0);
   await b.close();

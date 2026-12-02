@@ -27,48 +27,109 @@ beforeAll(async () => {
 });
 afterAll(async () => env?.close());
 
-const loginAs = (host: string, email: string, password: string, ip?: string) =>
+/** Sign-in as after "choose a business" (D-152): `t` names the business, null sends no choice. */
+const loginAs = (t: TestTenant | null, email: string, password: string, ip?: string) =>
   call(env.app, {
     method: 'POST',
     url: '/api/auth/login',
-    host,
-    body: { email, password },
+    body: { email, password, ...(t ? { workspaceId: t.id } : {}) },
     ...(ip ? { ip } : {}),
   });
 
+/** The token in the newest email to `to` whose subject names this business. */
+function mailFor(to: string, t: TestTenant) {
+  const m = [...env.mailer.sent]
+    .reverse()
+    .find((x) => x.to === to && x.subject.includes(`${t.subdomain} PLC`));
+  if (!m) throw new Error(`no mail to ${to} for ${t.subdomain}`);
+  return /token=([A-Za-z0-9_-]+)/.exec(m.text)![1]!;
+}
+
 describe('login', () => {
-  it('the same email signs in separately on each tenant host', async () => {
-    const r1 = await loginAs(t1.host, 'same@example.com', PASSWORD);
-    const r2 = await loginAs(t2.host, 'same@example.com', PASSWORD);
+  it('the same email + password in two businesses: the person chooses, then signs in to that one (D-152)', async () => {
+    const ask = await loginAs(null, 'same@example.com', PASSWORD);
+    expect(ask.statusCode).toBe(200);
+    expect(ask.json().accessToken).toBeUndefined();
+    expect(refreshCookie(ask)).toBeUndefined(); // not signed in yet
+    const names = [`${t1.subdomain} PLC`, `${t2.subdomain} PLC`].sort((a, b) => a.localeCompare(b));
+    expect(ask.json().chooseWorkspace.map((w: { name: string }) => w.name)).toEqual(names);
+    expect(
+      ask
+        .json()
+        .chooseWorkspace.map((w: { id: string }) => w.id)
+        .sort(),
+    ).toEqual([t1.id, t2.id].sort());
+
+    const r1 = await loginAs(t1, 'same@example.com', PASSWORD);
+    const r2 = await loginAs(t2, 'same@example.com', PASSWORD);
     expect(r1.statusCode).toBe(200);
     expect(r2.statusCode).toBe(200);
     expect(r1.json().user.id).not.toBe(r2.json().user.id);
-    const me = await call(env.app, { url: '/api/me', host: t1.host, token: r1.json().accessToken });
+    expect(r1.json().workspace).toEqual({ id: t1.id, name: `${t1.subdomain} PLC` });
+    const me = await call(env.app, { url: '/api/me', token: r1.json().accessToken });
     expect(me.json().tenant.subdomain).toBe(t1.subdomain);
   });
 
+  it('nothing is shown before the password is right; a choice is checked again', async () => {
+    const wrong = await loginAs(null, 'same@example.com', 'wrong-password');
+    expect(wrong.statusCode).toBe(401);
+    expect(wrong.body).not.toContain(t1.subdomain);
+    // Choosing a business does not skip the password, and a business without this email is no way in.
+    expect((await loginAs(t1, 'same@example.com', 'wrong-password')).statusCode).toBe(401);
+    const other = await newTenant(env, { adminEmail: 'someone-else@example.com' });
+    expect((await loginAs(other, 'same@example.com', PASSWORD)).statusCode).toBe(401);
+  });
+
+  it('a password right in one business signs in there and is no failure in the other', async () => {
+    const email = 'twin-login@example.com';
+    const a = await addUser(env, t1, 'sales', email);
+    const b = await addUser(env, t2, 'sales', email);
+    const changed = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/change-password',
+      token: b.token,
+      body: { currentPassword: PASSWORD, newPassword: 'the other password' },
+    });
+    expect(changed.statusCode).toBe(200);
+    const r = await loginAs(null, email, PASSWORD); // no choice needed: only t1 matches
+    expect(r.statusCode).toBe(200);
+    expect(r.json().user.id).toBe(a.userId);
+    const row = await env.platform
+      .selectFrom('app_user')
+      .select(['failed_attempts'])
+      .where('id', '=', b.userId)
+      .executeTakeFirstOrThrow();
+    expect(row.failed_attempts).toBe(0);
+  });
+
   it('wrong password and unknown email get the identical generic answer', async () => {
-    const bad = await loginAs(t1.host, 'same@example.com', 'wrong-password');
-    const unknown = await loginAs(t1.host, 'nobody@example.com', 'wrong-password');
+    const bad = await loginAs(t1, 'same@example.com', 'wrong-password');
+    const unknown = await loginAs(t1, 'nobody@example.com', 'wrong-password');
     expect(bad.statusCode).toBe(401);
     expect(unknown.statusCode).toBe(401);
     expect(bad.body).toBe(unknown.body);
   });
 
   it('records failed logins in the audit log without the password', async () => {
-    await loginAs(t1.host, 'nobody2@example.com', 'secret-attempt-123');
-    const rows = await sql<{ after_data: Record<string, unknown> }>`
-      SELECT after_data FROM audit_log WHERE tenant_id = ${t1.id} AND action = 'auth.login_fail'
-      AND after_data->>'email' = 'nobody2@example.com'`.execute(env.platform);
-    expect(rows.rows).toHaveLength(1);
-    expect(JSON.stringify(rows.rows[0])).not.toContain('secret-attempt-123');
+    // Wrong everywhere: one audit row in each business that has this email (an unknown email has no business).
+    const email = 'audit-twin@example.com';
+    await addUser(env, t1, 'viewer', email);
+    await addUser(env, t2, 'viewer', email);
+    await loginAs(null, email, 'secret-attempt-123');
+    for (const t of [t1, t2]) {
+      const rows = await sql<{ after_data: Record<string, unknown> }>`
+        SELECT after_data FROM audit_log WHERE tenant_id = ${t.id} AND action = 'auth.login_fail'
+        AND after_data->>'email' = ${email}`.execute(env.platform);
+      expect(rows.rows).toHaveLength(1);
+      expect(rows.rows[0]!.after_data.reason).toBe('bad_password');
+      expect(JSON.stringify(rows.rows[0])).not.toContain('secret-attempt-123');
+    }
   });
 
   it('locks the account after 5 failures, then refuses even the right password', async () => {
     const u = await addUser(env, t1, 'sales');
-    for (let i = 0; i < 5; i++)
-      expect((await loginAs(t1.host, u.email, 'nope-nope-nope')).statusCode).toBe(401);
-    const right = await loginAs(t1.host, u.email, PASSWORD);
+    for (let i = 0; i < 5; i++) expect((await loginAs(t1, u.email, 'nope-nope-nope')).statusCode).toBe(401);
+    const right = await loginAs(t1, u.email, PASSWORD);
     expect(right.statusCode).toBe(401);
     const row = await env.platform
       .selectFrom('app_user')
@@ -86,8 +147,7 @@ describe('login', () => {
   it('rate-limits login per IP', async () => {
     const ip = '10.99.99.99';
     const codes = [];
-    for (let i = 0; i < 11; i++)
-      codes.push((await loginAs(t1.host, 'nobody@example.com', 'x', ip)).statusCode);
+    for (let i = 0; i < 11; i++) codes.push((await loginAs(t1, 'nobody@example.com', 'x', ip)).statusCode);
     expect(codes.slice(0, 10).every((c) => c === 401)).toBe(true);
     expect(codes[10]).toBe(429);
   });
@@ -96,7 +156,9 @@ describe('login', () => {
     const ip = '10.99.99.98';
     const codes: number[] = [];
     for (let i = 0; i < 301; i++)
-      codes.push((await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, ip })).statusCode);
+      codes.push(
+        (await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, ip })).statusCode,
+      );
     expect(codes.slice(0, 300).every((c) => c === 401)).toBe(true); // no cookie: refused, but not throttled
     expect(codes[300]).toBe(429);
   });
@@ -112,7 +174,7 @@ describe('login', () => {
       token: t1.admin.token,
       body: { email: 'pending@example.com', fullName: 'Pending', roleId: viewer.id },
     });
-    expect((await loginAs(t1.host, 'pending@example.com', '!invite-pending')).statusCode).toBe(401);
+    expect((await loginAs(t1, 'pending@example.com', '!invite-pending')).statusCode).toBe(401);
   });
 });
 
@@ -151,7 +213,8 @@ describe('refresh tokens', () => {
 
   it('two tabs refreshing with the same cookie at once both stay signed in (D-131)', async () => {
     const s = await login(env, t1.host, 'same@example.com');
-    const send = () => call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    const send = () =>
+      call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
     const [a, b] = await Promise.all([send(), send()]);
     expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
     // Exactly one of them rotated the cookie; the other only got an access token.
@@ -160,32 +223,60 @@ describe('refresh tokens', () => {
     expect(JSON.parse(a.body).accessToken).toBeTruthy();
     expect(JSON.parse(b.body).accessToken).toBeTruthy();
     // The rotated cookie still works: nothing was revoked.
-    const next = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: cookies[0] });
+    const next = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/refresh',
+      host: t1.host,
+      cookie: cookies[0],
+    });
     expect(next.statusCode).toBe(200);
   });
 
   it('a rotated cookie within the grace window gives an access token but no new cookie (D-131)', async () => {
     const s = await login(env, t1.host, 'same@example.com');
-    const r1 = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    const r1 = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/refresh',
+      host: t1.host,
+      cookie: s.cookie,
+    });
     const c2 = refreshCookie(r1)!;
-    const late = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    const late = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/refresh',
+      host: t1.host,
+      cookie: s.cookie,
+    });
     expect(late.statusCode).toBe(200);
     expect(refreshCookie(late)).toBeUndefined();
     expect(late.cookies.find((x) => x.name === 'ezitrd_rt')).toBeUndefined(); // not cleared either
-    expect((await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: c2 })).statusCode).toBe(200);
+    expect(
+      (await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: c2 }))
+        .statusCode,
+    ).toBe(200);
   });
 
   it('a rotated cookie gets no grace after sign-out (D-131)', async () => {
     const s = await login(env, t1.host, 'same@example.com');
-    const r1 = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    const r1 = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/refresh',
+      host: t1.host,
+      cookie: s.cookie,
+    });
     const c2 = refreshCookie(r1)!;
     const out = await call(env.app, { method: 'POST', url: '/api/auth/logout', host: t1.host, cookie: c2 });
     expect(out.statusCode).toBeLessThan(300);
-    const old = await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: s.cookie });
+    const old = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/refresh',
+      host: t1.host,
+      cookie: s.cookie,
+    });
     expect(old.statusCode).toBe(401);
   });
 
-  it('a refresh cookie from tenant 1 does nothing on tenant 2', async () => {
+  it('the refresh cookie alone names the business; the host chooses nothing (D-152)', async () => {
     const s = await login(env, t1.host, 'same@example.com');
     const r = await call(env.app, {
       method: 'POST',
@@ -193,11 +284,20 @@ describe('refresh tokens', () => {
       host: t2.host,
       cookie: s.cookie,
     });
-    expect(r.statusCode).toBe(401);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().workspace.id).toBe(t1.id);
+    expect(r.json().user.id).toBe(s.userId);
+    const unknown = await call(env.app, {
+      method: 'POST',
+      url: '/api/auth/refresh',
+      cookie: 'ezitrd_rt=not-a-real-refresh-token-at-all-000000',
+    });
+    expect(unknown.statusCode).toBe(401);
+    expect(unknown.cookies.find((c) => c.name === 'ezitrd_rt')?.value).toBe(''); // cleared
   });
 
   it('the cookie is httpOnly, SameSite=Lax, scoped to /api/auth, and host-only (no Domain)', async () => {
-    const res = await loginAs(t1.host, 'same@example.com', PASSWORD);
+    const res = await loginAs(t1, 'same@example.com', PASSWORD);
     const c = res.cookies.find((x) => x.name === 'ezitrd_rt')!;
     expect(c.httpOnly).toBe(true);
     expect(c.sameSite).toBe('Lax');
@@ -219,24 +319,31 @@ describe('refresh tokens', () => {
 });
 
 describe('password reset', () => {
-  it('answers the same for unknown emails and sends nothing', async () => {
+  it('answers the same for unknown emails and sends nothing; a known one gets one email per business', async () => {
+    const email = 'forgot-twin@example.com';
+    await addUser(env, t1, 'viewer', email);
+    await addUser(env, t2, 'viewer', email);
     const before = env.mailer.sent.length;
     const r = await call(env.app, {
       method: 'POST',
       url: '/api/auth/forgot-password',
-      host: t1.host,
       body: { email: 'ghost@example.com' },
     });
+    expect(env.mailer.sent.length).toBe(before);
     const known = await call(env.app, {
       method: 'POST',
       url: '/api/auth/forgot-password',
-      host: t2.host,
-      body: { email: 'same@example.com' },
+      body: { email },
     });
     expect(r.statusCode).toBe(202);
     expect(known.statusCode).toBe(202);
     expect(r.body).toBe(known.body);
-    expect(env.mailer.sent.length).toBe(before + 1); // only the known one
+    const sent = env.mailer.sent.slice(before);
+    expect(sent).toHaveLength(2);
+    expect(sent.map((m) => m.subject).sort()).toEqual(
+      [`Reset your ${t1.subdomain} PLC password`, `Reset your ${t2.subdomain} PLC password`].sort(),
+    );
+    for (const m of sent) expect(m.text).toMatch(/^Hello .*http:\/\/ezitrd\.test\/reset-password\?token=/s);
   });
 
   it('reset works once, signs out old sessions and old access tokens', async () => {
@@ -261,7 +368,7 @@ describe('password reset', () => {
       (await call(env.app, { method: 'POST', url: '/api/auth/refresh', host: t1.host, cookie: u.cookie }))
         .statusCode,
     ).toBe(401);
-    expect((await loginAs(t1.host, u.email, 'brand new password')).statusCode).toBe(200);
+    expect((await loginAs(t1, u.email, 'brand new password')).statusCode).toBe(200);
 
     const again = await call(env.app, {
       method: 'POST',
@@ -293,21 +400,23 @@ describe('password reset', () => {
     expect(r.statusCode).toBe(400);
   });
 
-  it('a reset token from tenant 1 does not work on tenant 2', async () => {
-    await call(env.app, {
-      method: 'POST',
-      url: '/api/auth/forgot-password',
-      host: t1.host,
-      body: { email: 'same@example.com' },
-    });
-    const token = tokenFromMail(env.mailer, 'same@example.com');
+  it('a reset link changes the password only in its own business, whatever the host (D-152)', async () => {
+    const email = 'reset-twin@example.com';
+    const a = await addUser(env, t1, 'viewer', email);
+    const b = await addUser(env, t2, 'viewer', email);
+    await call(env.app, { method: 'POST', url: '/api/auth/forgot-password', body: { email } });
     const r = await call(env.app, {
       method: 'POST',
       url: '/api/auth/reset-password',
       host: t2.host,
-      body: { token, password: 'brand new password' },
+      body: { token: mailFor(email, t1), password: 'brand new password' },
     });
-    expect(r.statusCode).toBe(400);
+    expect(r.statusCode).toBe(200);
+    expect((await call(env.app, { url: '/api/me', token: a.token })).statusCode).toBe(401); // t1 signed out
+    expect((await call(env.app, { url: '/api/me', token: b.token })).statusCode).toBe(200); // t2 untouched
+    const signIn = await loginAs(null, email, 'brand new password');
+    expect(signIn.json().user.id).toBe(a.userId); // only t1 has the new password
+    expect((await loginAs(null, email, PASSWORD)).json().user.id).toBe(b.userId);
   });
 
   it('change-password requires the current password and rotates tokens', async () => {

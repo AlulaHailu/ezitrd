@@ -22,7 +22,7 @@ test('language switch: sign-in page -> account -> back to English', async ({ bro
   const t = tenant(1);
   const html = page.locator('html');
 
-  await page.goto(url(t.subdomain, '/login'));
+  await page.goto(url('/login'));
   await page.waitForLoadState('networkidle');
   const switcher = page.getByRole('group', { name: 'Language' });
   await expect(switcher.getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'true');
@@ -36,7 +36,7 @@ test('language switch: sign-in page -> account -> back to English', async ({ bro
     page.getByRole('heading', { name: text('am', 'login.list.signInToYourWorkspace') }),
   ).toBeVisible();
 
-  await signInAs(page, t.subdomain, t.email, t.password, 'am');
+  await signInAs(page, t.email, t.password, 'am', t.name);
   const header = page.getByRole('group', { name: 'ቋንቋ' });
   await expect(header.getByRole('button', { name: 'አማ' })).toHaveAttribute('aria-pressed', 'true');
   await expect(html).toHaveAttribute('lang', 'am');
@@ -56,7 +56,7 @@ test('language switch: sign-in page -> account -> back to English', async ({ bro
     await expect(menu.getByRole('link', { name: text('en', key), exact: true })).toHaveCount(0);
   }
   for (const path of SCREENS) {
-    await page.goto(url(t.subdomain, path));
+    await page.goto(url(path));
     await page.waitForLoadState('networkidle');
     await expect(page.locator('h1').first()).toContainText(/[ሀ-᎟]/);
     await page.screenshot({

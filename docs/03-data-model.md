@@ -50,7 +50,7 @@ erDiagram
 
 ## Tables by module
 
-**Platform (no tenant_id; app role has no or read-only access)**: `plan`, `platform_admin`, `reserved_subdomain`, `signup_attempt`, `pending_signup`, `platform_tax_default` (D-126, read-only for the app).
+**Platform (no tenant_id; app role has no or read-only access)**: `plan`, `platform_admin`, `reserved_subdomain` (D-152: workspace codes signup never uses; `tenant.subdomain` is now only an internal workspace code), `signup_attempt`, `pending_signup`, `platform_tax_default` (D-126, read-only for the app).
 
 **Tenancy & access**: `tenant` (branding, status, trial, tax toggle, credit/backdating settings), `tenant_setting`, `subscription`, `subscription_payment`, `role`, `role_permission`, `app_user`, `user_session`, `store`, `user_store_access`, `audit_log` (append-only), `reminder_rule`, `notification`, `document_sequence`.
 

@@ -9,41 +9,60 @@ export function state(): E2eState {
   return JSON.parse(readFileSync(join(import.meta.dirname, '..', '.state.json'), 'utf8')) as E2eState;
 }
 
-/** Tenant 0 = e2e-alpha, tenant 1 = e2e-beta. */
+/** Tenant 0 = e2e-alpha (Alpha Trading PLC), tenant 1 = e2e-beta (Beta Wholesale PLC). Both Admins share one email. */
 export function tenant(i: 0 | 1) {
   return state().tenants[i]!;
 }
 
-export const url = (subdomain: string, path: string) => `http://${subdomain}.localhost:${WEB_PORT}${path}`;
+/** D-152: one address for every business; the signed-in session decides which business a page shows. */
+export const url = (path: string) => `http://localhost:${WEB_PORT}${path}`;
 
 export async function signIn(page: Page, i: 0 | 1 = 0) {
   const t = tenant(i);
-  await signInAs(page, t.subdomain, t.email, t.password);
+  await signInAs(page, t.email, t.password, 'en', t.name);
 }
 
-/** `lang`: the language the sign-in page shows (the ezitrd_lang cookie of this browser context). */
+/**
+ * Sign in on /login. `lang`: the language the sign-in page shows (the ezitrd_lang cookie of this browser
+ * context). `workspace`: the business to pick when this email + password open several (D-152).
+ */
 export async function signInAs(
   page: Page,
-  subdomain: string,
   email: string,
   password: string,
   lang: Language = 'en',
+  workspace?: string,
 ) {
-  await page.goto(url(subdomain, '/login'));
+  await page.goto(url('/login'));
   // Typing before React has taken over the page can be lost; wait until the page has settled.
   await page.waitForLoadState('networkidle');
   await page.getByLabel(text(lang, 'common.email')).fill(email);
   await page.getByLabel(text(lang, 'login.list.password')).fill(password);
-  await page.getByRole('button', { name: text(lang, 'login.list.signIn'), exact: true }).click();
-  // The whole suite signs in more than 10 times a minute, the real login limit (per IP). Wait it out once
-  // instead of weakening the limit for tests.
+  const signInButton = page.getByRole('button', { name: text(lang, 'login.list.signIn'), exact: true });
   const limited = page.getByText('Too many attempts. Wait a moment and try again.');
   const signedIn = page.getByRole('button', { name: text(lang, 'layout.signOut') });
-  await expect(signedIn.or(limited)).toBeVisible();
-  if (await limited.isVisible()) {
+  const choose = page.getByRole('heading', { name: text(lang, 'login.list.chooseWorkspace') });
+  // The whole suite signs in more than 10 times a minute, the real login limit (per IP). Wait it out once
+  // instead of weakening the limit for tests, then press the same button again.
+  const waitOutLimit = async (retry: () => Promise<void>) => {
+    if (!(await limited.isVisible())) return;
     test.info().setTimeout(test.info().timeout + 75_000);
     await page.waitForTimeout(61_000);
-    await page.getByRole('button', { name: text(lang, 'login.list.signIn'), exact: true }).click();
+    await retry();
+  };
+
+  await signInButton.click();
+  await expect(signedIn.or(limited).or(choose)).toBeVisible();
+  await waitOutLimit(async () => {
+    await signInButton.click();
+    await expect(signedIn.or(choose)).toBeVisible();
+  });
+  if (await choose.isVisible()) {
+    if (!workspace) throw new Error(`${email} opens several businesses: say which one`);
+    const pick = page.getByRole('button', { name: workspace, exact: true });
+    await pick.click();
+    await expect(signedIn.or(limited)).toBeVisible();
+    await waitOutLimit(() => pick.click());
   }
   await expect(signedIn).toBeVisible();
 }

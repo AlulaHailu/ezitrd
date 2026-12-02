@@ -5,7 +5,8 @@ beta users (B9).** Menu names below are what you see on the left of the screen; 
 
 ## 1. Sign in
 - You get an email "You're invited to <your company> on EziTrd". Open the link within 3 days, choose a password (at least 10 characters), sign in.
-- Your address is `https://<your-name>.ezitrd.com`. Bookmark it.
+- Everyone signs in at `https://ezitrd.com/login` with their email and password. Bookmark it.
+- If your email works for more than one business (for example you keep the books for two companies), EziTrd asks "Choose a workspace" after the password: pick the business. One browser shows one business at a time; to switch, sign out and sign in again.
 - After 15 minutes without using the screen you are signed out (a warning appears 1 minute before). This protects the
   shop computer. Your work that was saved stays saved.
 
@@ -90,7 +91,7 @@ Cost, margin and stock value appear only for roles allowed to see costs.
 ## 7. Problems and questions
 During the beta, report anything that looks wrong, is slow or is confusing:
 - **Email:** support address to be set up (B4) · **Phone/Telegram:** the owner's number (to fill in).
-- Say: your business address (`<name>.ezitrd.com`), what you clicked, what you expected, what happened, and a photo
+- Say: your business name, what you clicked, what you expected, what happened, and a photo
   of the screen if you can. Never send your password.
 
 Your data stays yours: **Settings → Your data → Download all data** gives you everything (items, stock, purchases,
