@@ -6,3 +6,7 @@ allowBuilds:
   esbuild: true
 saveExact: true
 engineStrict: true
+overrides:
+  # pnpm audit (critical, 2026-12): cross-spawn 7.0.x command injection on Windows; only via eslint (dev tool).
+  # 7.1.x is the patched line, same API. Remove when eslint depends on >= 7.1.0 itself.
+  cross-spawn: ^7.1.2
