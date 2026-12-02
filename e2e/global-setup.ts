@@ -24,6 +24,8 @@ export interface E2eState {
 export const ADMIN_ENV = {
   PLATFORM_JWT_SECRET: 'e2e-only-console-secret-0123456789-abcdefghij',
   PLATFORM_TOTP_KEY: 'e2e-only-console-totp-key-0123456789-abcdefgh',
+  // The suite signs in to the console more than 10 times in 15 minutes (the real limit).
+  ADMIN_LOGIN_LIMIT: '100',
 };
 
 const run = (cmd: string, env: Record<string, string> = {}) =>

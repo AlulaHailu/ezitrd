@@ -97,9 +97,11 @@ const BODY_LIMIT = 16 * 1024;
 const RECOVERY_CODES = 10;
 
 /** Per-IP limits (in memory, one process: as the business side). Attempts, not only failures. */
+// ADMIN_LOGIN_LIMIT (default 10 per 15 min) exists only so the browser tests can sign in many times; never set it live.
+const LOGIN_MAX = Number(process.env.ADMIN_LOGIN_LIMIT) || 10;
 const LIMITS: Record<string, { max: number; windowMs: number }> = {
-  'POST /api/admin/auth/login': { max: 10, windowMs: 15 * 60_000 },
-  'POST /api/admin/auth/verify': { max: 10, windowMs: 15 * 60_000 },
+  'POST /api/admin/auth/login': { max: LOGIN_MAX, windowMs: 15 * 60_000 },
+  'POST /api/admin/auth/verify': { max: LOGIN_MAX, windowMs: 15 * 60_000 },
   'POST /api/admin/auth/refresh': { max: 120, windowMs: 60_000 },
   'POST /api/admin/auth/setup/start': { max: 20, windowMs: 3_600_000 },
   'POST /api/admin/auth/setup/finish': { max: 20, windowMs: 3_600_000 },

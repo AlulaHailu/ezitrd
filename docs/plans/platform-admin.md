@@ -283,6 +283,13 @@ Memory: the console adds a few pages and queries; no new dependency except a sma
   sessions at once, never yourself and never the last active owner; the invite link is emailed and shown once to the
   owner (the mail may fail); plan limits stay out (Q4 open); the tax-default name is rebuilt from the rate ("VAT 15%").
   Not built: the VAT-registered banner on Overview, a recovery step for a lost authenticator, last job runs on System.
+- **Step 6 built (2026-12-02).** `e2e/admin.e2e.ts` now has 8 tests: the 8th takes a pay-first signup from the landing page,
+  confirms the email, records the payment in the console (business created, Active, payment row), the first Admin takes
+  the invite and signs in, then the owner sets it read-only and the business sees the banner (screenshot
+  `test-results/admin/business-sees-read-only.png`). The suite signs in to the console more than the real limit (10 per
+  15 min per IP), so a setting `ADMIN_LOGIN_LIMIT` (default 10) exists; only `e2e/global-setup.ts` sets it (100). **Never set
+  it live.** Deploy: set `PLATFORM_JWT_SECRET` + `PLATFORM_TOTP_KEY`, run `pnpm db:migrate` (0023-0026), then
+  `pnpm admin:create` (docs/ops/deploy.md). Next: step 7 (support access with the business's consent).
 
 ## 6. Owner's answers (2026-12-02)
 

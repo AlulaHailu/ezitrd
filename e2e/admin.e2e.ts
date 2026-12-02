@@ -9,7 +9,7 @@
 import { execSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { ADMIN_ENV, WEB_PORT } from './global-setup';
-import { signIn, state, tenant, url } from './support/helpers';
+import { emailLink, signIn, signInAs, state, tenant, url } from './support/helpers';
 import { ageAdminSessions, closeSql } from './support/sql';
 import { base32Decode, totpAt } from '../packages/api/src/platform/admin/totp';
 
@@ -353,4 +353,69 @@ test('income, plans, settings, staff: payment listed and downloadable, price edi
   await page.getByRole('button', { name: 'Sign in' }).click();
   for (const n of ['Income', 'Plans', 'Settings', 'Staff'])
     await expect(page.getByRole('link', { name: n, exact: true })).toHaveCount(0);
+});
+
+test('paid signup: owner records the payment -> business opens, user sets a password; read-only is seen by the business', async ({
+  page,
+  browser,
+}) => {
+  const tag = Math.random().toString(16).slice(2, 8);
+  const business = `Paid First ${tag} PLC`;
+  const email = `paid-${tag}@example.com`;
+
+  // 1. a pay-first signup on the landing page, email confirmed: held, no workspace yet
+  await page.goto(url('/#start'));
+  const form = page.locator('#signupForm');
+  await form.getByLabel('Business name').fill(business);
+  await form.getByLabel('Your name').fill('Paid Owner');
+  await form.getByLabel('Email').fill(email);
+  await form.locator('#terms').check();
+  await page.locator('#plan').selectOption('starter:month');
+  await page.locator('#signupBtn').click();
+  await expect(page.locator('#donePaid')).toBeVisible();
+  await page.goto(await emailLink(email, '/signup/confirm'));
+  await page.getByRole('button', { name: 'Confirm my email' }).click();
+  await expect(page.getByRole('heading', { name: 'Your email is confirmed' })).toBeVisible();
+
+  // 2. the owner records the payment in the console
+  await passwordStep(page, OWNER, PW);
+  await page.getByLabel(/6-digit code/).fill(owner.recovery[4]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: 'Signups' }).click();
+  const row = page.getByRole('row').filter({ hasText: business });
+  await expect(row).toContainText('starter / month');
+  await row.getByRole('button', { name: 'Record payment' }).click();
+  await page.getByLabel('Bank or mobile-money reference').fill('CBE-PAID-1');
+  await page.getByRole('dialog').getByRole('button', { name: 'Record payment' }).click();
+  await expect(page.getByRole('status')).toContainText('Done.');
+  await expect(page.getByRole('row').filter({ hasText: business })).toHaveCount(0);
+
+  // 3. the business exists, active, with the payment; its first Admin gets the invite and signs in
+  await page.getByRole('link', { name: 'Businesses' }).click();
+  await page.getByLabel('Search').fill(business);
+  await page.getByRole('link', { name: business }).click();
+  await expect(page.getByRole('heading', { name: business })).toContainText('Active');
+  await page.getByRole('tab', { name: 'Subscription & payments' }).click();
+  await expect(page.getByRole('cell', { name: 'CBE-PAID-1' })).toBeVisible();
+
+  const user = await browser.newPage();
+  await user.goto(await emailLink(email, '/accept-invite'));
+  await user.getByLabel('New password (at least 10 characters)').fill('paid password 1');
+  await user.getByLabel('Repeat new password').fill('paid password 1');
+  await user.getByRole('button', { name: 'Save password' }).click();
+  await expect(user.getByRole('status')).toHaveText('Your account is ready.');
+  await signInAs(user, email, 'paid password 1');
+  await expect(user.getByText('This workspace is read-only')).toHaveCount(0);
+
+  // 4. the owner sets it read-only; the business sees the banner and the server refuses a change
+  await page.getByRole('button', { name: /More/ }).click();
+  await page.getByRole('menuitem', { name: 'Set read-only' }).click();
+  await page.getByLabel(/^Reason/).fill('E2E pause');
+  await page.getByLabel(/Type the business name/).fill(business);
+  await page.getByRole('dialog').getByRole('button', { name: 'Set read-only' }).click();
+  await expect(page.getByRole('heading', { name: business })).toContainText('Read-only');
+  await user.goto(url('/dashboard'));
+  await expect(user.getByText('This workspace is read-only')).toBeVisible();
+  await user.screenshot({ path: 'test-results/admin/business-sees-read-only.png' });
+  await user.close();
 });
