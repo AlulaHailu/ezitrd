@@ -53,6 +53,8 @@ const config: NextConfig = {
   turbopack: { root },
   async headers() {
     return [
+      // D-153: the platform admin console is never indexed (also set in its pages' metadata).
+      { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       {
         source: '/:path*',
         headers: [

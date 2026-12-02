@@ -47,6 +47,8 @@ export default tseslint.config(
   {
     // D-149 / D-151: screen text comes from t('key'), so it can be shown in Amharic (eslint-local/no-screen-text.js).
     files: ['apps/web/src/**/*.tsx'],
+    // D-153: the platform admin console is English only (docs/plans/platform-admin.md §2).
+    ignores: ['apps/web/src/app/admin/**', 'apps/web/src/lib/admin-*'],
     plugins: { ezitrd: { rules: { 'no-screen-text': noScreenText } } },
     rules: { 'ezitrd/no-screen-text': 'error' },
   },

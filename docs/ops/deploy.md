@@ -32,6 +32,7 @@ Put these in the host's secret settings (A) or `/srv/ezitrd/.env`, mode 600 (B).
 | `TRUSTED_PROXY_HOPS` | number of proxies in front that append to `X-Forwarded-For` (B: 1 for Caddy; A: ask Alet, D-129) |
 | `MAIL_TRANSPORT=smtp`, `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `MAIL_REPLY_TO` | sending service (`docs/ops/email.md`). With a user set, TLS is required before the password is sent (D-134). Port 465: add `SMTP_SECURE=true`. `MAIL_REPLY_TO=support@ezitrd.com` (D-148). |
 | `OPS_ALERT_EMAIL`, `OPS_DB_LIMIT_MB`, `BACKUP_DIR` | monitoring (below) |
+| `PLATFORM_JWT_SECRET`, `PLATFORM_TOTP_KEY` | platform admin console at `/admin` (D-153): two different random secrets of 48+ characters (`openssl rand -base64 48`), neither equal to `JWT_SECRET`. Unset = console off. Keep `PLATFORM_TOTP_KEY` safe: lose it and every staff member sets up their authenticator again. Then `pnpm admin:create --email … --name … --role owner` and open the printed link. Run `pnpm db:migrate` first (0023, 0024). |
 | Object storage (5 GB, D-136) | bucket + access key for backup copies; used by the backup job's copy step (rclone), not by the app |
 | `PORT` | where Next.js listens (default 3000) |
 

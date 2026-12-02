@@ -1,4 +1,5 @@
 // API configuration from environment (.env in dev, real env in CI/production). Validated once at startup.
+import { createHash } from 'node:crypto';
 import { loadEnv } from '@ezitrd/db';
 import { z } from 'zod';
 
@@ -43,6 +44,10 @@ const schema = z.object({
   /** D-145: a production build on this PC (browser tests, load check) may use localhost, http links and console
    *  mail. Refused on a real domain, so it can never switch the production check off on the server. */
   ALLOW_LOCAL_SETTINGS: z.enum(['true', 'false']).default('false'),
+  /** D-153: the platform admin console. Both unset = console off (every /api/admin/* answer is 404). Two different
+   *  secrets, never JWT_SECRET: one signs console tokens, the other encrypts the staff members' authenticator secrets. */
+  PLATFORM_JWT_SECRET: z.string().default(''),
+  PLATFORM_TOTP_KEY: z.string().default(''),
   /** D-149: offer Amharic on the screens. Off until a native speaker has reviewed the Amharic texts (Q22). */
   AMHARIC_UI: z.enum(['on', 'off']).default('on'), // owner reviews the Amharic himself (Q22, 2026-12-01)
 });
@@ -111,6 +116,8 @@ export type Config = {
   inviteTokenTtlHours: number;
   /** D-149: Amharic may be chosen (AMHARIC_UI=on). */
   amharicUi: boolean;
+  /** D-153: the platform admin console; null = off. */
+  platformAdmin: { jwtSecret: Uint8Array; totpKey: Buffer } | null;
 };
 
 export function loadConfig(overrides: Record<string, string | undefined> = {}): Config {
@@ -124,6 +131,7 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
       );
     }
   }
+  const platformAdmin = platformAdminConfig(e);
   return {
     env: e.NODE_ENV,
     database: e.PG_DATABASE,
@@ -154,7 +162,23 @@ export function loadConfig(overrides: Record<string, string | undefined> = {}): 
     resetTokenTtlMin: 30, // docs/05 §2
     inviteTokenTtlHours: 72, // PROPOSED
     amharicUi: e.AMHARIC_UI === 'on',
+    platformAdmin,
   };
+}
+
+/** D-153: both secrets or neither. Refuses short ones and a console secret equal to the business one (a business
+ *  token must never verify as a console token, and the other way round). */
+function platformAdminConfig(e: Env): Config['platformAdmin'] {
+  const jwt = e.PLATFORM_JWT_SECRET;
+  const key = e.PLATFORM_TOTP_KEY;
+  if (!jwt && !key) return null;
+  const p: string[] = [];
+  if (jwt.length < 32) p.push('PLATFORM_JWT_SECRET must be at least 32 characters');
+  if (key.length < 32) p.push('PLATFORM_TOTP_KEY must be at least 32 characters');
+  if (jwt === e.JWT_SECRET) p.push('PLATFORM_JWT_SECRET must differ from JWT_SECRET');
+  if (jwt && jwt === key) p.push('PLATFORM_JWT_SECRET and PLATFORM_TOTP_KEY must differ');
+  if (p.length > 0) throw new Error('Platform admin console settings are wrong:\n- ' + p.join('\n- '));
+  return { jwtSecret: new TextEncoder().encode(jwt), totpKey: createHash('sha256').update(key).digest() };
 }
 
 /** A link into the system for emails (D-152: one address for every business), e.g. https://ezitrd.com/login. */

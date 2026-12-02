@@ -20,6 +20,12 @@ export interface E2eState {
   tenants: { subdomain: string; name: string; email: string; password: string }[];
 }
 
+/** D-153: the console's two secrets for the test server (and for `pnpm admin:create` in e2e/admin.e2e.ts). */
+export const ADMIN_ENV = {
+  PLATFORM_JWT_SECRET: 'e2e-only-console-secret-0123456789-abcdefghij',
+  PLATFORM_TOTP_KEY: 'e2e-only-console-totp-key-0123456789-abcdefgh',
+};
+
 const run = (cmd: string, env: Record<string, string> = {}) =>
   execSync(cmd, {
     cwd: root,
@@ -92,6 +98,7 @@ export default async function globalSetup() {
         PUBLIC_WEB_URL: `http://localhost:${WEB_PORT}`, // D-152: one address for every business
         ALLOW_LOCAL_SETTINGS: 'true', // production build on localhost: http links, console mail (D-145)
         AMHARIC_UI: 'on', // D-149: the language switch is tested (e2e/language.e2e.ts); users start in English
+        ...ADMIN_ENV, // D-153: the platform admin console is on
       }),
     );
     await waitFor(`http://127.0.0.1:${WEB_PORT}/health`, 60_000);

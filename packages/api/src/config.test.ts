@@ -79,3 +79,25 @@ describe('app pool size', () => {
     expect(() => prod({ PG_APP_POOL_MAX: '0' })).toThrow();
   });
 });
+
+describe('platform admin console settings (D-153)', () => {
+  const J = 'a'.repeat(32);
+  const K = 'b'.repeat(32);
+  const base = { JWT_SECRET: 'test-only-secret-that-is-long-enough-1234567890' };
+  it('is off when neither secret is set', () => {
+    expect(loadConfig({ ...base, PLATFORM_JWT_SECRET: '', PLATFORM_TOTP_KEY: '' }).platformAdmin).toBeNull();
+  });
+  it('is on with two different long secrets', () => {
+    const c = loadConfig({ ...base, PLATFORM_JWT_SECRET: J, PLATFORM_TOTP_KEY: K });
+    expect(c.platformAdmin?.jwtSecret.length).toBe(32);
+    expect(c.platformAdmin?.totpKey.length).toBe(32); // sha-256 of the key text
+  });
+  it.each([
+    ['only one set', { PLATFORM_JWT_SECRET: J, PLATFORM_TOTP_KEY: '' }, /PLATFORM_TOTP_KEY/],
+    ['short', { PLATFORM_JWT_SECRET: 'short', PLATFORM_TOTP_KEY: K }, /PLATFORM_JWT_SECRET must be at least/],
+    ['same as the business secret', { PLATFORM_JWT_SECRET: base.JWT_SECRET, PLATFORM_TOTP_KEY: K }, /must differ from JWT_SECRET/],
+    ['both the same', { PLATFORM_JWT_SECRET: J, PLATFORM_TOTP_KEY: J }, /must differ/],
+  ])('refuses %s', (_n, o, message) => {
+    expect(() => loadConfig({ ...base, ...o })).toThrow(message);
+  });
+});

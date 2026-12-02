@@ -33,6 +33,9 @@ export function testConfig(database: string): Config {
     ARGON2_TIME_COST: '1',
     MAIL_TRANSPORT: 'console',
     PUBLIC_WEB_URL: 'http://ezitrd.test',
+    PLATFORM_JWT_SECRET: 'test-only-console-secret-long-enough-0987654321',
+    PLATFORM_TOTP_KEY: 'test-only-console-totp-key-long-enough-5555555',
+    OPS_ALERT_EMAIL: 'ops@ezitrd.test',
   });
 }
 

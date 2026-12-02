@@ -12,6 +12,7 @@
     "jobs:run": "tsx src/platform/jobs-cli.ts",
     "billing:activate": "tsx src/platform/billing-activate-cli.ts",
     "mail:check": "tsx src/platform/mail-check-cli.ts",
+    "admin:create": "tsx src/platform/admin/create-account-cli.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

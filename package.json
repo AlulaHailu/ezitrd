@@ -20,6 +20,7 @@
     "jobs:run": "pnpm --filter @ezitrd/api run jobs:run",
     "billing:activate": "pnpm --filter @ezitrd/api run billing:activate",
     "mail:check": "pnpm --filter @ezitrd/api run mail:check",
+    "admin:create": "pnpm --filter @ezitrd/api run admin:create",
     "dev": "pnpm --filter @ezitrd/web run dev",
     "test": "vitest run",
     "test:tenancy": "vitest run --project tenancy",

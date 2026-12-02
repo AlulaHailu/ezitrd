@@ -201,6 +201,40 @@ enforced (Q4); an announcement banner to all businesses (maintenance notices).
 Memory: the console adds a few pages and queries; no new dependency except a small TOTP helper (written in-house with
 `node:crypto`, ≈ 40 lines, RFC 6238, no package). Within the 512 MiB app (D-136).
 
+## 5a. Progress
+
+- **Step 1 built (2026-12-02), test first.** Migration 0024 (see its README row). `packages/api/src/platform/admin/`:
+  `totp.ts` (RFC 6238 in-house, replay-proof), `tokens.ts` (console JWT: own secret + audience `ezitrd-platform`, kinds
+  `access` / `mfa`; AES-256-GCM for authenticator secrets), `accounts.ts` (`createAccount`, `writePlatformAudit`),
+  `handler.ts` (`/api/admin/*`: `auth/login`, `auth/verify`, `auth/refresh`, `auth/logout`, `auth/activity`,
+  `auth/setup/start|finish`, `me`, `staff` (owner only)), `create-account-cli.ts` (`pnpm admin:create`). Wired in
+  `handle.ts` (`opts.admin`) and `runtime.ts`; **off (404) unless `PLATFORM_JWT_SECRET` and `PLATFORM_TOTP_KEY` are set**
+  (config refuses short, equal-to-`JWT_SECRET` or equal-to-each-other values). Web: `/admin/login` (password, then code),
+  `/admin/setup` (one-time link), console shell with Overview + Staff (`apps/web/src/app/admin`, `lib/admin-api.ts`,
+  `lib/admin-session.tsx`; English only, excluded from the `no-screen-text` rule). Tests: `totp.test.ts`, `tokens.test.ts`,
+  config tests, `admin-auth.int.test.ts` (24), `e2e/admin.e2e.ts` (4, screenshots in `test-results/admin/`).
+- Decided while building (Claude): refresh cookie path is `/api/admin/auth` (narrower than the plan's `/api/admin`; only
+  refresh/logout need it, every other call uses the Bearer token); name `__Secure-ezitrd_admin_rt` over HTTPS. The attempt
+  that triggers the lockout answers 429 LOCKED (the first four answer 401). Per-IP limits: 10 sign-in and 10 code attempts
+  per 15 min, 20 setup calls per hour (in memory, one process). No grace window on refresh rotation: an old refresh token
+  used again ends the whole session (the console has few users; two tabs refreshing at once would sign one out).
+  `admin:create` for someone who has finished setup is refused (a lost authenticator needs a deliberate recovery step,
+  **not built yet**: for now a database fix by the owner). The setup page shows the key as text and an `otpauth://` link,
+  **no QR code** (would need a library; ESTIMATED 1 hour if wanted).
+- Not in step 1: platform audit **screen** (step 3), staff invite from the web (step 5), TOTP reset by an owner.
+- **Step 2 built (2026-12-02), test first.** Migration 0025 (see its README row). `packages/api/src/platform/billing.ts`:
+  `recordPayment` / `recordPaymentInTx` (payment row with net, VAT, total + paid period + status `active` + both audit
+  logs, one transaction; `billing:activate` -> `activatePlan` calls it, new `--reference` / `--note`), `voidPayment`
+  (reason required, row kept, period cancelled), `runPeriodEnd` (called from `runJobsOnce`; Addis Ababa dates; summary
+  has `graceStarted`, `graceEnded`), `working-days.ts`. Tests: `working-days.test.ts` (6), `billing.int.test.ts` (16).
+  Decided while building (Claude): default period start = end of the current paid period (early renewal), else the
+  payment day; grace counts working days from the first unpaid day inclusive, `grace_ends_at` = last grace day, read-only
+  from the day after; void does not change status itself (the next job run starts grace if nothing else covers today);
+  businesses that never had a subscription (hand-made, trials) are never moved by this job; VAT applies when the
+  payment date (Addis Ababa) >= `vat_from`. **Backfill checked by hand** on a rolled-back scratch case (one row, second
+  run adds none), not by an automated test (the migration runs on an empty database in tests). Not built: the settings
+  screen/API for VAT, holidays, rest day (step 5; for now set in the database), the console screens (steps 3-5).
+
 ## 6. Owner's answers (2026-12-02)
 
 1. **Support access:** as recommended: only when the business's Admin turns it on for 24 h, read-only, shown to them,

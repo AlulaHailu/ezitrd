@@ -327,11 +327,71 @@ export interface Plan {
 export interface PlatformAdmin {
   created_at: Generated<Timestamp>;
   email: string;
+  failed_count: Generated<number>;
   full_name: string;
   id: Generated<string>;
   is_active: Generated<boolean>;
+  last_sign_in_at: Timestamp | null;
+  locked_until: Timestamp | null;
   password_hash: string;
+  role: Generated<string>;
+  setup_expires_at: Timestamp | null;
+  setup_token_hash: string | null;
+  totp_enabled_at: Timestamp | null;
+  totp_last_step: Int8 | null;
   totp_secret: string | null;
+}
+
+export interface PlatformAudit {
+  action: string;
+  admin_email: string | null;
+  admin_id: string | null;
+  after_data: Json | null;
+  before_data: Json | null;
+  created_at: Generated<Timestamp>;
+  entity_id: string | null;
+  entity_type: string | null;
+  id: Generated<string>;
+  ip: string | null;
+  target_tenant_id: string | null;
+}
+
+export interface PlatformHoliday {
+  day: string;
+  name: string;
+}
+
+export interface PlatformRecoveryCode {
+  admin_id: string;
+  code_hash: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  used_at: Timestamp | null;
+}
+
+export interface PlatformSession {
+  admin_id: string;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  family_id: string;
+  id: Generated<string>;
+  ip: string | null;
+  last_activity_at: Generated<Timestamp>;
+  refresh_hash: string;
+  revoked_at: Timestamp | null;
+  user_agent: string | null;
+}
+
+export interface PlatformSetting {
+  grace_working_days: Generated<number>;
+  id: Generated<boolean>;
+  rest_day: Generated<number>;
+  updated_at: Generated<Timestamp>;
+  vat_from: string | null;
+  vat_number: string | null;
+  vat_rate_pct: Generated<Numeric>;
+  vat_registered: Generated<boolean>;
+  vat_threshold: Numeric | null;
 }
 
 export interface PlatformTaxDefault {
@@ -679,10 +739,20 @@ export interface SubscriptionPayment {
   gateway_ref: string | null;
   id: Generated<string>;
   method: string;
+  net_amount: Numeric;
+  note: string | null;
   paid_at: Timestamp | null;
+  period: string | null;
+  recorded_by: string | null;
+  reference: string | null;
   status: string;
   subscription_id: string;
   tenant_id: string;
+  vat_amount: Generated<Numeric>;
+  vat_rate_pct: Generated<Numeric>;
+  void_reason: string | null;
+  voided_at: Timestamp | null;
+  voided_by: string | null;
 }
 
 export interface TaxRate {
@@ -705,6 +775,7 @@ export interface Tenant {
   company_name: string;
   created_at: Generated<Timestamp>;
   default_language: Generated<string>;
+  grace_ends_at: string | null;
   id: Generated<string>;
   logo_path: string | null;
   period_locked_until: string | null;
@@ -849,6 +920,11 @@ export interface DB {
   pending_signup: PendingSignup;
   plan: Plan;
   platform_admin: PlatformAdmin;
+  platform_audit: PlatformAudit;
+  platform_holiday: PlatformHoliday;
+  platform_recovery_code: PlatformRecoveryCode;
+  platform_session: PlatformSession;
+  platform_setting: PlatformSetting;
   platform_tax_default: PlatformTaxDefault;
   purchase: Purchase;
   purchase_additional_cost: PurchaseAdditionalCost;

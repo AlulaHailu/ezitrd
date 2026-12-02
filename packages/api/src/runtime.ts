@@ -10,6 +10,7 @@ import { loadConfig } from './config';
 import { openAppDb } from './db';
 import { createHandler, type Handler } from './http/handle';
 import type { Deps } from './http/route';
+import { createAdminHandler } from './platform/admin/handler';
 import { createApexHandler } from './platform/apex';
 import { startJobScheduler } from './platform/jobs';
 import { createMailer } from './services/mail';
@@ -43,6 +44,12 @@ export function liveHandler(): Handler {
     handler = createHandler(deps, {
       logger,
       apex: createApexHandler({ config: deps.config, mailer: deps.mailer, logger }),
+      admin: createAdminHandler({
+        config: deps.config,
+        mailer: deps.mailer,
+        passwords: deps.passwords,
+        logger,
+      }),
     });
   }
   return handler;

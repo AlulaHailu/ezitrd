@@ -26,7 +26,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const off = onSession(setState);
-    void refreshSession().finally(() => setLoading(false));
+    // The platform admin console (/admin, D-153) has its own session; a business refresh there is wasted.
+    if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) setLoading(false);
+    else void refreshSession().finally(() => setLoading(false));
     return off;
   }, []);
 

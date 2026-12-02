@@ -15,6 +15,7 @@ import type { Config } from '../config';
 import { sendDigests } from '../insight/digest';
 import { syncReminders } from '../insight/reminders';
 import type { Mailer } from '../services/mail';
+import { runPeriodEnd } from './billing';
 import { expireTrials } from './signup';
 import { openPlatformDb } from './tenants';
 
@@ -33,6 +34,8 @@ export interface JobSummary {
   digests: number;
   purgedKeys: number;
   trialsEnded: number;
+  graceStarted: number;
+  graceEnded: number;
   failed: { tenantId: string; step: string; error: string }[];
   ms: number;
 }
@@ -54,6 +57,18 @@ export async function runJobsOnce(
       deps.logger?.error({ err: e }, 'scheduled job step failed: trials');
     }
   }
+  // D-153: a paid period that ended -> grace (3 working days) -> read-only. Addis Ababa dates.
+  let graceStarted = 0;
+  let graceEnded = 0;
+  if (!opts.only) {
+    try {
+      const p = await runPeriodEnd(deps.platform, opts.now ?? new Date());
+      graceStarted = p.graceStarted;
+      graceEnded = p.readOnly;
+    } catch (e) {
+      deps.logger?.error({ err: e }, 'scheduled job step failed: paid periods');
+    }
+  }
   // Closed tenants are skipped. read_only / grace tenants still get reminders (they can read).
   let q = deps.platform.selectFrom('tenant').select('id').where('status', '<>', 'closed').orderBy('id');
   if (opts.only)
@@ -67,6 +82,8 @@ export async function runJobsOnce(
     digests: 0,
     purgedKeys: 0,
     trialsEnded,
+    graceStarted,
+    graceEnded,
     failed: [],
     ms: 0,
   };

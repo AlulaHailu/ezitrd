@@ -96,6 +96,19 @@ How the idle timeout works (D-83; code in `packages/api/src/auth/session.ts`, `a
 
 The rate-limit store is in-process memory (`packages/api/src/http/rate-limit.ts`). That is fine for one server process (screens and API run in the same Next.js process, D-127); with more than one process or instance it needs a shared store (e.g. Redis), and a restart resets the counters. Per-account protection is the lockout above, not a rate limit.
 
+### 2a. Platform admin console (D-153, built from 2026-12-02)
+
+Staff sign in at `/admin`; the API is `/api/admin/*` (`packages/api/src/platform/admin`). Isolation from the businesses:
+own accounts (`platform_admin`), own token secret (`PLATFORM_JWT_SECRET`, never equal to `JWT_SECRET`) and audience
+(`ezitrd-platform`), own refresh cookie (`ezitrd_admin_rt`, `SameSite=Strict`, path `/api/admin/auth`), own audit log
+(`platform_audit`, append-only), platform database connection only. No console table is readable by `ezitrd_app`
+(tested). A business token is refused by every console route and a console token by every business route (tested both
+ways, with cookies too). Sign-in = password **and** authenticator code (RFC 6238; each code works once; 10 one-time recovery
+codes); no authenticator set up = no sign-in; 5 failures lock the account 15 min and email `OPS_ALERT_EMAIL`; 15-min idle
+and 8 h maximum, both checked on the server; an old refresh token used again ends the session. Authenticator secrets are
+stored AES-256-GCM encrypted with a key from `PLATFORM_TOTP_KEY`. The console is off (404) unless both secrets are set.
+Staff accounts exist only through `pnpm admin:create` (no web route creates or promotes one).
+
 ## 3. Roles and permissions (D-13)
 Permission keys (shared constant in `packages/shared`; the SQL in `0008` must match):
 

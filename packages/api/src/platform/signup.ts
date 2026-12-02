@@ -15,6 +15,7 @@ import type { SignupInput } from '@ezitrd/shared';
 import { webUrl, type Config } from '../config';
 import { newOneTimeToken, sha256 } from '../auth/crypto';
 import type { MailMessage } from '../services/mail';
+import { recordPaymentInTx } from './billing';
 import { createTenantInTx } from './tenants';
 
 /** Owner (D-70, 2026-11-25): one-month trial. The landing page says 30 days. */
@@ -294,6 +295,9 @@ export interface Activation {
   period: 'month' | 'year';
   /** First day of the paid period, YYYY-MM-DD. Default today (Addis Ababa). */
   from?: string;
+  /** Bank / mobile-money reference of the payment (shown in the console). */
+  reference?: string;
+  note?: string;
 }
 
 /** billing:activate. The owner has confirmed a payment (manual activation; Chapa later). */
@@ -352,51 +356,17 @@ export async function activatePlan(
       throw new SignupError(409, `Workspace "${workspace}" is closed.`);
     }
 
-    const from =
-      a.from ??
-      (
-        await sql<{ d: string }>`SELECT (now() AT TIME ZONE 'Africa/Addis_Ababa')::date::text AS d`.execute(
-          trx,
-        )
-      ).rows[0]!.d;
-    const sub = await trx
-      .insertInto('subscription')
-      .values({
-        tenant_id: tenant.id,
-        plan_id: price.id,
-        period_start: from,
-        period_end: sql<string>`(${from}::date + ${a.period === 'year' ? '1 year' : '1 month'}::interval)::date`,
-        status: 'active',
-      })
-      .returning(sql<string>`period_end::text`.as('period_end'))
-      .executeTakeFirstOrThrow();
-    const before = tenant.status;
-    await trx
-      .updateTable('tenant')
-      .set({ status: 'active', plan_id: price.id, trial_ends_at: null })
-      .where('id', '=', tenant.id)
-      .execute();
-    await trx
-      .insertInto('audit_log')
-      .values({
-        tenant_id: tenant.id,
-        actor_user_id: null,
-        action: 'tenant.activate',
-        entity_type: 'tenant',
-        entity_id: tenant.id,
-        before_data: JSON.stringify({ status: before }),
-        after_data: JSON.stringify({
-          status: 'active',
-          plan: a.plan,
-          period: a.period,
-          amount: price.amount,
-          period_start: from,
-          period_end: sub.period_end,
-          via: 'billing:activate',
-        }),
-      })
-      .execute();
-    return { tenantId: tenant.id, created, periodEnd: sub.period_end };
+    // The payment row, the paid period, status 'active' and both audit entries: billing.ts (D-153 step 2).
+    const paid = await recordPaymentInTx(trx, {
+      tenantId: tenant.id,
+      plan: a.plan,
+      period: a.period,
+      from: a.from,
+      reference: a.reference,
+      note: a.note,
+      via: 'billing:activate',
+    });
+    return { tenantId: tenant.id, created, periodEnd: paid.periodEnd };
   });
 }
 

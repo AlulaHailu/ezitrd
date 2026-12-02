@@ -22,6 +22,12 @@ export async function filesPerTenant(): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((r) => [r.subdomain, r.n]));
 }
 
+/** D-153: pretend `minutes` passed since this staff member's console sessions last did something. */
+export async function ageAdminSessions(email: string, minutes: number): Promise<void> {
+  await sql`UPDATE platform_session s SET last_activity_at = last_activity_at - make_interval(secs => ${minutes * 60})
+            FROM platform_admin a WHERE a.id = s.admin_id AND a.email = ${email} AND s.revoked_at IS NULL`.execute(conn());
+}
+
 export async function closeSql(): Promise<void> {
   await db?.destroy();
   db = null;

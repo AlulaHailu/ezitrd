@@ -20,6 +20,7 @@ import { applySecurityHeaders } from './headers';
 import { parseWindow, RateLimiter } from './rate-limit';
 import { BadPath, createRouter } from './router';
 import { ReplyState, runRoute, type Deps, type RouteDef } from './route';
+import type { AdminHandler } from '../platform/admin/handler';
 import { APEX_PATHS, type ApexHandler } from '../platform/apex';
 import { ALL_ROUTES } from '../routes/index';
 
@@ -93,6 +94,8 @@ export interface HandlerOptions {
   routes?: RouteDef[];
   /** Self-signup (D-147), for the paths in APEX_PATHS. None = 404 there. */
   apex?: ApexHandler;
+  /** The platform admin console (D-153), for every path under /api/admin/. None = 404 there. */
+  admin?: AdminHandler;
 }
 
 export function createHandler(deps: Deps, opts: HandlerOptions = {}): Handler {
@@ -129,6 +132,12 @@ export function createHandler(deps: Deps, opts: HandlerOptions = {}): Handler {
         if (APEX_PATHS.has(path)) {
           if (!opts.apex) return json(404, NOT_FOUND_BODY);
           return opts.apex(request, clientIp(request.headers, deps.config.trustedProxyHops));
+        }
+
+        // D-153: the console has its own accounts, tokens, cookie and audit log; the business routes never see it.
+        if (path === '/api/admin' || path.startsWith('/api/admin/')) {
+          if (!opts.admin) return json(404, NOT_FOUND_BODY);
+          return opts.admin(request, clientIp(request.headers, deps.config.trustedProxyHops));
         }
 
         let match;
