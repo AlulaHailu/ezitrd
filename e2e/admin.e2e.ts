@@ -85,16 +85,16 @@ test('owner: wrong password, wrong code, then in; reload keeps the session; sign
   // The setup used this half-minute's code, so use the next step's (the server accepts one step ahead).
   await page.getByLabel(/6-digit code/).fill(totpAt(owner.key, Date.now() / 1000 + 30));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await expect(page.getByText('E2E owner').first()).toBeVisible();
   await page.screenshot({ path: 'test-results/admin/overview.png' });
 
   await page.getByRole('link', { name: 'Staff' }).click();
-  await expect(page.getByRole('heading', { name: 'Staff' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: OWNER })).toBeVisible();
 
   await page.reload(); // the refresh cookie restores the session; no new sign-in
-  await expect(page.getByRole('heading', { name: 'Staff' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/admin\/login/);
@@ -109,7 +109,7 @@ test('support: signs in with a recovery code, has no Staff menu, the server refu
   await passwordStep(page, SUPPORT, PW);
   await page.getByLabel(/6-digit code/).fill(support.recovery[0]!);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
 
   await page.goto(url('/admin/staff')); // typed by hand: hidden menu is cosmetic, the server decides
@@ -135,7 +135,7 @@ test('read screens: overview, businesses, one business, signups, system, audit; 
   await passwordStep(page, OWNER, PW);
   await page.getByLabel(/6-digit code/).fill(owner.recovery[0]!);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await expect(page.getByText('Monthly recurring income')).toBeVisible();
   await expect(page.getByText('Collected this month')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
@@ -146,7 +146,7 @@ test('read screens: overview, businesses, one business, signups, system, audit; 
   await page.screenshot({ path: 'test-results/admin/overview-read.png', fullPage: true });
 
   await page.getByRole('link', { name: 'Businesses' }).click();
-  await expect(page.getByRole('heading', { name: 'Businesses' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Businesses', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: alpha.name })).toBeVisible();
   await page.getByLabel('Search').fill('zzz-nothing-like-this');
   await expect(page.getByText('No business matches.')).toBeVisible();
@@ -158,12 +158,12 @@ test('read screens: overview, businesses, one business, signups, system, audit; 
   await page.getByRole('tab', { name: 'Users' }).click();
   await expect(page.getByRole('cell', { name: alpha.email, exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Subscription & payments' }).click();
-  await expect(page.getByRole('heading', { name: 'Payments' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payments', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'History' }).click();
   await page.screenshot({ path: 'test-results/admin/business-page.png' });
 
   await page.getByRole('link', { name: 'Signups' }).click();
-  await expect(page.getByRole('heading', { name: 'Signups' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Signups', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: /Not confirmed/ }).click();
   await page.getByRole('tab', { name: 'Blocked' }).click();
   await page.getByRole('link', { name: 'System' }).click();
@@ -178,7 +178,7 @@ test('read screens: overview, businesses, one business, signups, system, audit; 
   await passwordStep(page, SUPPORT, PW);
   await page.getByLabel(/6-digit code/).fill(support.recovery[1]!);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await expect(page.getByText('Monthly recurring income')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /Income per month/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Audit log' })).toHaveCount(0);
@@ -219,7 +219,7 @@ test('actions: record payment, extend trial, notes, read-only needs the typed na
   await passwordStep(page, OWNER, PW);
   await page.getByLabel(/6-digit code/).fill(owner.recovery[2]!);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Businesses' }).click();
   await page.getByLabel('Search').fill(name);
   await page.getByRole('link', { name }).click();
@@ -290,11 +290,11 @@ test('income, plans, settings, staff: payment listed and downloadable, price edi
   await passwordStep(page, OWNER, PW);
   await page.getByLabel(/6-digit code/).fill(owner.recovery[3]!);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
 
   // Income: the payment recorded in the previous test, the "not VAT-registered" note, a CSV download
   await page.getByRole('link', { name: 'Income' }).click();
-  await expect(page.getByRole('heading', { name: 'Income' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Income', exact: true })).toBeVisible();
   await expect(page.getByText('not VAT-registered')).toBeVisible();
   await expect(page.getByRole('cell', { name: 'CBE-E2E-1' })).toBeVisible();
   await page.screenshot({ path: 'test-results/admin/income.png', fullPage: true });
@@ -440,7 +440,7 @@ test('support access: the business allows it, support opens a read-only view, wr
   await passwordStep(page, SUPPORT, PW);
   await page.getByLabel(/6-digit code/).fill(support.recovery[4]!);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Businesses' }).click();
   await page.getByLabel('Search').fill(t.name);
   await page.getByRole('link', { name: t.name }).click();
