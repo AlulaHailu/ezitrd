@@ -465,6 +465,8 @@ export const am: Dictionary = {
   'layout.users': 'ተጠቃሚዎች',
   'layout.settings': 'ቅንብሮች',
   'layout.main': 'ዋና',
+  'layout.openMenu': 'ምናሌ ክፈት',
+  'layout.closeMenu': 'ምናሌ ዝጋ',
   'layout.poweredByEzitrd': 'በEziTrd የተሰራ',
   'layout.thisWorkspaceIsReadOnly': 'ይህ የስራ ቦታ ለንባብ ብቻ ነው። ማየት ይችላሉ፤ ለውጥ ግን አይፈቀድም።',
   'layout.yourSubscriptionHasEndedRenew': 'የደንበኝነት ክፍያዎ አብቅቷል። ለውጦችን መስራት ለመቀጠል በቅርቡ ያድሱ።',

@@ -479,6 +479,8 @@ export const en = {
   'layout.users': 'Users',
   'layout.settings': 'Settings',
   'layout.main': 'Main',
+  'layout.openMenu': 'Open menu',
+  'layout.closeMenu': 'Close menu',
   'layout.poweredByEzitrd': 'Powered by EziTrd',
   'layout.thisWorkspaceIsReadOnly': 'This workspace is read-only. You can look, but changes are blocked.',
   'layout.yourSubscriptionHasEndedRenew': 'Your subscription has ended. Renew soon to keep making changes.',

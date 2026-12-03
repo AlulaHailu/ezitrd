@@ -2,7 +2,7 @@
 // Signed-in shell: left nav (only what this user may use), header with tenant and user, "Powered by EziTrd".
 // Hiding nav items is cosmetic; the API refuses anything the user may not do.
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
 import { IdleGuard } from '@/components/IdleGuard';
 import { api, setIdleHandler, supportViewEnded } from '@/lib/api';
@@ -115,6 +115,9 @@ function readFolded(): string[] {
   }
 }
 
+// D-155: below this width the menu is a panel that slides in from the left (same value as the CSS rule).
+const PHONE_WIDTH = '(max-width: 720px)';
+
 /** Two letters for the user's round badge: first letters of the first two names. */
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -169,6 +172,44 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       return next;
     });
 
+  // D-155 phone menu. Open only on a phone (the ☰ button exists only there); closes on a page change, Escape, a tap
+  // outside, its close button, or when the screen becomes wide (turning a tablet). While open, the page behind is
+  // inert, so keyboard focus stays inside the menu; on closing, focus goes back to ☰.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const sideRef = useRef<HTMLElement>(null);
+  // Focus goes back to ☰ only after the page is no longer inert (an inert element cannot take focus).
+  const refocusButton = useRef(false);
+  const closeMenu = () => {
+    refocusButton.current = true;
+    setMenuOpen(false);
+  };
+  useEffect(() => setMenuOpen(false), [path]);
+  useEffect(() => {
+    if (!menuOpen) {
+      if (refocusButton.current) menuButton.current?.focus();
+      refocusButton.current = false;
+      return;
+    }
+    sideRef.current?.querySelector<HTMLElement>('[aria-current="page"], a, button')?.focus();
+    const phone = window.matchMedia(PHONE_WIDTH);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        refocusButton.current = true;
+        setMenuOpen(false);
+      }
+    };
+    const onWidth = () => {
+      if (!phone.matches) setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    phone.addEventListener('change', onWidth);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      phone.removeEventListener('change', onWidth);
+    };
+  }, [menuOpen]);
+
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     if (!signedIn) return;
@@ -201,12 +242,28 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     .filter((sec) => sec.entries.length > 0);
   // Where am I: "Section / Page" in the header, from the menu entry of this page.
   const here = menu.flatMap((sec) => sec.entries.map((n) => ({ sec, n }))).find(({ n }) => isActive(n.href));
+  // Shown in the header on a computer, inside the slide-in menu on a phone (D-155).
+  const signOutButton = session.support ? (
+    <button className="btn small" onClick={() => void signOut().then(() => window.close())}>
+      {t('layout.closeSupportView')}
+    </button>
+  ) : (
+    <button className="btn small" onClick={() => void signOut().then(() => router.replace('/login'))}>
+      <Icon name="signOut" size={15} />
+      {t('layout.signOut')}
+    </button>
+  );
+  const languageSwitch = !session.support && <LanguageSwitch languages={session.languages} />;
   return (
-    <div className="app">
-      <aside className="side no-print">
+    <div className={menuOpen ? 'app menu-open' : 'app'}>
+      {menuOpen && <div className="side-backdrop no-print" onClick={closeMenu} aria-hidden="true" />}
+      <aside className="side no-print" id="side-menu" ref={sideRef}>
         <div className="brandrow">
           <div className="logo">{logo ? <img src={logo} alt="" /> : name.charAt(0)}</div>
           <span className="brandname">{name}</span>
+          <button type="button" className="menu-close" onClick={closeMenu} aria-label={t('layout.closeMenu')}>
+            <Icon name="close" />
+          </button>
         </div>
         <nav className="nav" aria-label={t('layout.main')}>
           {menu.map(({ id, section, entries }) => {
@@ -254,10 +311,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <span className="me-role">{session.user.role.name}</span>
             </span>
           </div>
+          <div className="side-phone">
+            {languageSwitch}
+            {signOutButton}
+          </div>
           <div className="powered">{t('layout.poweredByEzitrd')}</div>
         </div>
       </aside>
-      <div className="main">
+      <div className="main" inert={menuOpen}>
         {session.support ? (
           <div className="banner support-banner" role="status">
             {t('layout.supportViewBanner', {
@@ -291,12 +352,23 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <div className="banner">{t('layout.yourSubscriptionHasEndedRenew')}</div>
         )}
         <header className="topbar no-print">
+          <button
+            type="button"
+            className="menu-btn"
+            ref={menuButton}
+            onClick={() => setMenuOpen(true)}
+            aria-label={t('layout.openMenu')}
+            aria-expanded={menuOpen}
+            aria-controls="side-menu"
+          >
+            <Icon name="menu" size={20} />
+          </button>
           <div className="crumbs-top">
             {here && (
               <>
                 <Icon name={here.n.icon} size={16} />
-                <span className="muted">{here.sec.section}</span>
-                <span className="muted">/</span>
+                <span className="muted crumb-sec">{here.sec.section}</span>
+                <span className="muted crumb-sec">/</span>
                 <strong>{here.n.label}</strong>
               </>
             )}
@@ -306,20 +378,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <Icon name="bell" />
               {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
             </a>
-            {!session.support && <LanguageSwitch languages={session.languages} />}
-            {session.support ? (
-              <button className="btn small" onClick={() => void signOut().then(() => window.close())}>
-                {t('layout.closeSupportView')}
-              </button>
-            ) : (
-              <button
-                className="btn small"
-                onClick={() => void signOut().then(() => router.replace('/login'))}
-              >
-                <Icon name="signOut" size={15} />
-                {t('layout.signOut')}
-              </button>
-            )}
+            <span className="desk-only">
+              {languageSwitch}
+              {signOutButton}
+            </span>
           </div>
         </header>
         <main className="content">{children}</main>

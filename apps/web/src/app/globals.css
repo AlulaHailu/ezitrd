@@ -584,20 +584,112 @@ fieldset {
   background: #faeeda;
   color: #633806;
 }
+/* D-155: phone menu. On a computer these stay hidden and the header keeps the language switch and sign-out. */
+.menu-btn,
+.menu-close,
+.side-phone {
+  display: none;
+}
+.desk-only {
+  display: contents;
+}
+.menu-btn,
+.menu-close {
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+}
+.menu-close {
+  margin-left: auto;
+  border-color: transparent;
+}
 @media (max-width: 720px) {
-  .app {
-    flex-direction: column;
-  }
   .side {
-    flex: none;
-    border-right: none;
-    border-bottom: 1px solid var(--line);
-    position: static;
-    height: auto;
+    position: fixed;
+    z-index: 40;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 86vw);
+    height: 100dvh;
+    overscroll-behavior: contain;
+    box-shadow: 0 12px 40px rgba(16, 24, 40, 0.22);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+  }
+  .app.menu-open .side {
+    transform: none;
+    visibility: visible;
+    /* visible at once on opening (focus can move in); hidden only after the slide out on closing */
+    transition:
+      transform 0.2s ease,
+      visibility 0s;
+  }
+  .side-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgba(16, 24, 40, 0.38);
+  }
+  .menu-btn,
+  .menu-close {
+    display: inline-flex;
+  }
+  .nav a,
+  .nav-title {
+    min-height: 44px;
+  }
+  .side-phone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 2px 0;
+  }
+  .side-phone .btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .desk-only,
+  .crumb-sec {
+    display: none;
+  }
+  .topbar {
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  .crumbs-top {
+    flex: 1;
+    font-size: 15px;
+  }
+  .crumbs-top strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar .bell {
+    width: 44px;
+    height: 44px;
   }
   .content,
   .topbar {
-    padding: 16px;
+    padding: 12px 16px;
+  }
+  .content {
+    padding-bottom: 24px;
   }
   .split-brand,
   .split-form {
@@ -1419,4 +1511,11 @@ details.as-table summary {
   position: absolute;
   top: 16px;
   right: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side,
+  .app.menu-open .side {
+    transition: none;
+  }
 }

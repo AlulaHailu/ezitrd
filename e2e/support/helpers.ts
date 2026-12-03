@@ -40,7 +40,10 @@ export async function signInAs(
   await page.getByLabel(text(lang, 'login.list.password')).fill(password);
   const signInButton = page.getByRole('button', { name: text(lang, 'login.list.signIn'), exact: true });
   const limited = page.getByText('Too many attempts. Wait a moment and try again.');
-  const signedIn = page.getByRole('button', { name: text(lang, 'layout.signOut') });
+  // Signed in = Sign out in the header (computer) or ☰ (phone, D-155: Sign out is inside the closed menu).
+  const signedIn = page
+    .getByRole('button', { name: text(lang, 'layout.signOut') })
+    .or(page.getByRole('button', { name: text(lang, 'layout.openMenu') }));
   const choose = page.getByRole('heading', { name: text(lang, 'login.list.chooseWorkspace') });
   // The whole suite signs in more than 10 times a minute, the real login limit (per IP). Wait it out once
   // instead of weakening the limit for tests, then press the same button again.

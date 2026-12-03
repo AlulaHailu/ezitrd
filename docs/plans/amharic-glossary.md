@@ -17,6 +17,7 @@ Words follow the landing site (`apps/web/public/site/assets/i18n-am.js`) where i
 |---|---|---|
 | item / items | ዕቃ / ዕቃዎች | landing |
 | category | ምድብ | landing |
+| menu (open / close) | ምናሌ (ክፈት / ዝጋ) | **check** (phone menu button, D-155) |
 | attribute | ባሕሪ / ባሕሪያት | **check** |
 | unit (of measure) | መለኪያ | |
 | base unit | መሠረታዊ መለኪያ | |
