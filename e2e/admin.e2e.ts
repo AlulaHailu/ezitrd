@@ -419,3 +419,61 @@ test('paid signup: owner records the payment -> business opens, user sets a pass
   await user.screenshot({ path: 'test-results/admin/business-sees-read-only.png' });
   await user.close();
 });
+
+test('support access: the business allows it, support opens a read-only view, writes refused, the business sees and ends it', async ({
+  page,
+  browser,
+}) => {
+  const t = tenant(1);
+  // The business's Admin allows support for 24 h (Settings -> Support access) and sees the banner.
+  const bizCtx = await browser.newContext();
+  const biz = await bizCtx.newPage();
+  await signIn(biz, 1);
+  await biz.goto(url('/settings#support'));
+  await biz.getByLabel(/What is the problem/).fill('Stock figures look wrong');
+  await biz.getByRole('button', { name: 'Let EziTrd support see my data for 24 hours' }).click();
+  await expect(biz.getByText('EziTrd support can now see your data for 24 hours.')).toBeVisible();
+  await biz.reload();
+  await expect(biz.locator('.support-banner')).toContainText('EziTrd support can see your data until');
+
+  // Support opens the business from the console: a new tab, the business's screens, read-only.
+  await passwordStep(page, SUPPORT, PW);
+  await page.getByLabel(/6-digit code/).fill(support.recovery[4]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await page.getByRole('link', { name: 'Businesses' }).click();
+  await page.getByLabel('Search').fill(t.name);
+  await page.getByRole('link', { name: t.name }).click();
+  await expect(page.getByTestId('support-access')).toContainText('Problem: Stock figures look wrong');
+  const [view] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('button', { name: /Open read-only view/ }).click(),
+  ]);
+  await view.waitForURL(/\/dashboard/);
+  await expect(view.locator('.support-banner')).toContainText(`EziTrd support view of ${t.name}: read-only`);
+  await expect(view.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await view.screenshot({ path: 'test-results/admin/support-view.png' });
+  await view.goto(url('/items'));
+  await expect(view.locator('.support-banner')).toBeVisible();
+
+  // A write from the support view is refused by the server, whatever the screen offers.
+  await view.goto(url('/settings#support'));
+  await view.getByRole('button', { name: 'End now' }).last().click();
+  await expect(
+    view.getByText('This is a read-only support view. Nothing can be changed here.'),
+  ).toBeVisible();
+
+  // The business sees what support opened, then ends access; the support tab stops at once.
+  await biz.reload(); // same address with #support: goto() would only move to the anchor
+  await expect(biz.getByRole('cell', { name: 'E2E support' }).first()).toBeVisible();
+  await expect(biz.getByRole('cell', { name: 'items' }).first()).toBeVisible();
+  await biz.screenshot({ path: 'test-results/admin/support-access-settings.png', fullPage: true });
+  await biz.locator('.support-banner').getByRole('button', { name: 'End now' }).click();
+  await expect(biz.locator('.support-banner')).toHaveCount(0);
+
+  await view.goto(url('/items'));
+  await expect(view.getByRole('heading', { name: 'This support view has ended' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('support-access')).toContainText('not allowed by the business');
+  await bizCtx.close();
+});

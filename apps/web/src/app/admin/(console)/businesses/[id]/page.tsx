@@ -26,6 +26,8 @@ interface Detail {
     lastSignIn: string | null;
   };
   usage: { users: number; stores: number; items: number; documentsThisMonth: number };
+  /** D-153 step 7: open while the business lets support look (Settings -> Support access). */
+  supportAccess: { until: string; reason: string | null } | null;
   subscriptions: { id: string; start: string; end: string; status: string }[];
   payments:
     | {
@@ -132,6 +134,7 @@ export default function BusinessPage() {
           <h1>
             {d.summary.name} <StatusChip status={d.summary.status} />
           </h1>
+          <SupportViewBox businessId={id} access={d.supportAccess} />
           {owner && (
             <div className="adm-actions">
               <button
@@ -629,5 +632,48 @@ function Notes({ id }: { id: string }) {
         </tbody>
       </table>
     </>
+  );
+}
+
+/** D-153 step 7: the business's consent decides. Without an open grant there is nothing to open (the server says 404
+ *  too). The view opens in a new tab; the token travels in the address fragment, never to a server log. */
+function SupportViewBox({
+  businessId,
+  access,
+}: {
+  businessId: string;
+  access: { until: string; reason: string | null } | null;
+}) {
+  const [error, setError] = useState('');
+  if (!access)
+    return (
+      <p className="muted" data-testid="support-access">
+        Support access: not allowed by the business. Its Admin can allow it for 24 hours in Settings → Support
+        access.
+      </p>
+    );
+  async function open() {
+    setError('');
+    // Open the tab now (a tab opened after an await is often blocked), then send it to the view.
+    const w = window.open('', '_blank');
+    try {
+      const v = await adminApi<{ token: string }>(`/api/admin/businesses/${businessId}/support-view`, {
+        method: 'POST',
+        body: {},
+      });
+      if (!w) throw new Error('The browser blocked the new tab. Allow pop-ups for this site and try again.');
+      w.opener = null;
+      w.location.href = `/support-view#${v.token}`;
+    } catch (e) {
+      w?.close();
+      setError(e instanceof Error ? e.message : 'Failed.');
+    }
+  }
+  return (
+    <div className="adm-actions" data-testid="support-access">
+      <button onClick={() => void open()}>Open read-only view (ends {fmtWhen(access.until)})</button>
+      {access.reason && <span className="muted">Problem: {access.reason}</span>}
+      {error && <span role="alert">{error}</span>}
+    </div>
   );
 }

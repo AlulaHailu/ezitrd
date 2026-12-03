@@ -1133,4 +1133,29 @@ export const en = {
   'withholding.suggestedAmountBeforeVatRate':
     'Suggested: amount before VAT × rate. Type the amount on the receipt if it differs.',
   'withholding.saveReceipt': 'Save receipt',
+
+  // support access (D-153 step 7): Settings -> Support access, banners, the support-view tab
+  'settings.support.title': 'Support access',
+  'settings.support.explain':
+    'If you need help, you can let EziTrd support see your data for 24 hours. They can only look: nothing can be changed. You can end it at any time, and every page they open is listed below.',
+  'settings.support.whatIsTheProblem': 'What is the problem? (optional)',
+  'settings.support.allow24h': 'Let EziTrd support see my data for 24 hours',
+  'settings.support.granted': 'EziTrd support can now see your data for 24 hours.',
+  'settings.support.openUntil': 'EziTrd support can see your data until {until}.',
+  'settings.support.endNow': 'End now',
+  'settings.support.ended': 'Support access ended.',
+  'settings.support.whatSupportOpened': 'What support opened',
+  'settings.support.nothingOpened': 'Support has not opened anything.',
+  'settings.support.when': 'When',
+  'settings.support.who': 'Who',
+  'settings.support.screen': 'Screen',
+  'layout.supportViewBanner':
+    'EziTrd support view of {name}: read-only, nothing can be changed. Ends {until}.',
+  'layout.supportAccessOpenUntil': 'EziTrd support can see your data until {until}.',
+  'layout.endSupportAccessNow': 'End now',
+  'layout.closeSupportView': 'Close view',
+  'supportView.ended': 'This support view has ended',
+  'supportView.openAgainFromConsole':
+    'The business ended support access, it ran out, or the link was already used. If the business still allows it, open the view again from the console.',
+  'supportView.goToConsole': 'Go to the console',
 } as const;

@@ -93,6 +93,10 @@ During the beta, report anything that looks wrong, is slow or is confusing:
 - **Email:** support address to be set up (B4) · **Phone/Telegram:** the owner's number (to fill in).
 - Say: your business name, what you clicked, what you expected, what happened, and a photo
   of the screen if you can. Never send your password.
+- If support needs to see what you see: **Settings → Support access → Let EziTrd support see my data for 24 hours**
+  (Admin only; you may write what the problem is). EziTrd support can then **look** at your screens for 24 hours but
+  cannot change anything. A banner shows on every page while it is open; **End now** stops it at once. Settings →
+  Support access lists every screen they opened.
 
 Your data stays yours: **Settings → Your data → Download all data** gives you everything (items, stock, purchases,
 sales, payments, customers, vendors, users without passwords, history of changes) as spreadsheets in one ZIP file, at

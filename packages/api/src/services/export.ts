@@ -61,6 +61,8 @@ export const EXPORT_TABLES = [
   'subscription',
   'subscription_payment',
   'audit_log',
+  'support_grant',
+  'support_access_log',
 ] as const;
 
 /** Tenant tables left out, and why (the README lists them too). */

@@ -109,6 +109,22 @@ and 8 h maximum, both checked on the server; an old refresh token used again end
 stored AES-256-GCM encrypted with a key from `PLATFORM_TOTP_KEY`. The console is off (404) unless both secrets are set.
 Staff accounts exist only through `pnpm admin:create` (no web route creates or promotes one).
 
+**Support access with the business's consent (D-153 step 7, migration 0027).** The business's Admin (`settings.manage`)
+opens a 24 h grant (`support_grant`, tenant table + RLS; one open per business) and can end it at any time. Only while it
+is open, and the business is not closed, does `POST /api/admin/businesses/:id/support-view` (owner or support role) issue
+a **support token**: signed with `PLATFORM_JWT_SECRET` but audience `ezitrd-support` and `use: support`, so it is neither
+a business nor a console token (tested all ways); claims = staff id + name, tenant id, grant id; at most 15 min and never
+past the grant; renewed by `POST /api/admin/support/renew` (staff still active with an authenticator, grant still open).
+Business routes accept it in `route.ts` (`runSupportRoute`): **GET only** (anything else 403 `SUPPORT_READ_ONLY` before the
+database is touched), the grant is re-checked inside the request's `withTenant` transaction (ended / expired / another
+business = 404; RLS applies as always), `noSupport` routes (the whole-business export) = 404, the stand-in user has every
+permission but no `app_user` row and `ctx.audit` / after-commit work throw. Every request is written to the business's
+`support_access_log` (path without query string) and, through `Deps.onSupportView` (platform pool), to `platform_audit`
+(`support.view`) before the handler runs: if either write fails the page is not shown. Opening the view writes both audit
+logs (`support_access.open` / `support.open_view`). The browser keeps the token only in that tab's sessionStorage; the
+console passes it in the URL fragment (never sent to a server or logged). Tests: `support-access.int.test.ts`, tenancy
+suite "support access granted by A gives nothing in B" (incl. every non-GET route refused), `e2e/admin.e2e.ts` test 9.
+
 ## 3. Roles and permissions (D-13)
 Permission keys (shared constant in `packages/shared`; the SQL in `0008` must match):
 

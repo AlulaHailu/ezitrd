@@ -14,6 +14,7 @@ import { PreferencesSection } from './PreferencesSection';
 import { RemindersSection } from './RemindersSection';
 import { SalesSection } from './SalesSection';
 import { StockSection } from './StockSection';
+import { SupportSection } from './SupportSection';
 import { TaxSection } from './TaxSection';
 import { t } from '@/lib/i18n';
 
@@ -207,6 +208,9 @@ export default function SettingsPage() {
           <section id="data">
             <ExportSection />
           </section>
+          <section id="support">
+            <SupportSection />
+          </section>
         </div>
       </div>
     </>
@@ -222,6 +226,7 @@ const SECTIONS = () => [
   { id: 'sales', label: t('common.sales') },
   { id: 'reminders', label: t('common.reminders') },
   { id: 'data', label: t('settings.list.yourData') },
+  { id: 'support', label: t('settings.support.title') },
 ];
 
 /** Side menu (owner's reference "Input 2"): every section stays on the page; the menu jumps to one and marks

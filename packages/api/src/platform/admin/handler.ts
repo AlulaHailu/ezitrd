@@ -64,6 +64,7 @@ import {
   signupLists,
   type AttentionItem,
 } from './read';
+import { openSupportView, renewSupportView, supportGrantOf } from './support';
 import { base32Encode, newTotpSecret, otpauthUri, verifyTotp } from './totp';
 import {
   ACCESS_TTL_SEC,
@@ -105,6 +106,7 @@ const LIMITS: Record<string, { max: number; windowMs: number }> = {
   'POST /api/admin/auth/refresh': { max: 120, windowMs: 60_000 },
   'POST /api/admin/auth/setup/start': { max: 20, windowMs: 3_600_000 },
   'POST /api/admin/auth/setup/finish': { max: 20, windowMs: 3_600_000 },
+  'POST /api/admin/support/renew': { max: 60, windowMs: 60_000 },
 };
 
 const emailField = z.string().trim().min(3).max(254);
@@ -702,7 +704,26 @@ export function createAdminHandler(deps: AdminDeps): AdminHandler {
           { headers: { 'x-session-idle-remaining': String(a.idleRemainingSec) } },
         );
       }
+      case 'POST /api/admin/support/renew': {
+        // D-153 step 7: the support tab renews its own token; the token is the credential (no console cookie there).
+        const t = parse(z.object({ token: z.string().min(20).max(4000) }), body);
+        return ok(await renewSupportView(db(), config, t.token, ip));
+      }
       default: {
+        const view = /^POST \/api\/admin\/businesses\/([^/]+)\/support-view$/.exec(key);
+        if (view) {
+          const a = await authenticate(request, ip);
+          requireRole(a, 'owner', 'support');
+          if (!uuid.safeParse(view[1]).success) throw NOT_FOUND;
+          const v = await openSupportView(
+            db(),
+            config,
+            { id: a.admin.id, name: a.admin.full_name, email: a.admin.email },
+            view[1]!,
+            ip,
+          );
+          return ok(v, { headers: { 'x-session-idle-remaining': String(a.idleRemainingSec) } });
+        }
         const done = await actionRoute(request, ip, key, body);
         if (done) return done;
         const moneyOut = await moneyRoute(request, ip, key, url, body);
@@ -1021,7 +1042,9 @@ If you did not expect this, ignore this email.
       if (!z.string().uuid().safeParse(detail[1]).success) throw NOT_FOUND;
       const d = await businessDetail(db(), now, detail[1]!, { money });
       if (!d) throw NOT_FOUND;
-      return ok(d, { headers });
+      // D-153 step 7: whether the business lets support look right now (the "Open read-only view" button).
+      const grant = d.summary.status === 'closed' ? null : await supportGrantOf(db(), detail[1]!);
+      return ok({ ...d, supportAccess: grant }, { headers });
     }
     switch (key) {
       case 'GET /api/admin/overview': {

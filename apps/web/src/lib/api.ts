@@ -23,6 +23,8 @@ export interface SessionPayload {
   languages: Language[];
   /** D-152: the business this session belongs to (one address for every business; one session per browser). */
   workspace: { id: string; name: string };
+  /** D-153 step 7: set only in a support view (EziTrd staff, read-only, with the business's consent). */
+  support?: { staffName: string; until: string };
 }
 
 /** Sign-in answer: signed in, or the same email + password opened several businesses and the person chooses. */
@@ -139,8 +141,123 @@ async function postRefresh(): Promise<Response> {
   return send();
 }
 
+// ---------------------------------------------------------------------------
+// D-153 step 7: support view. The console opens /support-view#<token> in a new tab; the token is kept in this tab's
+// sessionStorage only (never a cookie, never sent to another tab) and renewed from the console API while the
+// business's grant lasts. The server refuses every write with it, whatever the screen shows.
+// ---------------------------------------------------------------------------
+export const SUPPORT_VIEW_KEY = 'ezitrd_support_view';
+const SUPPORT_ENDED_KEY = 'ezitrd_support_view_ended';
+
+/** This tab was a support view that has ended (shows "the view has ended" instead of the sign-in page). */
+export function supportViewEnded(): boolean {
+  try {
+    return window.sessionStorage.getItem(SUPPORT_ENDED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Called by /support-view with the token from the console: this tab becomes a support view. */
+export function beginSupportView(token: string): void {
+  window.sessionStorage.removeItem(SUPPORT_ENDED_KEY);
+  window.sessionStorage.setItem(SUPPORT_VIEW_KEY, token);
+}
+
+export function supportViewToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(SUPPORT_VIEW_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function endSupportView(): void {
+  try {
+    if (window.sessionStorage.getItem(SUPPORT_VIEW_KEY))
+      window.sessionStorage.setItem(SUPPORT_ENDED_KEY, '1');
+    window.sessionStorage.removeItem(SUPPORT_VIEW_KEY);
+  } catch {
+    // storage blocked: nothing kept
+  }
+  accessToken = null;
+}
+
+interface MeForSupport {
+  user: SessionUser;
+  permissions: string[];
+  calendar: SessionPayload['calendar'];
+  workspace: { id: string; name: string };
+  support: { staffName: string; until: string } | null;
+}
+
+/** Builds the tab's session from the support token: who the business is, what the screens may show. */
+async function supportSession(token: string, expiresAt: string | null): Promise<SessionPayload | null> {
+  accessToken = token;
+  const res = await fetch('/api/me', { headers: { authorization: `Bearer ${token}` } });
+  if (!res.ok) {
+    endSupportView();
+    return null;
+  }
+  const me = (await res.json()) as MeForSupport;
+  if (!me.support) {
+    endSupportView();
+    return null;
+  }
+  const expiresIn = expiresAt ? Math.max(30, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000)) : 300;
+  return {
+    accessToken: token,
+    expiresIn,
+    idleRemainingSec: 24 * 3600, // no idle sign-out: the token's own 15 minutes and the grant are the limits
+    user: me.user,
+    permissions: me.permissions,
+    calendar: me.calendar,
+    language: 'en',
+    languages: ['en'],
+    workspace: me.workspace,
+    support: me.support,
+  };
+}
+
+/** The support token of this tab -> session (or null when the view has ended). */
+export async function startSupportView(): Promise<SessionPayload | null> {
+  const token = supportViewToken();
+  const s = token ? await supportSession(token, null) : null;
+  setSession(s);
+  return s;
+}
+
+/** A fresh support token (the console checks the grant and the staff member again). */
+async function renewSupportView(token: string): Promise<SessionPayload | null> {
+  const res = await fetch('/api/admin/support/renew', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  if (!res.ok) {
+    endSupportView();
+    return null;
+  }
+  const out = (await res.json()) as { token: string; expiresAt: string };
+  window.sessionStorage.setItem(SUPPORT_VIEW_KEY, out.token);
+  return supportSession(out.token, out.expiresAt);
+}
+
 /** One refresh at a time, even if many requests hit 401 together (parallel refreshes would trip reuse detection). */
 export function refreshSession(): Promise<SessionPayload | null> {
+  const support = supportViewToken();
+  if (support) {
+    refreshing ??= renewSupportView(support)
+      .catch(() => null)
+      .then((s) => {
+        setSession(s);
+        return s;
+      })
+      .finally(() => {
+        refreshing = null;
+      });
+    return refreshing;
+  }
   refreshing ??= postRefresh()
     .then(async (res) => {
       const body = await parse(res);
@@ -242,7 +359,7 @@ function randomKey(): string {
 
 /** Tell the server the user is here. Call ONLY after real input (click, key, scroll, touch), at most once a minute. */
 export async function sendHeartbeat(): Promise<void> {
-  if (!accessToken) return;
+  if (!accessToken || supportViewToken()) return; // a support view writes nothing, not even activity
   // keepalive: a click on a link still records the activity while the page unloads.
   await api(HEARTBEAT, { method: 'POST', keepalive: true }).catch(() => undefined);
 }

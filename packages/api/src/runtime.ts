@@ -11,6 +11,8 @@ import { openAppDb } from './db';
 import { createHandler, type Handler } from './http/handle';
 import type { Deps } from './http/route';
 import { createAdminHandler } from './platform/admin/handler';
+import { supportViewAuditor } from './platform/admin/support';
+import { openPlatformDb } from './platform/tenants';
 import { createApexHandler } from './platform/apex';
 import { startJobScheduler } from './platform/jobs';
 import { createMailer } from './services/mail';
@@ -37,20 +39,34 @@ function shared(): Shared {
 
 let handler: Handler | null = null;
 
+const PLATFORM_KEY = Symbol.for('ezitrd.api.platform');
+/** Once per process, like the app pool (a code change in `next dev` must not open another pool). */
+function platformPool(deps: Deps) {
+  const g = globalThis as { [PLATFORM_KEY]?: ReturnType<typeof openPlatformDb> };
+  g[PLATFORM_KEY] ??= openPlatformDb(deps.config, 2);
+  return g[PLATFORM_KEY];
+}
+
 /** The handler for this process. Configuration errors (e.g. a missing JWT_SECRET) surface on the first request. */
 export function liveHandler(): Handler {
   if (!handler) {
     const { deps, logger } = shared();
-    handler = createHandler(deps, {
-      logger,
-      apex: createApexHandler({ config: deps.config, mailer: deps.mailer, logger }),
-      admin: createAdminHandler({
-        config: deps.config,
-        mailer: deps.mailer,
-        passwords: deps.passwords,
+    // The console (D-153) and the support-view log share one small platform pool, opened only when the console is on.
+    const platform = deps.config.platformAdmin ? platformPool(deps) : undefined;
+    handler = createHandler(
+      { ...deps, ...(platform ? { onSupportView: supportViewAuditor(platform) } : {}) },
+      {
         logger,
-      }),
-    });
+        apex: createApexHandler({ config: deps.config, mailer: deps.mailer, logger }),
+        admin: createAdminHandler({
+          config: deps.config,
+          mailer: deps.mailer,
+          passwords: deps.passwords,
+          logger,
+          ...(platform ? { platform } : {}),
+        }),
+      },
+    );
   }
   return handler;
 }

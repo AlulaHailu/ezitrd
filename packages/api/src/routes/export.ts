@@ -10,6 +10,7 @@ export const exportRoutes: RouteDef[] = [
     auth: 'user',
     permission: 'settings.manage',
     rateLimit: { max: 3, timeWindow: '1 minute' }, // per IP: the archive is built in memory. PROPOSED.
+    noSupport: true, // D-153 step 7: a support view reads screens; it never takes the whole business away
     async handler(ctx) {
       const { tenant, trx } = ctx;
       const now = new Date();

@@ -4,12 +4,14 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { IdleGuard } from '@/components/IdleGuard';
-import { api, setIdleHandler } from '@/lib/api';
+import { api, setIdleHandler, supportViewEnded } from '@/lib/api';
 import { useBranding, useLogo } from '@/lib/branding';
 import { LanguageSwitch, t } from '@/lib/i18n';
 import { safeNext, signOutIdle } from '@/lib/idle';
 import { useSession } from '@/lib/session';
 import { NOTIFICATIONS_CHANGED } from '@/lib/notifications';
+import { fmtDateTime } from '@/lib/dates';
+import { SUPPORT_ACCESS_CHANGED } from '@/lib/support';
 
 // The menu in sections by area of work (D-143). An entry shows when the user has ANY of its permissions (and,
 // for `tax` entries, only while tax is on, D-42); a section with no visible entry is left out.
@@ -86,13 +88,24 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   // Tax on/off decides whether tax entries show; read once per signed-in user (path change re-reads it, so
   // turning tax on in Settings shows the entry on the next page).
   const [taxOn, setTaxOn] = useState(false);
+  // D-153 step 7: while the business lets EziTrd support look, every page says so (read with the same /api/me).
+  const [supportUntil, setSupportUntil] = useState<string | null>(null);
+  const [supportN, setSupportN] = useState(0);
   const signedIn = !!session;
   useEffect(() => {
     if (!signedIn) return;
-    api<{ taxEnabled: boolean }>('/api/me')
-      .then((m) => setTaxOn(m.taxEnabled))
+    api<{ taxEnabled: boolean; supportAccessUntil: string | null }>('/api/me')
+      .then((m) => {
+        setTaxOn(m.taxEnabled);
+        setSupportUntil(m.supportAccessUntil);
+      })
       .catch(() => undefined);
-  }, [signedIn, path]);
+  }, [signedIn, path, supportN]);
+  useEffect(() => {
+    const again = () => setSupportN((x) => x + 1);
+    window.addEventListener(SUPPORT_ACCESS_CHANGED, again);
+    return () => window.removeEventListener(SUPPORT_ACCESS_CHANGED, again);
+  }, []);
 
   // Unread reminders for the bell. Read on every page change and when the Reminders page marks something read,
   // never on a timer: a background request would count as activity and defeat the 15-minute idle sign-out (D-83).
@@ -110,6 +123,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (loading || session) return;
+    // A support view that ended (grant ended, token refused) goes to its own page, not to the sign-in page.
+    if (supportViewEnded()) return void router.replace('/support-view');
     const next = safeNext(window.location.pathname + window.location.search);
     router.replace(next ? `/login?next=${encodeURIComponent(next)}` : '/login');
   }, [loading, session, router]);
@@ -154,6 +169,32 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <div className="powered">{t('layout.poweredByEzitrd')}</div>
       </aside>
       <div className="main">
+        {session.support ? (
+          <div className="banner support-banner" role="status">
+            {t('layout.supportViewBanner', {
+              name: session.workspace.name,
+              until: fmtDateTime(session.support.until, session.calendar),
+            })}
+          </div>
+        ) : (
+          supportUntil && (
+            <div className="banner support-banner" role="status">
+              {t('layout.supportAccessOpenUntil', { until: fmtDateTime(supportUntil, session.calendar) })}{' '}
+              {can('settings.manage') && (
+                <button
+                  className="btn small"
+                  onClick={() =>
+                    void api('/api/settings/support-access/end', { method: 'POST' })
+                      .then(() => window.dispatchEvent(new Event(SUPPORT_ACCESS_CHANGED)))
+                      .catch(() => undefined)
+                  }
+                >
+                  {t('layout.endSupportAccessNow')}
+                </button>
+              )}
+            </div>
+          )
+        )}
         {branding?.status === 'read_only' && (
           <div className="banner">{t('layout.thisWorkspaceIsReadOnly')}</div>
         )}
@@ -167,15 +208,24 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               {t('common.reminders')}
               {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
             </a>
-            <LanguageSwitch languages={session.languages} />
+            {!session.support && <LanguageSwitch languages={session.languages} />}
             <span className="pill mute">{session.user.role.name}</span>
-            <button className="btn small" onClick={() => void signOut().then(() => router.replace('/login'))}>
-              {t('layout.signOut')}
-            </button>
+            {session.support ? (
+              <button className="btn small" onClick={() => void signOut().then(() => window.close())}>
+                {t('layout.closeSupportView')}
+              </button>
+            ) : (
+              <button
+                className="btn small"
+                onClick={() => void signOut().then(() => router.replace('/login'))}
+              >
+                {t('layout.signOut')}
+              </button>
+            )}
           </div>
         </header>
         <main className="content">{children}</main>
-        <IdleGuard />
+        {!session.support && <IdleGuard />}
       </div>
     </div>
   );

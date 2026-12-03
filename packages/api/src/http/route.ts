@@ -14,13 +14,14 @@
 // serialization failure or deadlock (withStockRetry, D-99).
 // Routes are plain data (RouteDef), so tests can be generated from the same table (docs/05 §8 items 3 and 11).
 import { createHash } from 'node:crypto';
-import { withTenant, type AppDb, type TenantTx } from '@ezitrd/db';
+import { sql, withTenant, type AppDb, type TenantTx } from '@ezitrd/db';
 import { withStockRetry } from '@ezitrd/stock-engine';
-import type { PermissionKey } from '@ezitrd/shared';
+import { PERMISSION_KEYS, type PermissionKey } from '@ezitrd/shared';
 import { z, type ZodType } from 'zod';
 import type { Config } from '../config';
 import { verifyAccessToken, type Passwords } from '../auth/crypto';
 import { checkAndTouchSession } from '../auth/session';
+import { verifySupportToken, type SupportClaims } from '../auth/support-token';
 import { writeAudit, type AuditEntry } from '../services/audit';
 import type { Mailer } from '../services/mail';
 import type { UploadedFile } from './body';
@@ -35,6 +36,26 @@ export interface Deps {
   db: AppDb;
   mailer: Mailer;
   passwords: Passwords;
+  /** D-153 step 7: called for every page a support token opens, so it is also in the console's audit log (platform
+   *  pool, set by runtime.ts). Awaited: if the console log cannot be written, the page is not shown. */
+  onSupportView?: (e: SupportViewEvent) => Promise<void>;
+}
+
+export interface SupportViewEvent {
+  staffId: string;
+  staffName: string;
+  tenantId: string;
+  grantId: string;
+  path: string;
+  ip: string | null;
+}
+
+/** A support view (D-153 step 7): EziTrd staff reading this business with its Admin's consent, read-only. */
+export interface SupportSession {
+  staffId: string;
+  staffName: string;
+  grantId: string;
+  until: Date;
 }
 
 export interface CurrentUser {
@@ -72,6 +93,8 @@ export interface Ctx<P = unknown, Q = unknown, B = unknown> {
   clearCookie(name: string, opts: CookieOptions): void;
   audit(e: AuditEntry): Promise<void>;
   afterCommit(fn: () => Promise<void>): void;
+  /** Set only on a support view (read-only, GET only); `user` is then a stand-in with no row in app_user. */
+  support?: SupportSession;
 }
 
 /** Tenant tables whose ids appear as :id in a URL (for the generated cross-tenant tests). */
@@ -134,6 +157,8 @@ interface RouteBase<P, Q, B> {
   stock?: boolean;
   /** For generated cross-tenant tests: the :id param refers to a row of this tenant table. */
   idOf?: IdTable;
+  /** A GET a support view may not use (the whole-business export): 404 for a support token. */
+  noSupport?: boolean;
 }
 
 /** 'signed-in' = any active user of the tenant; otherwise the named permission is required. */
@@ -391,6 +416,94 @@ async function runPublicRoute(
   return def.handler(pctx);
 }
 
+/** The stand-in user of a support view: every permission, so each screen shows what the business's Admin would see;
+ *  writes never reach a handler (only GET routes run). Its id matches no app_user row. */
+const SUPPORT_USER_ID = '00000000-0000-0000-0000-000000000000';
+function supportUser(staffName: string): CurrentUser {
+  return {
+    id: SUPPORT_USER_ID,
+    email: '',
+    fullName: staffName,
+    roleId: SUPPORT_USER_ID,
+    roleCode: 'ezitrd_support',
+    roleName: 'EziTrd support',
+    tokenVersion: 0,
+    permissions: new Set(PERMISSION_KEYS),
+  };
+}
+
+const supportReadOnly = () =>
+  new HttpError(403, 'SUPPORT_READ_ONLY', 'This is a read-only support view. Nothing can be changed here.');
+
+/** D-153 step 7: a request with a support token. GET only; the business's grant must be open (else 404, as for a
+ *  business that is not there); the page is written to the business's support_access_log and the console's audit
+ *  log before the handler runs; RLS applies as for every request (withTenant). */
+async function runSupportRoute(
+  def: UserRouteDef<unknown, unknown, unknown>,
+  claims: SupportClaims,
+  req: RouteRequest,
+  deps: Deps,
+  reply: ReplyState,
+  opts: RunOptions,
+): Promise<unknown> {
+  if (def.method !== 'GET') throw supportReadOnly();
+  if (def.noSupport) throw notFound();
+  const tenant = await resolveTenantById(deps.db, claims.tenantId);
+  if (!tenant) throw notFound();
+  opts.onTenant?.(tenant.id);
+  const path = req.pathAndQuery.split('?')[0]!;
+  return withTenant(deps.db, tenant.id, async (trx) => {
+    const grant = await trx
+      .selectFrom('support_grant')
+      .select(['id', 'until'])
+      .where('tenant_id', '=', tenant.id) // defence in depth: RLS already limits to this tenant
+      .where('id', '=', claims.grantId)
+      .where('ended_at', 'is', null)
+      .where('until', '>', sql<Date>`now()`)
+      .executeTakeFirst();
+    if (!grant) throw notFound();
+    await trx
+      .insertInto('support_access_log')
+      .values({
+        tenant_id: tenant.id,
+        grant_id: grant.id,
+        staff_id: claims.staffId,
+        staff_name: claims.staffName,
+        path: path.slice(0, 300),
+      })
+      .execute();
+    await deps.onSupportView?.({
+      staffId: claims.staffId,
+      staffName: claims.staffName,
+      tenantId: tenant.id,
+      grantId: grant.id,
+      path: path.slice(0, 300),
+      ip: req.ip,
+    });
+    const params = parse(def.params, req.params, 'path parameters');
+    const query = parse(def.query, req.query, 'query');
+    const ctx: Ctx = {
+      deps,
+      tenant,
+      trx,
+      user: supportUser(claims.staffName),
+      params,
+      query,
+      body: undefined,
+      file: null,
+      ...replyHelpers(req, reply),
+      audit: async () => {
+        throw supportReadOnly(); // a GET never audits; refuse rather than write as nobody
+      },
+      afterCommit: () => {
+        throw supportReadOnly();
+      },
+      support: { staffId: claims.staffId, staffName: claims.staffName, grantId: grant.id, until: grant.until },
+    };
+    return def.handler(ctx);
+  });
+}
+
 /** Runs steps 2-6 above and the handler. Returns the body to send (undefined = 204); status and headers are
  *  in `reply`. Throws HttpError / StockError / anything else for handle.ts to turn into a response. */
 export async function runRoute(
@@ -405,7 +518,13 @@ export async function runRoute(
   // D-152: the tenant is the one the server signed into the access token, never anything else in the request.
   const token = bearer(req.headers);
   const claims = token ? await verifyAccessToken(deps.config, token) : null;
-  if (!claims) throw unauthorized();
+  if (!claims) {
+    // Not a business token: maybe a support view's token (D-153 step 7). Off while the console is off.
+    const secret = deps.config.platformAdmin?.jwtSecret;
+    const support = token && secret ? await verifySupportToken(secret, token) : null;
+    if (support) return runSupportRoute(def, support, req, deps, reply, opts);
+    throw unauthorized();
+  }
   const tenant = await resolveTenantById(deps.db, claims.tid);
   // Closed (or gone) since the token was issued: the session is over.
   if (!tenant) throw unauthorized('Your session has ended. Please sign in again.');

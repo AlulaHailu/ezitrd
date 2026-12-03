@@ -755,6 +755,27 @@ export interface SubscriptionPayment {
   voided_by: string | null;
 }
 
+export interface SupportAccessLog {
+  created_at: Generated<Timestamp>;
+  grant_id: string;
+  id: Generated<string>;
+  path: string;
+  staff_id: string;
+  staff_name: string;
+  tenant_id: string;
+}
+
+export interface SupportGrant {
+  ended_at: Timestamp | null;
+  ended_by: string | null;
+  granted_at: Generated<Timestamp>;
+  granted_by: string;
+  id: Generated<string>;
+  reason: string | null;
+  tenant_id: string;
+  until: Timestamp;
+}
+
 export interface TaxRate {
   id: Generated<string>;
   is_active: Generated<boolean>;
@@ -961,6 +982,8 @@ export interface DB {
   store: Store;
   subscription: Subscription;
   subscription_payment: SubscriptionPayment;
+  support_access_log: SupportAccessLog;
+  support_grant: SupportGrant;
   tax_rate: TaxRate;
   tenant: Tenant;
   tenant_file: TenantFile;

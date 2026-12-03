@@ -290,6 +290,25 @@ Memory: the console adds a few pages and queries; no new dependency except a sma
   15 min per IP), so a setting `ADMIN_LOGIN_LIMIT` (default 10) exists; only `e2e/global-setup.ts` sets it (100). **Never set
   it live.** Deploy: set `PLATFORM_JWT_SECRET` + `PLATFORM_TOTP_KEY`, run `pnpm db:migrate` (0023-0026), then
   `pnpm admin:create` (docs/ops/deploy.md). Next: step 7 (support access with the business's consent).
+- **Step 7 built (2026-12-03), test first.** Migration 0027: `support_grant` (one open per business, 24 h) and
+  `support_access_log` (tenant tables + RLS; both now in the data export). Business: `routes/support.ts`
+  (`GET/POST /api/settings/support-access`, `POST …/end`; `settings.manage`; also while read-only; audited
+  `support_access.grant` / `.end`); `/api/me` returns `supportAccessUntil` (banner + End now on every page) and, for a
+  support view, `support` + `workspace`. Token: `auth/support-token.ts` (console secret, own audience `ezitrd-support`).
+  Console: `platform/admin/support.ts` (`openSupportView`, `renewSupportView`, `supportGrantOf`, `supportViewAuditor`),
+  `POST /api/admin/businesses/:id/support-view` (owner + support), `POST /api/admin/support/renew` (token is the
+  credential, 60/min/IP), business page shows "Open read-only view (ends …)" or "not allowed by the business".
+  `route.ts` `runSupportRoute`: GET only, grant re-checked per request, both logs before the handler, export refused
+  (`noSupport`). Web: `/support-view#token` (tab-only sessionStorage), support banner, "Close view", no language
+  switch / idle guard / heartbeat in a support view, Settings → Support access (grant with optional problem, end, list of
+  screens opened: background calls hidden, repeats in a row shown once; all requests stay in the database log), texts in
+  `en.ts` + `am.ts` (Amharic draft for the owner to check). Tests: `support-access.int.test.ts` (15), 3 tenancy cases,
+  `e2e/admin.e2e.ts` 9th test (screenshots `test-results/admin/support-view.png`, `support-access-settings.png`).
+- Decided while building (Claude): the stand-in user of a support view has every permission (it shows what the Admin
+  would see, incl. costs; writes never reach a handler); a support view always uses English; pressing "allow" again while
+  open does not stretch the 24 h; a support token stays usable at most 15 min after a staff member is deactivated (renew
+  refuses at once; the grant check per request stops it the moment the business ends access); renewals are logged as
+  `support.renew_view` in the console log only.
 
 ## 6. Owner's answers (2026-12-02)
 

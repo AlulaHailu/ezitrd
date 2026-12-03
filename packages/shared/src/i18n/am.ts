@@ -1101,4 +1101,28 @@ export const am: Dictionary = {
   'withholding.suggestedAmountBeforeVatRate':
     'የተጠቆመ፦ ከተ.እ.ታ በፊት ያለው መጠን × መጣኔ። በደረሰኙ ላይ ያለው መጠን የተለየ ከሆነ እሱን ይጻፉ።',
   'withholding.saveReceipt': 'ደረሰኙን አስቀምጥ',
+
+  // support access (D-153 step 7)
+  'settings.support.title': 'የድጋፍ ፈቃድ',
+  'settings.support.explain':
+    'እገዛ ከፈለጉ፣ የEziTrd ድጋፍ ሰጪዎች መረጃዎን ለ24 ሰዓት እንዲያዩ መፍቀድ ይችላሉ። ማየት ብቻ ይችላሉ፦ ምንም ነገር መቀየር አይችሉም። በማንኛውም ጊዜ ማቆም ይችላሉ፤ የከፈቱት እያንዳንዱ ገጽ ከታች ይዘረዘራል።',
+  'settings.support.whatIsTheProblem': 'ችግሩ ምንድን ነው? (አማራጭ)',
+  'settings.support.allow24h': 'የEziTrd ድጋፍ መረጃዬን ለ24 ሰዓት እንዲያይ ፍቀድ',
+  'settings.support.granted': 'የEziTrd ድጋፍ አሁን መረጃዎን ለ24 ሰዓት ማየት ይችላል።',
+  'settings.support.openUntil': 'የEziTrd ድጋፍ መረጃዎን እስከ {until} ድረስ ማየት ይችላል።',
+  'settings.support.endNow': 'አሁን አቁም',
+  'settings.support.ended': 'የድጋፍ ፈቃዱ ቆሟል።',
+  'settings.support.whatSupportOpened': 'ድጋፍ ሰጪው የከፈታቸው',
+  'settings.support.nothingOpened': 'ድጋፍ ሰጪው እስካሁን ምንም አልከፈተም።',
+  'settings.support.when': 'መቼ',
+  'settings.support.who': 'ማን',
+  'settings.support.screen': 'ገጽ',
+  'layout.supportViewBanner': 'የEziTrd ድጋፍ ዕይታ፦ {name}። ማየት ብቻ፤ ምንም መቀየር አይቻልም። የሚያበቃው {until}።',
+  'layout.supportAccessOpenUntil': 'የEziTrd ድጋፍ መረጃዎን እስከ {until} ድረስ ማየት ይችላል።',
+  'layout.endSupportAccessNow': 'አሁን አቁም',
+  'layout.closeSupportView': 'ዕይታውን ዝጋ',
+  'supportView.ended': 'ይህ የድጋፍ ዕይታ አብቅቷል',
+  'supportView.openAgainFromConsole':
+    'ድርጅቱ የድጋፍ ፈቃዱን አቁሟል፣ ጊዜው አልፏል፣ ወይም ሊንኩ ቀድሞ ጥቅም ላይ ውሏል። ድርጅቱ አሁንም ከፈቀደ፣ ዕይታውን ከኮንሶሉ እንደገና ይክፈቱ።',
+  'supportView.goToConsole': 'ወደ ኮንሶሉ ሂድ',
 };

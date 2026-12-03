@@ -2,7 +2,17 @@
 // Session context: who is signed in and what they may do. Permissions here only decide what the UI shows;
 // the API checks every request itself.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, onSession, refreshSession, setSession, type LoginAnswer, type SessionPayload } from './api';
+import {
+  api,
+  endSupportView,
+  onSession,
+  refreshSession,
+  setSession,
+  startSupportView,
+  supportViewToken,
+  type LoginAnswer,
+  type SessionPayload,
+} from './api';
 
 interface SessionState {
   session: SessionPayload | null;
@@ -28,6 +38,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const off = onSession(setState);
     // The platform admin console (/admin, D-153) has its own session; a business refresh there is wasted.
     if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) setLoading(false);
+    // D-153 step 7: this tab is a support view (token in this tab's storage), not a business sign-in.
+    else if (supportViewToken()) void startSupportView().finally(() => setLoading(false));
     else void refreshSession().finally(() => setLoading(false));
     return off;
   }, []);
@@ -53,6 +65,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return null;
     },
     async signOut() {
+      if (session?.support) {
+        endSupportView(); // leaving a support view touches nothing on the server
+        setSession(null);
+        return;
+      }
       await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
       setSession(null);
     },

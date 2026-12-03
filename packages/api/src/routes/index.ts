@@ -17,6 +17,7 @@ import { salesReturnRoutes } from './sales-returns';
 import { settingsRoutes } from './settings';
 import { stockRoutes } from './stock';
 import { storeRoutes } from './stores';
+import { supportRoutes } from './support';
 import { taxRoutes } from './tax';
 import { transferRoutes } from './transfers';
 import { userRoutes } from './users';
@@ -28,6 +29,7 @@ export const ALL_ROUTES: RouteDef[] = [
   ...userRoutes,
   ...settingsRoutes,
   ...exportRoutes,
+  ...supportRoutes,
   ...storeRoutes,
   ...categoryRoutes,
   ...itemRoutes,

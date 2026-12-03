@@ -9,6 +9,7 @@ import { unzipFiles } from '../src/services/zip';
 import { syncReminders } from '../src/insight/reminders';
 import type { RouteDef } from '../src/http/route';
 import { signAccessToken } from '../src/auth/crypto';
+import { signSupportToken } from '../src/auth/support-token';
 import {
   addUser,
   call,
@@ -1241,6 +1242,87 @@ describe('§8.11 role matrix: every signed-in route x every preset role', () => 
       ).not.toContain(res.statusCode);
     } else {
       expect(res.statusCode, `${label(r)} should be forbidden for ${role}`).toBe(403);
+    }
+  });
+});
+
+describe('D-153 step 7: support access granted by A gives nothing in B', () => {
+  const grantA = async () => {
+    const r = await call(env.app, {
+      method: 'POST',
+      url: '/api/settings/support-access',
+      host: A.host,
+      token: A.admin.token,
+      body: {},
+    });
+    expect(r.statusCode).toBe(201);
+    return r.json().id as string;
+  };
+  const supportToken = (tenantId: string, grantId: string) =>
+    signSupportToken(
+      env.config.platformAdmin!.jwtSecret,
+      { staffId: RANDOM_ID, staffName: 'Probe', tenantId, grantId },
+      600,
+    );
+
+  it("A's grant and its log are invisible in B's transaction, and B cannot write under A", async () => {
+    const gid = await grantA();
+    await call(env.app, { url: '/api/items', token: await supportToken(A.id, gid) });
+    const seen = await withTenant(env.db, B.id, async (trx) => ({
+      grants: await trx.selectFrom('support_grant').select('id').execute(),
+      log: await trx.selectFrom('support_access_log').select('id').execute(),
+    }));
+    expect(seen).toEqual({ grants: [], log: [] });
+    const bAdmin = await env.platform
+      .selectFrom('app_user')
+      .select('id')
+      .where('tenant_id', '=', B.id)
+      .executeTakeFirstOrThrow();
+    await expect(
+      withTenant(env.db, B.id, (trx) =>
+        trx
+          .insertInto('support_grant')
+          .values({ tenant_id: A.id, granted_by: bAdmin.id, until: new Date(Date.now() + 3_600_000) })
+          .execute(),
+      ),
+    ).rejects.toThrow();
+    const sb = await call(env.app, {
+      url: '/api/settings/support-access',
+      host: B.host,
+      token: B.admin.token,
+    });
+    expect(sb.json()).toEqual({ grant: null, log: [] });
+  });
+
+  it("a support token naming B with A's grant is 404 everywhere in B; with A it works", async () => {
+    const gid = await grantA();
+    const forB = await supportToken(B.id, gid);
+    for (const url of ['/api/me', '/api/items', '/api/customers', '/api/settings/support-access']) {
+      const r = await call(env.app, { url, token: forB });
+      expect(r.statusCode, url).toBe(404);
+    }
+    expect(
+      (await call(env.app, { url: '/api/items', token: await supportToken(A.id, gid) })).statusCode,
+    ).toBe(200);
+    const bLog = await env.platform
+      .selectFrom('support_access_log')
+      .select('id')
+      .where('tenant_id', '=', B.id)
+      .execute();
+    expect(bLog).toEqual([]);
+  });
+
+  it('every signed-in route refuses a support token for anything but GET', async () => {
+    const gid = await grantA();
+    const token = await supportToken(A.id, gid);
+    for (const r of userRoutes.filter((x) => x.method !== 'GET')) {
+      const res = await call(env.app, {
+        method: r.method,
+        url: urlWith(r, RANDOM_ID),
+        token,
+        body: sampleBody(r),
+      });
+      expect(res.statusCode, label(r)).toBe(403);
     }
   });
 });

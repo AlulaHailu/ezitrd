@@ -20,6 +20,7 @@ import {
   putTenantFile,
 } from '../services/storage';
 import { taxEnabled } from './items';
+import { openSupportGrant } from './support';
 
 const MAX_LOGO_BYTES = 1024 * 1024; // docs/05 §6
 const MAX_LOGO_PIXELS = 4000 * 4000; // refuses "decompression bomb" images
@@ -218,14 +219,18 @@ export const settingsRoutes: RouteDef[] = [
     url: '/api/me',
     auth: 'user',
     permission: 'signed-in',
-    async handler({ user, tenant, trx, deps }) {
+    async handler({ user, tenant, trx, deps, support }) {
       const u = user!;
-      const row = await trx
-        .selectFrom('app_user')
-        .select('language')
-        .where('tenant_id', '=', tenant.id)
-        .where('id', '=', u.id)
-        .executeTakeFirstOrThrow();
+      // A support view (D-153 step 7) has no app_user row: English (EziTrd staff work in English).
+      const row = support
+        ? { language: 'en' }
+        : await trx
+            .selectFrom('app_user')
+            .select('language')
+            .where('tenant_id', '=', tenant.id)
+            .where('id', '=', u.id)
+            .executeTakeFirstOrThrow();
+      const grant = await openSupportGrant(trx, tenant.id);
       return {
         /** D-42: when false, the web app shows no tax fields, columns or menus at all. */
         taxEnabled: await taxEnabled(trx, tenant.id),
@@ -240,6 +245,11 @@ export const settingsRoutes: RouteDef[] = [
         },
         permissions: [...u.permissions].sort(),
         tenant: { subdomain: tenant.subdomain, ...brandingOf(tenant) },
+        workspace: { id: tenant.id, name: tenant.companyName },
+        /** D-153 step 7: EziTrd support may see this business's data until then (banner on every page). */
+        supportAccessUntil: grant?.until ?? null,
+        /** Set only on a support view: who is looking, until when (read-only). */
+        support: support ? { staffName: support.staffName, until: support.until } : null,
       };
     },
   }),
