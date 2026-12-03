@@ -51,7 +51,7 @@ Words follow the landing site (`apps/web/public/site/assets/i18n-am.js`) where i
 | statement | የሂሳብ መግለጫ | |
 | balance | ቀሪ ሂሳብ | |
 | overdue | ጊዜው ያለፈ | |
-| aging | የዕዳ ዕድሜ | landing |
+| aging | የዕዳ ዕድሜ (the report: የዕዳ ዕድሜ ሪፖርት; not ያረጁ, which would leave out debts not yet due) | landing; kept 2026-12-03 after the owner asked |
 | due date | የክፍያ ቀን | |
 | invoice (customer) | ደረሰኝ | landing — legal name of a tax invoice is OPEN (Q15) |
 | draft | ረቂቅ | |

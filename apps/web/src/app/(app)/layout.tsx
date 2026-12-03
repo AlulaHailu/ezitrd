@@ -3,6 +3,7 @@
 // Hiding nav items is cosmetic; the API refuses anything the user may not do.
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Icon, type IconName } from '@/components/Icon';
 import { IdleGuard } from '@/components/IdleGuard';
 import { api, setIdleHandler, supportViewEnded } from '@/lib/api';
 import { useBranding, useLogo } from '@/lib/branding';
@@ -13,66 +14,112 @@ import { NOTIFICATIONS_CHANGED } from '@/lib/notifications';
 import { fmtDateTime } from '@/lib/dates';
 import { SUPPORT_ACCESS_CHANGED } from '@/lib/support';
 
-// The menu in sections by area of work (D-143). An entry shows when the user has ANY of its permissions (and,
-// for `tax` entries, only while tax is on, D-42); a section with no visible entry is left out.
-type NavEntry = { href: string; label: string; anyOf: string[]; tax?: boolean };
-const NAV = (): { section: string; entries: NavEntry[] }[] => [
+// The menu in sections by area of work (D-143), each entry with an icon and each section foldable (D-154). An
+// entry shows when the user has ANY of its permissions (and, for `tax` entries, only while tax is on, D-42); a
+// section with no visible entry is left out.
+type NavEntry = { href: string; icon: IconName; label: string; anyOf: string[]; tax?: boolean };
+const NAV = (): { id: string; section: string; entries: NavEntry[] }[] => [
   {
+    id: 'overview',
     section: t('layout.overview'),
     entries: [
-      { href: '/dashboard', label: t('layout.dashboard'), anyOf: ['dashboard.view'] },
-      { href: '/reports', label: t('common.reports'), anyOf: ['reports.view'] },
+      { href: '/dashboard', icon: 'dashboard', label: t('layout.dashboard'), anyOf: ['dashboard.view'] },
+      { href: '/reports', icon: 'reports', label: t('common.reports'), anyOf: ['reports.view'] },
     ],
   },
   {
+    id: 'sales',
     section: t('common.sales'),
     entries: [
-      { href: '/sales', label: t('common.sales'), anyOf: ['sales.view'] },
-      { href: '/sales-returns', label: t('common.customerReturns'), anyOf: ['sales.view'] },
-      { href: '/customers', label: t('common.customers'), anyOf: ['customers.view'] },
+      { href: '/sales', icon: 'sales', label: t('common.sales'), anyOf: ['sales.view'] },
+      { href: '/sales-returns', icon: 'returnIn', label: t('common.customerReturns'), anyOf: ['sales.view'] },
+      { href: '/customers', icon: 'customers', label: t('common.customers'), anyOf: ['customers.view'] },
     ],
   },
   {
+    id: 'purchasing',
     section: t('layout.purchasing'),
     entries: [
-      { href: '/purchase-orders', label: t('common.purchaseOrders'), anyOf: ['orders.view'] },
-      { href: '/purchases', label: t('common.purchases'), anyOf: ['purchases.view'] },
-      { href: '/purchase-returns', label: t('common.returnsToVendors'), anyOf: ['purchases.view'] },
-      { href: '/vendors', label: t('common.vendors'), anyOf: ['vendors.view'] },
+      { href: '/purchase-orders', icon: 'orders', label: t('common.purchaseOrders'), anyOf: ['orders.view'] },
+      { href: '/purchases', icon: 'purchases', label: t('common.purchases'), anyOf: ['purchases.view'] },
+      {
+        href: '/purchase-returns',
+        icon: 'returnOut',
+        label: t('common.returnsToVendors'),
+        anyOf: ['purchases.view'],
+      },
+      { href: '/vendors', icon: 'vendors', label: t('common.vendors'), anyOf: ['vendors.view'] },
     ],
   },
   {
+    id: 'inventory',
     section: t('layout.inventory'),
     entries: [
-      { href: '/stock', label: t('common.stock'), anyOf: ['stock.view'] },
-      { href: '/items', label: t('common.items2'), anyOf: ['items.view'] },
-      { href: '/transfers', label: t('common.transfers'), anyOf: ['transfers.view'] },
-      { href: '/adjustments', label: t('layout.adjustments'), anyOf: ['stock.view'] },
+      { href: '/stock', icon: 'stock', label: t('common.stock'), anyOf: ['stock.view'] },
+      { href: '/items', icon: 'items', label: t('common.items2'), anyOf: ['items.view'] },
+      { href: '/transfers', icon: 'transfers', label: t('common.transfers'), anyOf: ['transfers.view'] },
+      { href: '/adjustments', icon: 'adjustments', label: t('layout.adjustments'), anyOf: ['stock.view'] },
     ],
   },
   {
+    id: 'finance',
     section: t('layout.finance'),
     entries: [
-      { href: '/payments', label: t('common.payments'), anyOf: ['payments.view'] },
-      { href: '/receivables', label: t('common.receivables'), anyOf: ['reports.view'] },
-      { href: '/payables', label: t('common.payables'), anyOf: ['reports.view'] },
-      { href: '/tax-summary', label: t('layout.taxSummary'), anyOf: ['reports.view'], tax: true },
+      { href: '/payments', icon: 'payments', label: t('common.payments'), anyOf: ['payments.view'] },
+      { href: '/receivables', icon: 'receivables', label: t('common.receivables'), anyOf: ['reports.view'] },
+      { href: '/payables', icon: 'payables', label: t('common.payables'), anyOf: ['reports.view'] },
+      {
+        href: '/tax-summary',
+        icon: 'tax',
+        label: t('layout.taxSummary'),
+        anyOf: ['reports.view'],
+        tax: true,
+      },
     ],
   },
   {
+    id: 'admin',
     section: t('layout.administration'),
     entries: [
-      { href: '/stores', label: t('common.storesAndUnits'), anyOf: ['stores.view', 'items.view'] },
+      {
+        href: '/stores',
+        icon: 'stores',
+        label: t('common.storesAndUnits'),
+        anyOf: ['stores.view', 'items.view'],
+      },
       {
         href: '/import',
+        icon: 'import',
         label: t('layout.import'),
         anyOf: ['items.manage', 'vendors.manage', 'customers.manage'],
       },
-      { href: '/users', label: t('layout.users'), anyOf: ['users.manage'] },
-      { href: '/settings', label: t('layout.settings'), anyOf: ['settings.manage', 'reminders.manage'] },
+      { href: '/users', icon: 'users', label: t('layout.users'), anyOf: ['users.manage'] },
+      {
+        href: '/settings',
+        icon: 'settings',
+        label: t('layout.settings'),
+        anyOf: ['settings.manage', 'reminders.manage'],
+      },
     ],
   },
 ];
+
+// Folded sections are remembered per browser (only which sections, nothing about the business).
+const FOLDED_KEY = 'ezitrd.nav.folded';
+function readFolded(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Two letters for the user's round badge: first letters of the first two names. */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.charAt(0) ?? '') + (parts[1]?.charAt(0) ?? '')).toUpperCase();
+}
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { session, loading, can, signOut } = useSession();
@@ -109,6 +156,19 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   // Unread reminders for the bell. Read on every page change and when the Reminders page marks something read,
   // never on a timer: a background request would count as activity and defeat the 15-minute idle sign-out (D-83).
+  const [folded, setFolded] = useState<string[]>([]);
+  useEffect(() => setFolded(readFolded()), []);
+  const toggle = (id: string) =>
+    setFolded((f) => {
+      const next = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
+      try {
+        localStorage.setItem(FOLDED_KEY, JSON.stringify(next));
+      } catch {
+        /* private mode: folding just isn't remembered */
+      }
+      return next;
+    });
+
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     if (!signedIn) return;
@@ -132,41 +192,70 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   if (loading || !session) return <div className="content muted">{t('common.loading')}</div>;
 
   const name = branding?.companyName ?? '';
+  const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+  const menu = NAV()
+    .map((sec) => ({
+      ...sec,
+      entries: sec.entries.filter((n) => n.anyOf.some((p) => can(p)) && (!n.tax || taxOn)),
+    }))
+    .filter((sec) => sec.entries.length > 0);
+  // Where am I: "Section / Page" in the header, from the menu entry of this page.
+  const here = menu.flatMap((sec) => sec.entries.map((n) => ({ sec, n }))).find(({ n }) => isActive(n.href));
   return (
     <div className="app">
       <aside className="side no-print">
         <div className="brandrow">
           <div className="logo">{logo ? <img src={logo} alt="" /> : name.charAt(0)}</div>
-          <span>{name}</span>
+          <span className="brandname">{name}</span>
         </div>
         <nav className="nav" aria-label={t('layout.main')}>
-          {NAV().map(({ section, entries }) => {
-            const shown = entries.filter((n) => n.anyOf.some((p) => can(p)) && (!n.tax || taxOn));
-            if (shown.length === 0) return null;
-            const id = `nav-${section.toLowerCase()}`;
+          {menu.map(({ id, section, entries }) => {
+            // The section of the open page never folds away.
+            const open = !folded.includes(id) || entries.some((n) => isActive(n.href));
+            const titleId = `nav-${id}`;
             return (
-              <div key={section} className="nav-section" role="group" aria-labelledby={id}>
-                <div className="nav-title" id={id}>
-                  {section}
-                </div>
-                {shown.map((n) => {
-                  const active = path === n.href || path.startsWith(`${n.href}/`);
-                  return (
-                    <a
-                      key={n.href}
-                      href={n.href}
-                      className={active ? 'active' : ''}
-                      aria-current={active ? 'page' : undefined}
-                    >
-                      {n.label}
-                    </a>
-                  );
-                })}
+              <div key={id} className="nav-section" role="group" aria-labelledby={titleId}>
+                <button
+                  type="button"
+                  className="nav-title"
+                  id={titleId}
+                  aria-expanded={open}
+                  onClick={() => toggle(id)}
+                >
+                  <span>{section}</span>
+                  <Icon name="chevron" size={14} />
+                </button>
+                {open &&
+                  entries.map((n) => {
+                    const active = isActive(n.href);
+                    return (
+                      <a
+                        key={n.href}
+                        href={n.href}
+                        className={active ? 'active' : ''}
+                        aria-current={active ? 'page' : undefined}
+                      >
+                        <Icon name={n.icon} />
+                        <span>{n.label}</span>
+                      </a>
+                    );
+                  })}
               </div>
             );
           })}
         </nav>
-        <div className="powered">{t('layout.poweredByEzitrd')}</div>
+        <div className="side-foot">
+          <div className="me">
+            <span className="av" aria-hidden="true">
+              {initials(session.user.fullName)}
+            </span>
+            <span className="me-txt">
+              <span className="me-name">{session.user.fullName}</span>
+              <span className="me-role">{session.user.role.name}</span>
+            </span>
+          </div>
+          <div className="powered">{t('layout.poweredByEzitrd')}</div>
+        </div>
       </aside>
       <div className="main">
         {session.support ? (
@@ -202,14 +291,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <div className="banner">{t('layout.yourSubscriptionHasEndedRenew')}</div>
         )}
         <header className="topbar no-print">
-          <span className="muted">{session.user.fullName}</span>
-          <div className="row" style={{ alignItems: 'center' }}>
+          <div className="crumbs-top">
+            {here && (
+              <>
+                <Icon name={here.n.icon} size={16} />
+                <span className="muted">{here.sec.section}</span>
+                <span className="muted">/</span>
+                <strong>{here.n.label}</strong>
+              </>
+            )}
+          </div>
+          <div className="top-actions">
             <a className="bell" href="/notifications" aria-label={t('layout.remindersUnread', { unread })}>
-              {t('common.reminders')}
+              <Icon name="bell" />
               {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
             </a>
             {!session.support && <LanguageSwitch languages={session.languages} />}
-            <span className="pill mute">{session.user.role.name}</span>
             {session.support ? (
               <button className="btn small" onClick={() => void signOut().then(() => window.close())}>
                 {t('layout.closeSupportView')}
@@ -219,6 +316,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 className="btn small"
                 onClick={() => void signOut().then(() => router.replace('/login'))}
               >
+                <Icon name="signOut" size={15} />
                 {t('layout.signOut')}
               </button>
             )}

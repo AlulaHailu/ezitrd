@@ -237,6 +237,28 @@ export const en = {
   'dashboard.list.noOpenOrders': 'No open orders.',
   'dashboard.list.ofReceived': '{received} of {ordered} received',
   'dashboard.list.late': 'late',
+  // D-154: dashboard after the owner's reference "Dashboard 4"
+  'dashboard.list.goodMorning': 'Good morning, {first}!',
+  'dashboard.list.goodAfternoon': 'Good afternoon, {first}!',
+  'dashboard.list.goodEvening': 'Good evening, {first}!',
+  'dashboard.list.pulse': 'Here is how your business is doing.',
+  'dashboard.list.noteTitle': 'Needs attention:',
+  'dashboard.list.noteOutOfStock': (p: Params) =>
+    String(p.n) === '1' ? '1 item out of stock' : `${p.n} items out of stock`,
+  'dashboard.list.noteBelowMinimum': '{n} below minimum',
+  'dashboard.list.noteLateDeliveries': (p: Params) =>
+    String(p.n) === '1' ? '1 delivery late' : `${p.n} deliveries late`,
+  'dashboard.list.noteOverdue': (p: Params) =>
+    `${p.overdue} ETB overdue from ${p.n} ${String(p.n) === '1' ? 'customer' : 'customers'}`,
+  'dashboard.list.noteVendorsOverdue': '{overdue} ETB overdue to vendors',
+  'dashboard.list.allClear': 'Nothing needs your attention right now.',
+  'dashboard.list.vsPrevious': 'vs previous {label}',
+  'dashboard.list.overdueShort': '{overdue} overdue',
+  'dashboard.list.customersN': (p: Params) => (String(p.n) === '1' ? '1 customer' : `${p.n} customers`),
+  'dashboard.list.salesN': (p: Params) => (String(p.n) === '1' ? '1 sale' : `${p.n} sales`),
+  'dashboard.list.total': 'Total',
+  'dashboard.list.otherStores': 'Other stores',
+  'dashboard.list.whoOwesMost': 'Who owes you most',
 
   // dates
   'dates.day': '{label} day',
