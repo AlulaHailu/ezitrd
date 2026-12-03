@@ -71,6 +71,12 @@ first day: after one visit a browser refuses plain http for that address for a y
   command `pnpm --filter @ezitrd/web start`; Node 24; health check path `/health`.
 - Migrations and `tenant:create` run from the owner's PC (or a one-off job) against the managed DB with
   `PGSSLMODE=require`, before the new version starts.
+- Learned on the 2026-12-03 deploy: (1) **every settings change in the Alet dashboard restarts the running
+  version at once** with the new settings. A setting the old version needs (here `PUBLIC_WEB_URL_TEMPLATE`) can
+  make that restart fail; Alet then keeps the previous copy serving, so the site stayed up. (2) The database's
+  **public port changes each time public access is switched on**: read it again (Alet dashboard or
+  `listDatabases`) and update `PGPORT` in `C:\ezitrd-prod\.env`. (3) Copy production secrets only from
+  `C:\ezitrd-prod\.env`, never from the repo's dev `.env`. (4) A build took about 45 minutes that day.
 - Memory: heap cap 256 MB in a 512 MiB app (D-136). Measured under the old 128 MB cap: 152 MB peak for one user at a
   time (Windows, D-130); several users not measured yet (B6). Whether the Pro app also loses files on deploy is not
   stated; it no longer matters: the app keeps no files (logos in the database, D-135).

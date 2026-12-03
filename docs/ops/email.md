@@ -92,7 +92,19 @@ Record the result here:
 
 | Date | To (provider) | Inbox / Spam | SPF | DKIM | DMARC | Notes |
 |---|---|---|---|---|---|---|
-| | Gmail | | | | | |
+| 2026-12-03 | Gmail | Inbox | (to check) | (to check) | (to check) | `pnpm mail:check` with the live settings. Check found: no SPF record, no MX record, `MAIL_REPLY_TO` empty; DKIM `brevo1`/`brevo2` ok, DMARC p=none |
+
+**2026-12-03, receiving mail:** support@ezitrd.com (and every other address, ImprovMX `*` alias) is forwarded to the
+owner's Gmail by **ImprovMX free** (owner's account). AletCloud DNS: MX `mx1.improvmx.com` (10), `mx2.improvmx.com`
+(20); the one SPF line is `v=spf1 include:spf.brevo.com include:spf.improvmx.com ~all`. ImprovMX shows
+"Forwarding" (green). `MAIL_REPLY_TO=support@ezitrd.com` set on Alet and in `C:\ezitrd-prod\.env` (2026-12-03), so
+a customer's "Reply" reaches support@ -> Gmail. sales@ezitrd.com works the same way (`*` alias). Tested 2026-12-03: forwarded mail arrived but in Gmail **Spam**
+(forwarded + new domain); fix on the owner's side = Gmail filter "To: support@ezitrd.com OR sales@ezitrd.com ->
+Never send it to Spam". Testing from the owner's Gmail itself shows nothing in the Inbox (Gmail hides a forwarded
+copy of a message it already has in Sent): test from another address. Replying as
+support@ from Gmail works (2026-12-03): own Brevo **SMTP** key named "Gmail" (`xsmtpsib-…`; an API key `xkeysib-…`
+gives "Authentication error"), Gmail "Send mail as" via `smtp-relay.brevo.com:587` TLS, "Reply from the same address
+the message was sent to". Gmail replies count toward Brevo's free 300 emails/day together with the app's mail.
 | | ethionet.et | | | | | |
 | | Yahoo / Outlook | | | | | |
 
