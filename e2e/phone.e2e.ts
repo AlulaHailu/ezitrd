@@ -68,3 +68,74 @@ test('a wide screen closes the phone menu and shows the normal menu and header',
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(1);
   await page.setViewportSize(PHONE);
 });
+
+// D-155 step 2: lists as cards. Every page of the menu fits the phone's width (no sideways scrolling); a list row is
+// a card whose cells carry their column names; printing keeps the table.
+const MENU_PAGES = [
+  '/dashboard',
+  '/reports',
+  '/sales',
+  '/sales-returns',
+  '/customers',
+  '/purchase-orders',
+  '/purchases',
+  '/purchase-returns',
+  '/vendors',
+  '/stock',
+  '/items',
+  '/transfers',
+  '/adjustments',
+  '/payments',
+  '/receivables',
+  '/payables',
+  '/tax-summary',
+  '/stores',
+  '/import',
+  '/users',
+  '/settings',
+];
+
+test('phone: no page of the menu scrolls sideways; every list table is shown as cards', async () => {
+  for (const path of MENU_PAGES) {
+    await page.goto(url(path));
+    await page.waitForLoadState('networkidle');
+    const m = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+      // list tables (with a header row) that did not become cards
+      notCards: [...document.querySelectorAll('main table.tbl')].filter(
+        (t) =>
+          (t as HTMLTableElement).tHead &&
+          !t.hasAttribute('data-cards') &&
+          !t.hasAttribute('data-keep-table'),
+      ).length,
+    }));
+    expect({ path, ...m }).toEqual({ path, scroll: m.client, client: m.client, notCards: 0 });
+  }
+  await page.goto(url('/sales'));
+  await expect(page.locator('main table.tbl').first()).toHaveAttribute('data-cards', '');
+  await page.screenshot({ path: `${shots}/sales-list.png` });
+});
+
+test('phone: a list row is a card, each value beside its column name; printing keeps the table', async () => {
+  await page.goto(url('/users'));
+  const table = page.locator('main table.tbl').first();
+  await expect(table).toHaveAttribute('data-cards', '');
+  await expect(table.locator('thead')).toBeHidden();
+  const emailCell = table.locator('tbody tr').first().locator('td').nth(1);
+  await expect(emailCell).toHaveAttribute('data-label', 'Email');
+  const shown = await emailCell.evaluate((td) => getComputedStyle(td, '::before').content);
+  expect(shown).toBe('"Email"');
+  await page.screenshot({ path: `${shots}/users-cards.png` });
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(table.locator('thead')).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+});
+
+test('a computer shows the same lists as tables', async () => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(url('/users'));
+  await expect(page.locator('main table.tbl thead').first()).toBeVisible();
+  await page.setViewportSize(PHONE);
+});

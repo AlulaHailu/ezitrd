@@ -309,7 +309,7 @@ function SalesChart({ s, unit, periodLabel }: { s: Sales; unit: string; periodLa
           </div>
           <details className="as-table">
             <summary>{t('dashboard.list.showAsTable')}</summary>
-            <table className="tbl">
+            <table className="tbl" data-keep-table>
               <thead>
                 <tr>
                   <th>{t('dashboard.list.period')}</th>

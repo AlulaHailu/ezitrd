@@ -70,4 +70,18 @@ view and the platform console (`/admin`). No sideways scrolling anywhere except 
   accepts ☰ as "signed in". `e2e/phone.e2e.ts` (4 tests, screenshots `test-results/phone/`). Computer layout
   unchanged (screenshot compared). Lint, typecheck, shared tests, browser tests phone + language + catalog +
   insight + auth (19) pass locally (PG18); the full browser suite was not run.
-- **Next: step 2** (lists as cards). Measured before: Sales 707/316, Receivables 764/316, Stock 446/316, Items 382/316.
+- **Step 2 done (2026-12-04).** One shared way, not table by table: `apps/web/src/lib/table-cards.ts`
+  (`cellLabels()` unit-tested; `watchTables()` gives every body cell of a `.tbl` / `.adm-table` a `data-label` with
+  its column heading and marks the table `data-cards`, again after every page change, e.g. new rows or a language
+  switch), mounted once in the root layout (`components/TableCards.tsx`), so the business app, support view and
+  console all get it. CSS in `globals.css`, `@media screen and (max-width: 720px)`: each row a card, first cell =
+  title (number, name or item), other cells "column name … value"; a cell across the whole row ("Nothing here yet")
+  has no label; cells with a field get labels of one width (entry tables are usable now; step 3 still stacks them as
+  planned). Left as tables: tables without a header row (short label/value tables, they fit) and `data-keep-table`
+  (only the dashboard's "Show as table" chart table, scrolls in its own box). Printing keeps tables (`screen` only).
+  Measured after, 390 px, `sample` business, dev server: every menu page and every document view (sale, purchase,
+  order, transfer, adjustment, payment, both returns, statement, new sale, new purchase) is 390/390 wide, all list
+  tables 316/316. Dashboard's too-wide table (step 5) is fixed by this too. `e2e/phone.e2e.ts` +3 tests (no menu
+  page scrolls sideways and every list table is cards; a cell shows its column name; print and computer keep the
+  table). Not checked at phone size yet: the platform console's own shell (its sidebar), left for step 6.
+- **Next: step 3** (entry forms: item across the full width, then quantity, price and amount in one row).

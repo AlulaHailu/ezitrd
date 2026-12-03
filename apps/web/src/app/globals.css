@@ -697,6 +697,99 @@ fieldset {
   }
 }
 
+/* D-155 step 2: on a phone every list table (marked data-cards by lib/table-cards.ts) shows each row as a card:
+   the first cell (number, name or item) as its title, then each other cell as "column name ... value".
+   screen only: a printed page can be narrower than 720 px and must stay a table. */
+@media screen and (max-width: 720px) {
+  table[data-cards],
+  table[data-cards] tbody,
+  table[data-cards] tfoot,
+  table[data-cards] tr {
+    display: block;
+    width: 100%;
+  }
+  table[data-cards] {
+    background: transparent;
+    border-radius: 0;
+    overflow: visible;
+    max-width: none !important; /* some tables carry an inline max-width for the computer layout */
+    margin-left: 0 !important;
+  }
+  table[data-cards] thead {
+    display: none;
+  }
+  table[data-cards] tr {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    padding: 6px 14px;
+    margin-bottom: 10px;
+  }
+  table[data-cards] tr > td,
+  table[data-cards] tr > th {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    text-align: right;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    width: auto !important; /* entry tables give some cells an inline column width */
+  }
+  table[data-cards] tr > [data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    max-width: 48%;
+    text-align: left;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 400;
+    overflow-wrap: normal;
+  }
+  table[data-cards] tr > [data-label='']::before {
+    content: none;
+  }
+  table[data-cards] tr > [data-label=''] {
+    justify-content: flex-end;
+  }
+  table[data-cards] tr > :first-child {
+    justify-content: flex-start;
+    text-align: left;
+    font-weight: 600;
+    font-size: 15px;
+    border-bottom: 1px solid #eef0f2;
+    padding-bottom: 8px;
+    margin-bottom: 2px;
+  }
+  table[data-cards] tr > :first-child::before {
+    content: none;
+  }
+  /* a cell across the whole row: "Nothing here yet" and similar */
+  table[data-cards] tr > :only-child {
+    font-weight: 400;
+    font-size: 14px;
+    border-bottom: 0;
+    margin: 0;
+    padding: 6px 0;
+  }
+  table[data-cards] tfoot tr {
+    background: #fafafb;
+  }
+  /* entry tables: the fields line up behind labels of one width */
+  table[data-cards] tr > :is(td, th):has(> .in, > select)::before {
+    flex-basis: 38%;
+  }
+  table[data-cards] td > .in,
+  table[data-cards] td > select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
 /* D-83 idle warning: fixed, above everything, readable on a phone. */
 .idle-warn {
   position: fixed;
@@ -1518,4 +1611,21 @@ details.as-table summary {
   .app.menu-open .side {
     transition: none;
   }
+}
+
+/* D-155 step 2, after the boxed-table rules above: on a phone the cards are the frame, so the box around them goes. */
+@media screen and (max-width: 720px) {
+  .tbl-wrap.boxed:has(> table[data-cards]) {
+    border: 0;
+    border-radius: 0;
+  }
+  .tbl-wrap.boxed table[data-cards] tr:last-child > :first-child {
+    border-bottom: 1px solid #eef0f2;
+  }
+  .tbl-wrap.boxed table[data-cards] tr:last-child > :only-child {
+    border-bottom: 0;
+  }
+}
+details.as-table {
+  overflow-x: auto;
 }

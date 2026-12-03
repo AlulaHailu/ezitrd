@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { FormCheck } from '@/components/FormCheck';
+import { TableCards } from '@/components/TableCards';
 import { ConfirmProvider } from '@/lib/confirm';
 import { LanguageProvider } from '@/lib/i18n';
 import { SessionProvider } from '@/lib/session';
@@ -21,6 +22,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <LanguageProvider>
             <ConfirmProvider>{children}</ConfirmProvider>
             <FormCheck />
+            {/* D-155: list tables as cards on phones. */}
+            <TableCards />
           </LanguageProvider>
         </SessionProvider>
       </body>
