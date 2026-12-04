@@ -1648,15 +1648,19 @@ details.as-table {
   table[data-cards] tr:has(> td > :is(.in, select, textarea)) > td {
     grid-column: 1 / -1;
   }
-  /* number fields: one narrow column each, name above the field, "Available: n" below it */
+  /* number fields: one narrow column each, name above the field, "Available: n" below it. Each such cell takes
+     three rows of the line's grid (name, field, note) and shares them with its neighbours (subgrid), so the fields
+     stay in one line even when one name wraps onto two lines (wide fonts, bigger text settings). */
   table[data-cards]
     tr:has(> td > :is(.in, select, textarea))
     > td:has(> input.in:is([inputmode], [type='number'], [data-number])) {
     grid-column: auto;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    gap: 4px;
+    grid-row: span 3;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+    align-content: start;
     text-align: left;
   }
   table[data-cards]
@@ -1664,6 +1668,7 @@ details.as-table {
     > td:has(> input.in:is([inputmode], [type='number'], [data-number]))::before {
     flex-basis: auto;
     max-width: none;
+    align-self: end; /* a one-line name sits just above its field */
   }
   /* wide fields (pickers, text): name above the field, whole width */
   table[data-cards]

@@ -11,7 +11,16 @@ import { expect, test, type Page } from '@playwright/test';
 import { ADMIN_ENV, WEB_PORT } from './global-setup';
 import { emailLink, signIn, signInAs, state, tenant, url } from './support/helpers';
 import { ageAdminSessions, closeSql } from './support/sql';
-import { COMPUTER, PHONE, TABLET, TABLET_WIDE, pageWidth, shotName, tooSmall } from './support/phone';
+import {
+  COMPUTER,
+  PHONE,
+  TABLET,
+  TABLET_WIDE,
+  pageWidth,
+  shotName,
+  tooSmall,
+  wideText,
+} from './support/phone';
 import { base32Decode, totpAt } from '../packages/api/src/platform/admin/totp';
 
 test.describe.configure({ mode: 'serial' });
@@ -531,6 +540,7 @@ test('console on a phone and a tablet (upright, on its side): top bar menu, no p
       await page.goto(url(path));
       await page.waitForLoadState('networkidle');
       await expect(page.locator('.adm-main h1').first()).toBeVisible();
+      await wideText(page);
       const w = await pageWidth(page);
       const small = await page.evaluate(tooSmall, '.adm-nav a');
       expect({ size: size.width, path, ...w, small }).toEqual({
@@ -549,7 +559,10 @@ test('console on a phone and a tablet (upright, on its side): top bar menu, no p
     }
   }
   // computer: a mouse screen of its own, with this session's cookies (still signed in)
-  const desk = await browser.newContext({ viewport: COMPUTER, storageState: await page.context().storageState() });
+  const desk = await browser.newContext({
+    viewport: COMPUTER,
+    storageState: await page.context().storageState(),
+  });
   await page.context().close();
   const computer = await desk.newPage();
   for (const path of pages) {
@@ -557,7 +570,10 @@ test('console on a phone and a tablet (upright, on its side): top bar menu, no p
     await computer.waitForLoadState('networkidle');
     await expect(computer.locator('.adm-main h1').first()).toBeVisible();
     const file = path === business ? 'admin-business' : shotName(path);
-    await computer.screenshot({ path: `test-results/phone/screens/console-computer/${file}.png`, fullPage: true });
+    await computer.screenshot({
+      path: `test-results/phone/screens/console-computer/${file}.png`,
+      fullPage: true,
+    });
   }
   await desk.close();
 });

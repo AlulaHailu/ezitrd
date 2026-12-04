@@ -12,6 +12,7 @@ import {
   pageWidth,
   shotName,
   tooSmall,
+  wideText,
 } from './support/phone';
 
 test.describe.configure({ mode: 'serial' });
@@ -108,6 +109,7 @@ test('phone: no page of the menu scrolls sideways; every list table is shown as 
   for (const path of MENU_PAGES) {
     await page.goto(url(path));
     await page.waitForLoadState('networkidle');
+    await wideText(page);
     const m = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
@@ -188,6 +190,7 @@ test('phone: setup through the forms (category, import, opening stock)', async (
 
 test('phone: a sale line is a card, item across it, quantity / price / discount in one row', async () => {
   await page.goto(url('/sales/new'));
+  await wideText(page);
   await page.getByLabel('From store').selectOption({ label: 'Main store' });
   await page.getByLabel('Item, line 1').selectOption({ label: 'PH-1 — Phone test item' });
   await expect(page.getByText('Available: 12')).toBeVisible();
@@ -223,6 +226,7 @@ test('phone: a sale line is a card, item across it, quantity / price / discount 
 
 test('phone: a purchase line keeps quantity and unit price side by side', async () => {
   await page.goto(url('/purchases/new'));
+  await wideText(page);
   await page.getByLabel('Item, line 1').selectOption({ label: 'PH-1 — Phone test item' });
   const qty = await box('Quantity, line 1');
   const price = await box('Unit price, line 1');
@@ -416,6 +420,7 @@ test('tablet, upright and on its side: no page scrolls sideways, big enough to t
     for (const path of screens()) {
       await page.goto(url(path));
       await page.waitForLoadState('networkidle');
+      await wideText(page);
       const w = await pageWidth(page);
       const small = await page.evaluate(tooSmall); // a tablet is a touch screen: finger-sized taps too
       const narrow = await page.evaluate(narrowNumbers);
@@ -450,7 +455,8 @@ test('screenshots of every screen at phone, tablet and computer size (test-resul
     for (const path of screens()) {
       await p.goto(url(path));
       await p.waitForLoadState('networkidle');
-      const file = path === salePath ? 'sale-posted' : path === purchasePath ? 'purchase-posted' : shotName(path);
+      const file =
+        path === salePath ? 'sale-posted' : path === purchasePath ? 'purchase-posted' : shotName(path);
       await p.screenshot({ path: `${shots}/screens/${name}/${file}.png`, fullPage: true });
     }
   }

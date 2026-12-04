@@ -163,3 +163,13 @@ view and the platform console (`/admin`). No sideways scrolling anywhere except 
   Not checked (needs a real phone): the icon on an actual home screen and the standalone window. On iPhone a home-screen
   app keeps its own cookies, so the user signs in once more inside it; our refresh cookie is a browser-session cookie
   (D-83), so after the app is closed the user may need to sign in again (the strict idle rule anyway).
+- **After step 7: wider text (2026-12-04, session 48).** CI (Linux, PG16) failed two layout tests that pass on
+  Windows: Linux draws text in DejaVu Sans, wider than Segoe UI. (1) Phone purchase line: "Unit price (ETB)" wrapped
+  onto two lines and its field sat 15 px below the quantity field. Now each number cell of a document line takes
+  three rows of the line's grid (name, field, note) shared with its neighbours (CSS `subgrid`), the name sitting just
+  above its field: fields stay in one line whatever the names do. (2) Console Income page at tablet width (768):
+  the payments table was 21 px wider than the screen (an email with no break point). Console table cells now break
+  long words where they must (`overflow-wrap: anywhere`); figures stay on one line. Same problem on a phone whose text
+  size is turned up, so the layout was fixed, not the test. The layout checks (phone menu pages, sale and purchase
+  lines, tablet screens, console at phone/tablet size) now redraw each page in a wide font first (`wideText()` in
+  `e2e/support/phone.ts`: Verdana on Windows, DejaVu Sans on Linux), so they fail here too, not only on CI.

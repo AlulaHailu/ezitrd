@@ -45,11 +45,26 @@ export const tooSmall = (extra?: string) => {
 /** Runs in the page: number fields in a document line (quantity, price, ...) narrower than 64 px: too narrow to
  *  type a figure into. */
 export const narrowNumbers = () =>
-  [...document.querySelectorAll<HTMLInputElement>(
-    'main table input:is([inputmode], [type=number], [data-number])',
-  )]
+  [
+    ...document.querySelectorAll<HTMLInputElement>(
+      'main table input:is([inputmode], [type=number], [data-number])',
+    ),
+  ]
     .filter((el) => el.checkVisibility() && el.getBoundingClientRect().width < 64)
-    .map((el) => `"${el.getAttribute('aria-label') ?? el.name}" ${Math.round(el.getBoundingClientRect().width)}`);
+    .map(
+      (el) => `"${el.getAttribute('aria-label') ?? el.name}" ${Math.round(el.getBoundingClientRect().width)}`,
+    );
 
 /** File name for a screenshot of a path: '/sales/new' -> 'sales-new', '/admin' -> 'admin'. */
 export const shotName = (path: string) => path.replace(/^\//, '').replace(/[/#?=]+/g, '-') || 'home';
+
+/**
+ * Draws the page in a wide font (Verdana here, DejaVu Sans on the Linux CI machine) until the next page load.
+ * Layout checks run with it so they hold for wider text too: CI's Linux font is wider than Windows' Segoe UI, and
+ * a phone with a bigger text setting is wider still (a label wrapping onto two lines, a page a few px too wide).
+ */
+export async function wideText(page: Page) {
+  await page.addStyleTag({
+    content: "*:not(svg, svg *) { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }",
+  });
+}

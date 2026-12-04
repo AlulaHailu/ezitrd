@@ -136,6 +136,15 @@
   background: #f1f5f9;
   font-weight: 600;
 }
+/* D-155: a long email or name breaks where it must instead of making the page wider than a tablet (wider fonts,
+   bigger text settings); figures stay on one line. */
+.adm-table td {
+  overflow-wrap: anywhere;
+}
+.adm-table td.num {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
 
 /* Read screens (step 3) */
 .adm-tiles {
