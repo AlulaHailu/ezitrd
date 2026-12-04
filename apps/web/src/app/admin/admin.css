@@ -33,7 +33,7 @@
 }
 .adm-shell {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 220px minmax(0, 1fr);
   min-height: 100vh;
 }
 .adm-side {
@@ -58,6 +58,11 @@
   text-transform: uppercase;
   font-weight: 500;
 }
+.adm-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .adm-side a {
   color: #cbd5e1;
   padding: 8px 10px;
@@ -77,7 +82,14 @@
   font-size: 12px;
   padding: 10px;
   color: #94a3b8;
-  word-break: break-all;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  overflow-wrap: anywhere; /* a long email breaks only where it must, not mid-word everywhere */
+}
+.adm-side .adm-who .btn {
+  margin-top: 8px;
 }
 .adm-main {
   padding: 24px 28px;
@@ -303,6 +315,7 @@ pre.adm-json {
   margin: 0;
   max-width: 340px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere; /* JSON has no spaces: break where needed instead of widening the page */
   font-size: 11px;
 }
 
@@ -485,6 +498,7 @@ pre.adm-json {
   margin: 0;
   max-width: 340px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere; /* JSON has no spaces: break where needed instead of widening the page */
   font-size: 11px;
 }
 
@@ -612,4 +626,94 @@ button.link {
 }
 .adm-row-actions {
   white-space: nowrap;
+}
+
+/* D-155 phones and upright tablets (below 900 px the 220 px sidebar leaves too little room for the console's wide
+   tables): the sidebar becomes a bar at the top. Row 1: brand, who, Sign out. Row 2: the menu as one row that
+   scrolls sideways inside itself (the page never does). Less padding around the page. */
+@media screen and (max-width: 900px) {
+  .adm-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    min-height: 100dvh;
+  }
+  .adm-side {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'brand who'
+      'menu menu';
+    align-items: center;
+    padding: 8px 12px 0;
+    gap: 4px 12px;
+  }
+  .adm-side .adm-brand {
+    grid-area: brand;
+    padding: 4px 0;
+  }
+  .adm-side .adm-who {
+    grid-area: who;
+    margin: 0;
+    padding: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    min-width: 0;
+  }
+  .adm-side .adm-who-name {
+    display: none;
+  }
+  .adm-side .adm-who-mail {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .adm-side .adm-who .btn {
+    margin: 0;
+    flex: none;
+  }
+  .adm-nav {
+    grid-area: menu;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -12px;
+    padding: 0 12px 8px;
+    gap: 2px;
+  }
+  .adm-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .adm-side a {
+    flex: none;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+  .adm-main {
+    padding: 16px 12px 32px;
+    min-width: 0;
+  }
+  .adm-main h1 {
+    font-size: 21px;
+  }
+}
+@media screen and (max-width: 720px) {
+  /* label / value lists (business summary): a narrower label column, long values break */
+  .adm-kv {
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+}
+/* A tablet (touch, computer layout): the sidebar's links finger-sized too. */
+@media screen and (pointer: coarse) {
+  .adm-side a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
 }

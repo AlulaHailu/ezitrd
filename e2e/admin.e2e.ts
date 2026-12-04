@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ADMIN_ENV, WEB_PORT } from './global-setup';
 import { emailLink, signIn, signInAs, state, tenant, url } from './support/helpers';
 import { ageAdminSessions, closeSql } from './support/sql';
+import { COMPUTER, PHONE, TABLET, TABLET_WIDE, pageWidth, shotName, tooSmall } from './support/phone';
 import { base32Decode, totpAt } from '../packages/api/src/platform/admin/totp';
 
 test.describe.configure({ mode: 'serial' });
@@ -482,4 +483,81 @@ test('support access: the business allows it, support opens a read-only view, wr
   await page.reload();
   await expect(page.getByTestId('support-access')).toContainText('not allowed by the business');
   await bizCtx.close();
+});
+
+// D-155 step 6: the console on a phone and a tablet. On a phone the sidebar is a bar at the top with the menu as one
+// row that scrolls sideways; no console page scrolls sideways, everything tapped is 44 px, field text 16 px.
+// Screenshots of every console page at phone, tablet and computer size in test-results/phone/screens/console-*.
+test('console on a phone and a tablet (upright, on its side): top bar menu, no page scrolls sideways, big enough to tap', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const page = await browser.newPage({ viewport: PHONE, isMobile: true, hasTouch: true });
+  await passwordStep(page, OWNER, PW);
+  await page.getByLabel(/6-digit code/).fill(owner.recovery[5]!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+
+  // the menu sits above the page, not beside it
+  const nav = (await page.getByRole('navigation', { name: 'Console menu' }).boundingBox())!;
+  const h1 = (await page.getByRole('heading', { name: 'Overview', exact: true }).boundingBox())!;
+  expect(h1.y).toBeGreaterThan(nav.y + nav.height - 1);
+  expect(nav.width).toBeLessThanOrEqual(PHONE.width);
+  // a menu entry far to the right is reached by sliding the row; the chosen page's entry stays in view
+  await menuLink(page, 'Settings').click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(menuLink(page, 'Settings')).toBeInViewport();
+  await page.screenshot({ path: 'test-results/phone/console-menu.png' });
+
+  await menuLink(page, 'Businesses').click();
+  await page.getByRole('link', { name: tenant(0).name }).click();
+  await expect(page.getByRole('heading', { name: tenant(0).name })).toBeVisible();
+  const business = new URL(page.url()).pathname;
+  const pages = [
+    '/admin',
+    '/admin/businesses',
+    business,
+    '/admin/signups',
+    '/admin/income',
+    '/admin/plans',
+    '/admin/system',
+    '/admin/audit',
+    '/admin/staff',
+    '/admin/settings',
+  ];
+  for (const size of [PHONE, TABLET, TABLET_WIDE]) {
+    await page.setViewportSize(size);
+    for (const path of pages) {
+      await page.goto(url(path));
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('.adm-main h1').first()).toBeVisible();
+      const w = await pageWidth(page);
+      const small = await page.evaluate(tooSmall, '.adm-nav a');
+      expect({ size: size.width, path, ...w, small }).toEqual({
+        size: size.width,
+        path,
+        scroll: w.client,
+        client: w.client,
+        small: [],
+      });
+      if (size === TABLET_WIDE) continue; // checked, no screenshots: the computer ones below look the same
+      const file = path === business ? 'admin-business' : shotName(path);
+      await page.screenshot({
+        path: `test-results/phone/screens/console-${size === PHONE ? 'phone' : 'tablet'}/${file}.png`,
+        fullPage: true,
+      });
+    }
+  }
+  // computer: a mouse screen of its own, with this session's cookies (still signed in)
+  const desk = await browser.newContext({ viewport: COMPUTER, storageState: await page.context().storageState() });
+  await page.context().close();
+  const computer = await desk.newPage();
+  for (const path of pages) {
+    await computer.goto(url(path));
+    await computer.waitForLoadState('networkidle');
+    await expect(computer.locator('.adm-main h1').first()).toBeVisible();
+    const file = path === business ? 'admin-business' : shotName(path);
+    await computer.screenshot({ path: `test-results/phone/screens/console-computer/${file}.png`, fullPage: true });
+  }
+  await desk.close();
 });

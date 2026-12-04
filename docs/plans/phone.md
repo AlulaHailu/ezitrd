@@ -117,4 +117,31 @@ view and the platform console (`/admin`). No sideways scrolling anywhere except 
   screen with 44 px buttons sharing the width (screenshots `test-results/phone/`). 14/14 phone tests and the
   parties / stock / withholding browser tests pass locally (PG18); computer layout unchanged (only phone-width
   rules). Not measured yet: the console's own pages (step 6).
-- **Next: step 5** (already fixed by step 2: check only), then 6, 7.
+- **Step 5 done (2026-12-04, session 47).** Checked, nothing to change: the dashboard's "Show as table" stays a table
+  (`data-keep-table`), its box stays inside the screen and scrolls on its own; the page is 390/390 wide. Tested
+  (after a sale, so the chart exists).
+- **Step 6 done (2026-12-04, session 47).** `e2e/phone.e2e.ts` +6 tests, `e2e/admin.e2e.ts` +1, shared sizes and
+  checks in `e2e/support/phone.ts` (`PHONE` 390, `TABLET` 768×1024, `TABLET_WIDE` 1024×768, `COMPUTER` 1366;
+  `pageWidth`, `tooSmall`). On a phone: a vendor and a customer added, a purchase posted (stock in), a cash sale
+  posted, stock page shows what is left; every form and posted document fits. Tablet upright and on its side: every
+  menu page, the 7 new-document forms and the posted sale + purchase have no sideways scrolling and finger-sized taps.
+  Console at phone and both tablet sizes: all 10 pages (incl. a business page) fit and are finger-sized; the menu
+  sits above the page. Screenshots for the owner: `test-results/phone/screens/{phone,tablet,computer}/` (30 screens
+  each) and `screens/console-{phone,tablet,computer}/` (10 each).
+  Found and fixed by these tests:
+  - a tablet (touch screen, computer layout) had 32–36 px buttons: the step 4 sizes now also apply on any touch
+    screen (`pointer: coarse`), not only below 720 px; computers with a mouse unchanged.
+  - the console had no phone layout at all (220 px sidebar beside a squeezed page). Below 900 px the sidebar is a
+    bar at the top: brand, email · role, Sign out; then the menu as one row that scrolls sideways, the current
+    page's entry scrolled into view (`(console)/layout.tsx`, `admin.css`). On a tablet on its side the sidebar stays.
+  - the console's Businesses list made an upright tablet scroll sideways (the grid column grew with the table):
+    column capped, top bar below 900 px.
+  - the Audit log's "Change" JSON had no break points and widened the page: it now breaks where needed.
+  - the console's email under the menu broke mid-word everywhere (`break-all`): now only where it must.
+  - business summary on a phone: narrower label column, long emails break instead of touching the card edge.
+  - seen on the tablet screenshots (the tests passed): on an upright tablet the business app's 248 px menu left
+    document lines so little room that the sale's Price field was ~28 px wide. The menu is now behind ☰ below
+    **900 px** (was 720; `globals.css` + `PHONE_WIDTH` in `(app)/layout.tsx`); lists and forms keep their computer
+    layout there (cards still only below 720 px). New check in the tablet test: every number field in a document line
+    is at least 64 px wide (`narrowNumbers`). On its side (1024 px) the menu stays and the fields are wide enough.
+- **Next: step 7** (Add to home screen).

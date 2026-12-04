@@ -3,10 +3,19 @@
 // inside the panel. On a computer nothing changes. Screenshots in test-results/phone/.
 import { expect, test, type Page } from '@playwright/test';
 import { acceptDialogs, signIn, url } from './support/helpers';
+import {
+  COMPUTER,
+  PHONE,
+  TABLET,
+  TABLET_WIDE,
+  narrowNumbers,
+  pageWidth,
+  shotName,
+  tooSmall,
+} from './support/phone';
 
 test.describe.configure({ mode: 'serial' });
 
-const PHONE = { width: 390, height: 844 };
 const shots = 'test-results/phone';
 
 let page: Page;
@@ -244,31 +253,6 @@ const TOUCH_PAGES = [
   '/payments/new',
 ];
 
-// runs in the page: every visible button or field that is too small to tap or has text under 16 px
-const tooSmall = () => {
-  const out: string[] = [];
-  for (const el of document.querySelectorAll<HTMLElement>(
-    'button, .btn, input, select, textarea, .subnav a, .crumbs a',
-  )) {
-    if (!el.checkVisibility({ visibilityProperty: true })) continue;
-    const type = el instanceof HTMLInputElement ? el.type : '';
-    if (type === 'hidden' || type === 'file') continue;
-    const r = el.getBoundingClientRect();
-    const name = (el.getAttribute('aria-label') || el.textContent || el.id || el.tagName).trim().slice(0, 40);
-    if (type === 'checkbox' || type === 'radio') {
-      if (r.height < 21.5) out.push(`box "${name}" ${r.height}`);
-      continue;
-    }
-    if (r.height < 43.5) out.push(`${el.tagName} "${name}" ${r.height}`);
-    if (
-      el.matches('input:not([type=color]), select, textarea') &&
-      Number(getComputedStyle(el).fontSize.replace('px', '')) < 16 // a CSS size, not money
-    )
-      out.push(`text "${name}" ${getComputedStyle(el).fontSize}`);
-  }
-  return out;
-};
-
 test('phone: every button and field on every menu page and form is big enough to tap, field text 16 px', async () => {
   for (const path of TOUCH_PAGES) {
     await page.goto(url(path));
@@ -320,4 +304,156 @@ test('phone: the sign-in pages and the console sign-in are big enough to tap, fi
     expect({ path, small: await out.evaluate(tooSmall) }).toEqual({ path, small: [] });
   }
   await out.close();
+});
+
+// D-155 step 6: real work on a phone. A vendor and a customer are added, a purchase brings stock in, a sale takes it
+// out; every form and every posted document fits the screen.
+const status = () => page.getByRole('status');
+const fits = async (what: string) => {
+  const w = await pageWidth(page);
+  expect({ what, ...w }).toEqual({ what, scroll: w.client, client: w.client });
+};
+let purchasePath = '';
+let salePath = '';
+
+test('phone: add a vendor and a customer', async () => {
+  await page.goto(url('/vendors'));
+  await page.getByRole('button', { name: 'New vendor' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Phone Vendor PLC');
+  await page.getByRole('button', { name: 'Add vendor' }).click();
+  await expect(status()).toHaveText('Vendor "Phone Vendor PLC" added.');
+  await fits('vendors');
+
+  await page.goto(url('/customers'));
+  await page.getByRole('button', { name: 'New customer' }).click();
+  const form = page.locator('form', { has: page.getByRole('heading', { name: 'New customer' }) });
+  await form.getByLabel('Name', { exact: true }).fill('Phone Buyer');
+  await form.getByRole('button', { name: 'Add customer' }).click();
+  await expect(status()).toHaveText('Customer "Phone Buyer" added.');
+  await fits('customers');
+});
+
+test('phone: post a purchase; the posted purchase fits the screen', async () => {
+  await page.goto(url('/purchases/new'));
+  await page.getByRole('combobox', { name: /^Vendor/ }).selectOption({ label: 'Phone Vendor PLC' });
+  await page.getByLabel('Receiving store').selectOption({ label: 'Main store' });
+  await page.getByLabel('Item, line 1').selectOption({ label: 'PH-2 — Phone test case' });
+  await page.getByLabel('Quantity, line 1').fill('10');
+  await page.getByLabel('Unit price, line 1').fill('25');
+  await expect(page.getByText('ETB 250.00').first()).toBeVisible();
+  await fits('new purchase');
+  await page.getByRole('button', { name: 'Post purchase' }).click();
+  await expect(status()).toHaveText('Purchase posted. Stock is in.');
+  purchasePath = new URL(page.url()).pathname;
+  await expect(page.getByRole('row').filter({ hasText: 'PH-2' }).first()).toContainText('25.0000');
+  await page.waitForLoadState('networkidle');
+  await fits('posted purchase');
+  await page.screenshot({ path: `${shots}/purchase-posted.png`, fullPage: true });
+});
+
+test('phone: post a cash sale; the posted sale fits the screen', async () => {
+  await page.goto(url('/sales/new'));
+  await page.getByLabel('Customer').selectOption({ label: 'Phone Buyer' });
+  await page.getByLabel('From store').selectOption({ label: 'Main store' });
+  await page.getByLabel('Item, line 1').selectOption({ label: 'PH-2 — Phone test case' });
+  await expect(page.getByText('Available: 10')).toBeVisible();
+  await page.getByLabel('Quantity, line 1').fill('3');
+  await expect(page.getByText('ETB 120.00').first()).toBeVisible(); // 3 x 40
+  await fits('new sale');
+  await page.getByRole('button', { name: 'Post sale' }).click();
+  await expect(status()).toContainText(/Sale SAL-\d+ posted\./);
+  salePath = new URL(page.url()).pathname;
+  await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await fits('posted sale');
+  await page.screenshot({ path: `${shots}/sale-posted.png`, fullPage: true });
+
+  // the stock page shows what is left: 10 bought - 3 sold
+  await page.goto(url('/stock'));
+  await expect(page.getByRole('row').filter({ hasText: 'PH-2' }).first()).toContainText('7.000');
+});
+
+// D-155 step 5: the dashboard (after the sale above, so it has a sales chart). Its only wide table (the chart's
+// "Show as table") stays a table and scrolls inside its own box; the page itself never scrolls sideways.
+test('phone: the dashboard fits, also with the chart shown as a table', async () => {
+  await page.goto(url('/dashboard'));
+  await page.waitForLoadState('networkidle');
+  await page.getByText('Show as table').click();
+  const table = page.locator('main table[data-keep-table]');
+  await expect(table).toBeVisible();
+  await expect(table.locator('thead')).toBeVisible(); // a table, not cards
+  const w = await pageWidth(page);
+  expect(w.scroll).toBe(w.client);
+  // the table's box stays inside the screen
+  const b = (await page.locator('main details.as-table').boundingBox())!;
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(PHONE.width);
+  await table.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shots}/dashboard-table.png` });
+});
+
+// The pages the owner gets screenshots of: every menu page, the new-document forms and the posted documents above.
+const screens = () => [
+  ...MENU_PAGES,
+  '/sales/new',
+  '/purchases/new',
+  '/purchase-orders/new',
+  '/transfers/new',
+  '/adjustments/new',
+  '/payments/new',
+  '/items/new',
+  salePath,
+  purchasePath,
+];
+
+test('tablet, upright and on its side: no page scrolls sideways, big enough to tap, number fields wide enough', async () => {
+  for (const size of [TABLET, TABLET_WIDE]) {
+    await page.setViewportSize(size);
+    // upright (768): the menu is behind ☰ so forms get the whole width; on its side (1024): the menu stays
+    await page.goto(url('/sales'));
+    if (size === TABLET) await expect(menuButton()).toBeVisible();
+    else await expect(salesLink()).toBeVisible();
+    for (const path of screens()) {
+      await page.goto(url(path));
+      await page.waitForLoadState('networkidle');
+      const w = await pageWidth(page);
+      const small = await page.evaluate(tooSmall); // a tablet is a touch screen: finger-sized taps too
+      const narrow = await page.evaluate(narrowNumbers);
+      expect({ size: size.width, path, ...w, small, narrow }).toEqual({
+        size: size.width,
+        path,
+        scroll: w.client,
+        client: w.client,
+        small: [],
+        narrow: [],
+      });
+    }
+  }
+  await page.setViewportSize(PHONE);
+});
+
+test('screenshots of every screen at phone, tablet and computer size (test-results/phone/screens/)', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  // the computer is a mouse screen, not a touch one: its own page, signed in again
+  const computer = await browser.newPage({ viewport: COMPUTER });
+  computer.on('pageerror', (e) => errors.push(e.message));
+  await signIn(computer, 0);
+  const sizes: [string, Page][] = [
+    ['phone', page],
+    ['tablet', page],
+    ['computer', computer],
+  ];
+  for (const [name, p] of sizes) {
+    if (name === 'tablet') await p.setViewportSize(TABLET);
+    for (const path of screens()) {
+      await p.goto(url(path));
+      await p.waitForLoadState('networkidle');
+      const file = path === salePath ? 'sale-posted' : path === purchasePath ? 'purchase-posted' : shotName(path);
+      await p.screenshot({ path: `${shots}/screens/${name}/${file}.png`, fullPage: true });
+    }
+  }
+  await computer.close();
+  await page.setViewportSize(PHONE);
 });

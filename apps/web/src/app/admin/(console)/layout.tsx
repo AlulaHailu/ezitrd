@@ -1,8 +1,9 @@
 'use client';
 // Signed-in console shell (D-153): dark sidebar, who is signed in, sign-out. Menu entries by role; the server
-// checks every request, hiding is cosmetic.
+// checks every request, hiding is cosmetic. On a phone (D-155) the sidebar is a bar at the top: brand and sign-out,
+// then the menu as one row that scrolls sideways.
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useAdminSession } from '@/lib/admin-session';
 
 const MENU = [
@@ -26,6 +27,15 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
     if (!loading && !session) router.replace('/admin/login');
   }, [loading, session, router]);
 
+  // On a phone the menu is one row that scrolls sideways (D-155): keep the current page's entry in view.
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const menu = menuRef.current;
+    const active = menu?.querySelector<HTMLElement>('a.active');
+    if (menu && active && menu.scrollWidth > menu.clientWidth)
+      menu.scrollLeft = active.offsetLeft - (menu.clientWidth - active.offsetWidth) / 2;
+  }, [path, session]);
+
   if (loading || !session) return <div className="adm-main">Loading…</div>;
   const { admin } = session;
   return (
@@ -34,25 +44,26 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
         <div className="adm-brand">
           EziTrd<small>Admin</small>
         </div>
-        {MENU.filter((m) => m.roles.includes(admin.role)).map((m) => (
-          <a
-            key={m.href}
-            href={m.href}
-            className={
-              path === m.href || (m.href !== '/admin' && path.startsWith(`${m.href}/`)) ? 'active' : ''
-            }
-          >
-            {m.label}
-          </a>
-        ))}
+        <div className="adm-nav" ref={menuRef}>
+          {MENU.filter((m) => m.roles.includes(admin.role)).map((m) => (
+            <a
+              key={m.href}
+              href={m.href}
+              className={
+                path === m.href || (m.href !== '/admin' && path.startsWith(`${m.href}/`)) ? 'active' : ''
+              }
+            >
+              {m.label}
+            </a>
+          ))}
+        </div>
         <div className="adm-who">
-          {admin.fullName}
-          <br />
-          {admin.email} · {admin.role}
-          <br />
+          <span className="adm-who-name">{admin.fullName}</span>
+          <span className="adm-who-mail">
+            {admin.email} · {admin.role}
+          </span>
           <button
             className="btn small"
-            style={{ marginTop: 8 }}
             onClick={() => void signOut().then(() => router.replace('/admin/login'))}
           >
             Sign out

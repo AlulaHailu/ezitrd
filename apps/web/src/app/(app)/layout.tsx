@@ -116,7 +116,7 @@ function readFolded(): string[] {
 }
 
 // D-155: below this width the menu is a panel that slides in from the left (same value as the CSS rule).
-const PHONE_WIDTH = '(max-width: 720px)';
+const PHONE_WIDTH = '(max-width: 900px)'; // menu behind ☰: phones and upright tablets (globals.css)
 
 /** Two letters for the user's round badge: first letters of the first two names. */
 function initials(name: string): string {

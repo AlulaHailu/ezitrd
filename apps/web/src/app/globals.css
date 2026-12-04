@@ -610,7 +610,9 @@ fieldset {
   margin-left: auto;
   border-color: transparent;
 }
-@media (max-width: 720px) {
+/* Below 900 px (phones and upright tablets) the menu is behind ☰: beside a 248 px menu an upright tablet left
+   document lines too little room (number fields ~30 px wide; D-155 step 6). */
+@media (max-width: 900px) {
   .side {
     position: fixed;
     z-index: 40;
@@ -1727,8 +1729,9 @@ details.as-table {
    1. Text in fields at least 16 px: an iPhone zooms the whole page in on any field with smaller text.
    2. Everything tapped at least 44 px tall: buttons (also the small ones and link-style buttons), fields, the
       checkbox/radio lines; the boxes themselves 22 px.
-   3. Dialogs fit the screen: never taller than the screen (they scroll inside), buttons share the width. */
-@media screen and (max-width: 720px) {
+   3. Dialogs fit the screen: never taller than the screen (they scroll inside), buttons share the width.
+   1 and 2 also hold on any touch screen wider than a phone (a tablet: computer layout, finger taps; step 6). */
+@media screen and (max-width: 720px), screen and (pointer: coarse) {
   body
     :is(
       input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
@@ -1780,6 +1783,8 @@ details.as-table {
     height: 22px;
     flex: none;
   }
+}
+@media screen and (max-width: 720px) {
   /* number fields side by side in a document line: less inner space so 16 px figures still fit */
   table[data-cards] tr > td > input.in:is([inputmode], [type='number'], [data-number]) {
     padding: 0 8px;
