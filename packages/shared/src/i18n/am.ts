@@ -353,7 +353,7 @@ export const am: Dictionary = {
   'import.list.plusTheAttributeNameFor': 'የሚጀምርና የባሕሪውን ስም የያዘ አምድ ይጨምሩ፤ ለምሳሌ',
   'import.list.isTheFullPath': 'ሙሉ መንገዱ (',
   'import.list.orANameUsedOnly': ') ወይም አንድ ጊዜ ብቻ የተሰጠ ስም ነው። ምድቦች፣ መለኪያዎችና ቡድኖች በEziTrd ውስጥ ቀድመው መኖር አለባቸው።',
-  'import.list.electronicsGtMobileGtScreen': 'Electronics &gt; Mobile &gt; Screen',
+  'import.list.electronicsGtMobileGtScreen': 'Electronics > Mobile > Screen',
   'import.list.writeNumbersWithoutThousandsSeparators': 'ቁጥሮችን ያለ ሺህ መለያ ይጻፉ፦ 2100.50 እንጂ 2,100.50 አይደለም።',
   'import.list.atMostRowsPerFile': 'በአንድ ፋይል እስከ {IMPORT_MAX_ROWS} ረድፎች። ምንም ከመቀመጡ በፊት እያንዳንዱ ረድፍ ይፈተሻል።',
   'import.list.checkFile': 'ፋይሉን ፈትሽ',

@@ -342,12 +342,17 @@ export const en = {
 
   // import.list
   'import.list.theFileIsLargerThan': 'The file is larger than 2 MB. Split it into smaller files.',
-  'import.list.askItems': 'Import {n} items?',
-  'import.list.askVendors': 'Import {n} vendors?',
-  'import.list.askCustomers': 'Import {n} customers?',
-  'import.list.doneItems': '{n} items imported.',
-  'import.list.doneVendors': '{n} vendors imported.',
-  'import.list.doneCustomers': '{n} customers imported.',
+  'import.list.askItems': (p: Params) => (String(p.n) === '1' ? 'Import 1 item?' : `Import ${p.n} items?`),
+  'import.list.askVendors': (p: Params) =>
+    String(p.n) === '1' ? 'Import 1 vendor?' : `Import ${p.n} vendors?`,
+  'import.list.askCustomers': (p: Params) =>
+    String(p.n) === '1' ? 'Import 1 customer?' : `Import ${p.n} customers?`,
+  'import.list.doneItems': (p: Params) =>
+    String(p.n) === '1' ? '1 item imported.' : `${p.n} items imported.`,
+  'import.list.doneVendors': (p: Params) =>
+    String(p.n) === '1' ? '1 vendor imported.' : `${p.n} vendors imported.`,
+  'import.list.doneCustomers': (p: Params) =>
+    String(p.n) === '1' ? '1 customer imported.' : `${p.n} customers imported.`,
   'import.list.thisCannotBeUndoneIn': 'This cannot be undone in one step.',
   'import.list.yesImport': 'Yes, import',
   'import.list.nothingWasImportedSomeRows':
@@ -363,15 +368,18 @@ export const en = {
   'import.list.isTheFullPath': 'is the full path (',
   'import.list.orANameUsedOnly':
     ') or a name used only once. Categories, units and groups must already exist in EziTrd.',
-  'import.list.electronicsGtMobileGtScreen': 'Electronics &gt; Mobile &gt; Screen',
+  'import.list.electronicsGtMobileGtScreen': 'Electronics > Mobile > Screen',
   'import.list.writeNumbersWithoutThousandsSeparators':
     'Write numbers without thousands separators: 2100.50, not 2,100.50.',
   'import.list.atMostRowsPerFile':
     'At most {IMPORT_MAX_ROWS} rows per file. Every row is checked before anything is saved.',
   'import.list.checkFile': 'Check file',
-  'import.list.importRows': 'Import {rowCount} rows',
-  'import.list.allRowsAreValidNothing':
-    'All {rowCount} rows are valid. Nothing has been saved yet: press "Import {rowCount2} rows".',
+  'import.list.importRows': (p: Params) =>
+    String(p.rowCount) === '1' ? 'Import 1 row' : `Import ${p.rowCount} rows`,
+  'import.list.allRowsAreValidNothing': (p: Params) =>
+    String(p.rowCount) === '1'
+      ? 'The row is valid. Nothing has been saved yet: press "Import 1 row".'
+      : `All ${p.rowCount} rows are valid. Nothing has been saved yet: press "Import ${p.rowCount2} rows".`,
   'import.list.doneRowsImported': 'Done: {imported} rows imported.',
   'import.list.ofRowsHaveErrorsNothing':
     '{v} of {rowCount} rows have errors. Nothing was saved. Fix these lines in the file and check again.',

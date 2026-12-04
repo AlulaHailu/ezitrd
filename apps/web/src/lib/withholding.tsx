@@ -129,7 +129,13 @@ export function WithholdingCard({
                   </select>
                 </Field>
                 <Field label={t('withholding.amountWithheldEtb')}>
-                  <input className="in" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+                  <input
+                    className="in"
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    required
+                  />
                 </Field>
                 <Field label={t('withholding.receiptNumber')}>
                   <input

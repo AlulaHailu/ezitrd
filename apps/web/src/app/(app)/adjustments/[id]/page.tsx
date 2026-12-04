@@ -227,8 +227,11 @@ function AdjustmentForm({ adj, onSaved }: { adj: Adjustment | null; onSaved(a: A
                     />
                   </td>
                   <td style={{ width: 130 }}>
+                    {/* A number, but signed (-5 takes stock out): no number keypad, which has no minus key on
+                        iPhones. data-number lays it out as a number field on phones (D-155). */}
                     <input
                       className="in"
+                      data-number=""
                       aria-label={t('common.quantityLine', { v: i + 1 })}
                       required
                       value={l.qtyDelta}

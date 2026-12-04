@@ -104,13 +104,21 @@ export default function SettingsPage() {
             </label>
             <label className="adm-field">
               <span>VAT rate (%)</span>
-              <input value={f.vatRatePct} onChange={(e) => set('vatRatePct', e.target.value)} />
+              <input
+                inputMode="decimal"
+                value={f.vatRatePct}
+                onChange={(e) => set('vatRatePct', e.target.value)}
+              />
             </label>
             <label className="adm-field">
               <span>
                 VAT registration threshold (ETB, last 12 months; empty until the accountant confirms)
               </span>
-              <input value={f.vatThreshold} onChange={(e) => set('vatThreshold', e.target.value)} />
+              <input
+                inputMode="decimal"
+                value={f.vatThreshold}
+                onChange={(e) => set('vatThreshold', e.target.value)}
+              />
             </label>
             <h2>Late payment</h2>
             <label className="adm-field">
@@ -127,6 +135,7 @@ export default function SettingsPage() {
               <span>Grace after a paid period ends (working days, then read-only)</span>
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
                 max={30}
                 value={f.graceWorkingDays}

@@ -103,9 +103,14 @@ export function SupportSection() {
         </div>
       ) : (
         <div className="stack">
-          <label className="field">
-            <span>{t('settings.support.whatIsTheProblem')}</span>
-            <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          <label>
+            <span className="lbl">{t('settings.support.whatIsTheProblem')}</span>
+            <input
+              className="in"
+              value={reason}
+              maxLength={500}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </label>
           <div className="row">
             <button

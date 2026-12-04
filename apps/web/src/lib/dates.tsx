@@ -189,7 +189,7 @@ function EthiopianDateInput({ value, onChange, label, required, small }: DateInp
       {iso && (
         // Out of the layout flow, so the field lines up with its neighbours in a row.
         <span
-          className="muted"
+          className="muted date-eq"
           style={{ fontSize: 12, position: 'absolute', top: '100%', left: 0, whiteSpace: 'nowrap' }}
           data-testid="gregorian-equivalent"
         >

@@ -236,7 +236,7 @@ function VendorForm({
           <input className="in" type="email" {...bind('email')} />
         </Field>
         <Field label={t('vendors.list.tin')}>
-          <input className="in" {...bind('tin')} />
+          <input className="in" inputMode="numeric" {...bind('tin')} />
         </Field>
       </div>
       <div className="row">

@@ -1629,3 +1629,182 @@ details.as-table summary {
 details.as-table {
   overflow-x: auto;
 }
+
+/* D-155 step 3: entry forms on phones.
+   1. Document lines (a card row that holds fields, made by step 2): the item across the whole card, then the number
+      fields (quantity, price, discount ...) side by side with their names above them, then the line's own figures
+      (amount, available ...) as "name ... value", then Remove on the right. Wide pickers (tax, batch, store) and
+      text fields (description) take the whole width.
+   2. Form fields outside tables: one field per line, full width (a computer keeps its side-by-side fields). */
+@media screen and (max-width: 720px) {
+  table[data-cards] tr:has(> td > :is(.in, select, textarea)) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    column-gap: 10px;
+    padding: 8px 12px;
+  }
+  table[data-cards] tr:has(> td > :is(.in, select, textarea)) > td {
+    grid-column: 1 / -1;
+  }
+  /* number fields: one narrow column each, name above the field, "Available: n" below it */
+  table[data-cards]
+    tr:has(> td > :is(.in, select, textarea))
+    > td:has(> input.in:is([inputmode], [type='number'], [data-number])) {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
+    text-align: left;
+  }
+  table[data-cards]
+    tr:has(> td > :is(.in, select, textarea))
+    > td:has(> input.in:is([inputmode], [type='number'], [data-number]))::before {
+    flex-basis: auto;
+    max-width: none;
+  }
+  /* wide fields (pickers, text): name above the field, whole width */
+  table[data-cards]
+    tr:has(> td > :is(.in, select, textarea))
+    > td:not(:first-child):has(
+      > :is(select, textarea, input.in:not([inputmode]):not([type='number']):not([data-number]))
+    ) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    text-align: left;
+  }
+  table[data-cards]
+    tr:has(> td > :is(.in, select, textarea))
+    > td:not(:first-child):has(
+      > :is(select, textarea, input.in:not([inputmode]):not([type='number']):not([data-number]))
+    )::before {
+    flex-basis: auto;
+    max-width: none;
+  }
+  /* the item (first cell) holds its picker across the card */
+  table[data-cards] tr:has(> td > :is(.in, select, textarea)) > td:first-child {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  table[data-cards] tr:has(> td > :is(.in, select, textarea)) > td:first-child > :is(.in, select) {
+    font-weight: 500;
+  }
+  /* fields keep their own height (step 2 lets a field fill a side-by-side cell) */
+  table[data-cards] tr:has(> td > :is(.in, select, textarea)) > td > :is(.in, select) {
+    flex: 0 0 auto;
+  }
+  /* an empty cell (no Remove button on the only line, "—" for a cost that does not apply) takes no room */
+  table[data-cards] tr:has(> td > :is(.in, select, textarea)) > td[data-label='']:empty {
+    display: none;
+  }
+
+  /* form fields outside tables: one per line, the whole width */
+  .row > label:not(.check),
+  .row > .grow {
+    flex: 1 1 100%;
+    min-width: 0 !important; /* Field gives some fields an inline minimum width for the computer layout */
+  }
+  .row > label:not(.check) > :is(.in, select, textarea) {
+    width: 100% !important;
+  }
+  /* the Gregorian date under an Ethiopian date takes its own line instead of lying over the next field */
+  .date-eq {
+    position: static !important;
+    display: block;
+    margin-top: 4px;
+  }
+  /* a radio or checkbox with its text: the text stays beside the box */
+  label.row {
+    flex-wrap: nowrap;
+  }
+}
+
+/* D-155 step 4: touch details on phones (after every other rule, so it wins at equal strength).
+   1. Text in fields at least 16 px: an iPhone zooms the whole page in on any field with smaller text.
+   2. Everything tapped at least 44 px tall: buttons (also the small ones and link-style buttons), fields, the
+      checkbox/radio lines; the boxes themselves 22 px.
+   3. Dialogs fit the screen: never taller than the screen (they scroll inside), buttons share the width. */
+@media screen and (max-width: 720px) {
+  body
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+  }
+  .in,
+  .in.sm,
+  .btn,
+  .btn.small,
+  button {
+    height: auto;
+    min-height: 44px;
+  }
+  .btn.small {
+    font-size: 14px;
+    padding: 0 14px;
+  }
+  button.link,
+  .subnav a,
+  .crumbs a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .subnav a,
+  .crumbs a {
+    min-height: 44px;
+  }
+  select:not(.in):not([multiple]),
+  input:not(.in):not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']):not(
+      [type='range']
+    ):not([type='color']) {
+    min-height: 44px;
+  }
+  .check,
+  label.row:has(> input:is([type='checkbox'], [type='radio'])),
+  label:has(> input:is([type='checkbox'], [type='radio'])) {
+    height: auto;
+    min-height: 44px;
+    align-items: center;
+  }
+  input[type='color'] {
+    height: 44px !important; /* the brand colour swatch sets 40 px inline for the computer layout */
+  }
+  input:is([type='checkbox'], [type='radio']) {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+  /* number fields side by side in a document line: less inner space so 16 px figures still fit */
+  table[data-cards] tr > td > input.in:is([inputmode], [type='number'], [data-number]) {
+    padding: 0 8px;
+  }
+
+  .overlay,
+  .adm-modal-back {
+    padding: 12px;
+  }
+  .confirm-box,
+  .adm-modal {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 18px;
+  }
+  .confirm-actions,
+  .adm-modal-actions {
+    flex-wrap: wrap;
+  }
+  .confirm-actions > .btn,
+  .adm-modal-actions > button {
+    flex: 1 1 130px;
+  }
+  .form-check {
+    max-width: calc(100vw - 16px);
+  }
+}

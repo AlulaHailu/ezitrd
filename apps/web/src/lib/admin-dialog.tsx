@@ -97,6 +97,7 @@ export function FormDialog({
             ) : (
               <input
                 type={f.type ?? 'text'}
+                inputMode={f.type === 'number' ? 'decimal' : undefined}
                 value={v[f.name]}
                 onChange={(e) => setV({ ...v, [f.name]: e.target.value })}
                 autoComplete="off"

@@ -84,4 +84,37 @@ view and the platform console (`/admin`). No sideways scrolling anywhere except 
   tables 316/316. Dashboard's too-wide table (step 5) is fixed by this too. `e2e/phone.e2e.ts` +3 tests (no menu
   page scrolls sideways and every list table is cards; a cell shows its column name; print and computer keep the
   table). Not checked at phone size yet: the platform console's own shell (its sidebar), left for step 6.
-- **Next: step 3** (entry forms: item across the full width, then quantity, price and amount in one row).
+- **Step 3 done (2026-12-04).** CSS only, once for every form (`globals.css`, block "D-155 step 3"), on top of
+  step 2's cards: a card row that holds fields becomes a grid. The item (first cell) across the card; number fields
+  (`inputmode`, `type=number`, or `data-number`) in narrow columns side by side, their names above them, "Available:
+  n" under the quantity, fields keep one height; the line's own figures (total, value, on hand) as "name … value";
+  pickers and text fields (tax, batch, description) across the card; Remove on the right; empty cells take no room.
+  Sale line at 390 px: item / quantity · price · discount / total. The adjustment's signed quantity (`-5`) has no
+  number keypad on purpose (iPhone number keypads have no minus key) and carries `data-number` for the layout.
+  Form fields outside tables (`Field` in a `.row`): one per line, full width (some had a narrow fixed width).
+  Radio/checkbox labels keep their text beside the box (Settings -> Sales). The Gregorian date under an Ethiopian
+  date (`.date-eq`) takes its own line on phones instead of lying over the next field's name. Found and fixed on
+  the way: Settings -> Support access "What is the problem" field had no field style; the import help text showed
+  `Electronics &gt; Mobile &gt; Screen` (escaped during the D-151 text move). Checked at 390 px on the `sample`
+  business (dev server): new sale, purchase (with additional costs), order, transfer, adjustment, both returns,
+  payment, item, customers, vendors, stores, users, settings, import: all 390/390 wide. `e2e/phone.e2e.ts` +4 tests
+  (setup through the forms at phone size incl. import with the in-app confirm box and opening stock; sale line
+  layout measured; purchase line; computer keeps the table row). The additional-cost rows and the item page's
+  units / reorder / group-price rows are field rows, not tables: they now stack one field per line.
+- **Step 4 done (2026-12-04).** Number keypad (`inputMode`) added where it was missing: TIN (customers, vendors),
+  withholding amount, console VAT rate / threshold / grace days, console dialog number fields. Then CSS only
+  (`globals.css`, block "D-155 step 4", phone width only, after every other rule): every button (`.btn`,
+  `.btn.small`, link-style buttons, console buttons, any `<button>`), field (`.in`, plain inputs and selects), the
+  settings section links and the "← back" links at least 44 px tall; check boxes and radio buttons 22 px with their
+  line 44 px; the brand-colour swatch 44 px. Text in every field (business app, sign-in pages, console) 16 px, so an
+  iPhone no longer zooms in on a tap; number fields in a document line get less inner space so 16 px figures still
+  fit side by side. Dialogs: the confirmation box and the console's dialogs are never taller than the screen
+  (scroll inside), buttons share the width; the form-check message stays inside the screen. The landing page's hero
+  email field was 15.4 px: now 16 px (`public/site/assets/v3.css`). Found and fixed on the way: "Import 1 rows",
+  "Import 1 items?", "1 items imported." (English plurals for one row; Amharic needs no change). `e2e/phone.e2e.ts`
+  +3 tests: every button / field / section link on all 21 menu pages and 5 new-document forms measured (≥ 44 px,
+  text ≥ 16 px); the sign-in pages and the console sign-in measured; a confirmation box at phone size fits the
+  screen with 44 px buttons sharing the width (screenshots `test-results/phone/`). 14/14 phone tests and the
+  parties / stock / withholding browser tests pass locally (PG18); computer layout unchanged (only phone-width
+  rules). Not measured yet: the console's own pages (step 6).
+- **Next: step 5** (already fixed by step 2: check only), then 6, 7.
