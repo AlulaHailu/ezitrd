@@ -144,4 +144,22 @@ view and the platform console (`/admin`). No sideways scrolling anywhere except 
     **900 px** (was 720; `globals.css` + `PHONE_WIDTH` in `(app)/layout.tsx`); lists and forms keep their computer
     layout there (cards still only below 720 px). New check in the tablet test: every number field in a document line
     is at least 64 px wide (`narrowNumbers`). On its side (1024 px) the menu stays and the fields are wide enough.
-- **Next: step 7** (Add to home screen).
+- **Step 7 done (2026-12-04, session 48).** `apps/web/src/app/manifest.ts` (served at `/manifest.webmanifest`, linked
+  from every page of the root layout, the console included): name/short name EziTrd, start `/dashboard` (signed
+  out it leads to `/login?next=%2Fdashboard`), scope `/`, standalone, white background, theme colour EziTrd green
+  `#0f5b43` (Android status bar while the app is open; the browser tab colour is unchanged, no `theme-color` meta).
+  Icons in `apps/web/public/icons/` (192, 512, 512 maskable with the mark inside the 80 % safe circle, 180
+  apple-touch-icon on white because iOS fills see-through parts black; tab icon `favicon.svg` + `favicon-48.png` = the mark on a **white circle** with see-through corners, owner 2026-12-04: the see-through landing icon nearly vanished on dark and coloured tab bars), all made by
+  `node scripts/make-app-icons.mjs [--source mark.svg]` from the mark the landing and sign-in pages already show
+  (`public/site/assets/logo.svg`, the green "E"; that file is marked as a placeholder for the official logo: when an
+  official SVG mark arrives, run the script with `--source` and the names stay). iPhone tags through the root
+  layout's metadata (`apple-touch-icon`, `apple-mobile-web-app-title` EziTrd, `mobile-web-app-capable`, status bar
+  default). No service worker (no offline copy, as planned); Chromium now counts that as installable. CSP unchanged:
+  `default-src 'self'` covers the manifest, `img-src 'self'` the icons. The landing and confirm pages (static HTML) now use the same
+  tab and iPhone icons (the old `public/site/assets/favicon.png` / `apple-touch-icon.png` removed) and have no manifest link. `e2e/home-screen.e2e.ts` (5, production build so the CSP is
+  on): manifest fields, every icon served at its stated size, the head tags on the sign-in page and the console,
+  Chromium's own reading (`Page.getAppManifest`: no errors; `Page.getInstallabilityErrors`: none), no CSP or
+  manifest console message, the landing page's icons, and the tab icon's pixels (clear corner, white rim, green mark). User guide §1: how to add the icon on Android and iPhone.
+  Not checked (needs a real phone): the icon on an actual home screen and the standalone window. On iPhone a home-screen
+  app keeps its own cookies, so the user signs in once more inside it; our refresh cookie is a browser-session cookie
+  (D-83), so after the app is closed the user may need to sign in again (the strict idle rule anyway).

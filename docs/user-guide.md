@@ -9,6 +9,15 @@ beta users (B9).** Menu names below are what you see on the left of the screen; 
 - If your email works for more than one business (for example you keep the books for two companies), EziTrd asks "Choose a workspace" after the password: pick the business. One browser shows one business at a time; to switch, sign out and sign in again.
 - After 15 minutes without using the screen you are signed out (a warning appears 1 minute before). This protects the
   shop computer. Your work that was saved stays saved.
+- **EziTrd icon on your phone or tablet** (optional): it opens EziTrd like an app, without the browser's address bar.
+  - **Android (Chrome):** open `https://ezitrd.com/login`, tap **⋮** (top right), then **Add to home screen** or
+    **Install app**, then **Install** / **Add**.
+  - **iPhone / iPad (Safari):** open `https://ezitrd.com/login`, tap the **Share** button (square with an arrow up),
+    then **Add to Home Screen**, then **Add**.
+  - The icon is EziTrd's green "E", the same for every business; your business name and logo appear after you sign in.
+  - It still needs the internet (nothing is kept on the phone), and the 15-minute sign-out still applies. On an
+    iPhone the icon keeps its own sign-in (sign in once more inside it) and has no Back button: use the menu (☰)
+    and the "← back" links on the pages.
 
 ## 2. Set up (once, about 30 minutes)
 1. **Settings**: company name, logo, colour; calendar for dates (Ethiopian or Gregorian). Tax stays **off** unless
